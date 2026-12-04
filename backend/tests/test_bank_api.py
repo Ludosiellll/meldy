@@ -728,3 +728,29 @@ def test_parsing_runs_off_the_event_loop(api, monkeypatch, parse_in_thread):
     monkeypatch.setattr(bank_api, "parse_bank_text", spy)
     assert api.post(PATH, data={"text": BANK_TEXT}).status_code == 200
     assert seen == {"loop": False}
+
+
+# ── Файл «вопросы и ответы»: страница импорта получает пометку answers_file (answer_blocks.py) ────────────
+
+
+def test_a_file_of_questions_with_ready_answers_is_noted_so_the_page_can_send_it_to_the_right_door(api):
+    answers = "\n".join(
+        part
+        for n in range(1, 7)
+        for part in (
+            f"Вопрос {n}. Опишите растение номер {n} и условия его жизни.",
+            "Ответ:",
+            f"Строение: у растения номер {n} есть корень, стебель и листья.",
+            f"Условия: растению номер {n} нужны свет, вода и почва.",
+        )
+    )
+    response = api.post("/api/exams/parse-bank", data={"text": answers})
+    assert response.status_code == 200, response.text
+    codes = [warning["code"] for warning in response.json()["warnings"]]
+    assert codes.count("answers_file") == 1
+    message = next(warning["message"] for warning in response.json()["warnings"] if warning["code"] == "answers_file")
+    assert "по билетам" in message and "лекции" in message
+    # an ordinary test has no such note
+    plain = api.post("/api/exams/parse-bank", data={"text": "1. Столица Франции?\nа) Париж\nб) Рим\nОтвет: а\n\n2. Столица Италии?\nа) Париж\nб) Рим\nОтвет: б"})
+    assert plain.status_code == 200, plain.text
+    assert "answers_file" not in [warning["code"] for warning in plain.json()["warnings"]]

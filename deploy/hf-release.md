@@ -4,6 +4,18 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-04 — Release 60.1: a file of questions with ready answers is told where it belongs (from the commit of this entry)
+
+- **Why**: after release 60 a «вопросы и ответы» file dropped into the ordinary upload on «Новый экзамен» is still
+  read as questions with options: the answer's paragraphs become options, and nothing says that such a file belongs
+  to an exam by tickets.
+- **What**: the import answer carries the warning `answers_file` when the file holds five or more «question, Ответ:,
+  paragraphs» blocks (the same reader as release 60, backend/answer_blocks.py). The page then shows one line above
+  the found rows, «Похоже, это файл с вопросами и готовыми ответами. Здесь ответы прочитаны как варианты. Точнее
+  выйдет экзамен по билетам: список билетов и файлы с ответами.», with the link «Собрать экзамен по билетам». The
+  rows stay as read; nothing is dropped or changed.
+- **Checked**: full frontend and backend suites, `tsc -b`. Not checked: a signed-in walk on the live site.
+
 ## 2026-12-04 — Release 60: a written exam by tickets with ready answers (from the commit of this entry)
 
 - **Why**: the owner, 04.12: «мы 21 декабря будем писать аккредитацию, 4 вопроса на каждый билет, 120 вопросов (4

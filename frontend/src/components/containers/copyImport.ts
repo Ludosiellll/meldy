@@ -205,6 +205,9 @@ export const IMPORT = {
   // with answers become its lectures — the other door of «Новый экзамен» (/exams/new/list, the editor).
   ticketsAsk: 'Есть билеты и готовые ответы к ним?',
   ticketsGo: 'Собрать экзамен по билетам',
+  // the reader's note answers_file (backend/bank_api.py): this page reads such a file as a test, the other door reads
+  // it as it is — the questions with their answers
+  answersFile: 'Похоже, это файл с вопросами и готовыми ответами. Здесь ответы прочитаны как варианты. Точнее выйдет экзамен по билетам: список билетов и файлы с ответами.',
   dropLede: 'Перетащите сюда файлы, по одному на предмет или один на все.',
   dropping: 'Отпустите файлы, и Meldy их разберёт',
   sideTitle: 'Что сделает Meldy',

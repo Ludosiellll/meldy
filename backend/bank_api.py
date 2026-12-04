@@ -46,7 +46,9 @@ from bank_parse import (
     parse_bank_text,
     read_key_file,
 )
+import answer_blocks
 import parse_child
+import parser as lecture_parser
 from ratelimit import give_back, limiter, user_or_ip_key
 from uploads import read_upload_with_limit
 
@@ -291,9 +293,37 @@ async def _parse(request: Request) -> dict:
             options["key_file"] = prepared["key_file"]
             options["key_section"] = prepared["key_section"]
         if prepared["contents"] is not None:
-            return await run(functools.partial(parse_bank_file, prepared["contents"], prepared["name"],
-                                               with_pictures=prepared["with_pictures"], **options))
-        return await run(functools.partial(parse_bank_text, prepared["text"], **options))
+            result = await run(functools.partial(parse_bank_file, prepared["contents"], prepared["name"],
+                                                 with_pictures=prepared["with_pictures"], **options))
+        else:
+            result = await run(functools.partial(parse_bank_text, prepared["text"], **options))
+    return await asyncio.to_thread(_with_answers_note, result, prepared)
+
+
+ANSWERS_FILE_CODE = "answers_file"
+ANSWERS_FILE_MIN_BLOCKS = 5
+ANSWERS_FILE_MESSAGE = (
+    "Похоже, это файл с вопросами и готовыми ответами. Такой экзамен собирается по билетам: "
+    "список билетов идёт в экзамен, а файлы с ответами добавляются как лекции."
+)
+
+
+def _with_answers_note(result: Any, prepared: dict) -> Any:
+    """Файл «вопросы и ответы» (answer_blocks: строка вопроса, «Ответ:», абзацы ответа) эта страница читает как
+    тест или приклеивает ответ к вопросу. Разбор не меняется, но в warnings идёт answers_file: страница говорит,
+    куда с таким файлом идти (экзамен по билетам, файл ответов — лекция). Сбой чтения текста — без пометки."""
+    if not isinstance(result, dict):
+        return result
+    try:
+        text = prepared["text"] if prepared["contents"] is None else lecture_parser.extract_text(prepared["contents"], prepared["name"])
+        found = len(answer_blocks.blocks(text))
+    except Exception:  # noqa: BLE001 — пометка необязательна: разбор уже готов
+        return result
+    if found >= ANSWERS_FILE_MIN_BLOCKS:
+        warnings = result.get("warnings")
+        if isinstance(warnings, list) and not any(isinstance(w, dict) and w.get("code") == ANSWERS_FILE_CODE for w in warnings):
+            warnings.append({"code": ANSWERS_FILE_CODE, "message": ANSWERS_FILE_MESSAGE})
+    return result
 
 
 async def prepare(request: Request, form, run: Callable[[Callable[[], Any]], Any] = asyncio.to_thread) -> dict:

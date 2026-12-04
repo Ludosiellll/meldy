@@ -271,6 +271,17 @@ describe('ImportPage: one door for every file', () => {
     expect(screen.getByRole('button', { name: 'Разложить по темам' })).toBeInTheDocument();
   });
 
+  it('says where a file of questions with ready answers belongs, and the first screen has the same door (owner 04.12)', async () => {
+    renderAt();
+    // the door on the first screen of «Новый экзамен»
+    expect(screen.getByRole('link', { name: 'Собрать экзамен по билетам' })).toHaveAttribute('href', '/exams/new/list');
+    api.parseBank.mockResolvedValue({ ...TWO, warnings: [{ code: 'answers_file', message: 'Похоже, это файл с вопросами и готовыми ответами.' }] });
+    upload(['Вопросы и ответы.docx']);
+    await screen.findByRole('heading', { name: /Нашли 2\sпредмета и 18\sвопросов/ });
+    const note = screen.getByText(/Похоже, это файл с вопросами и готовыми ответами\. Здесь ответы прочитаны как варианты/);
+    expect(within(note).getByRole('link', { name: 'Собрать экзамен по билетам' })).toHaveAttribute('href', '/exams/new/list');
+  });
+
   it('reads a file of two subjects, previews them and saves one exam with both (items, topics, minutes)', async () => {
     api.parseBank.mockResolvedValue(TWO);
     renderAt();

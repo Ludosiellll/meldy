@@ -1439,9 +1439,19 @@ export default function ImportPage() {
       updateNote
     );
 
+  // A «вопросы и ответы» file among the read ones (the reader's note): the page says where such a file belongs.
+  const answersFile = !updateId && entries.some((entry) => entry.result?.warnings.some((warning) => warning.code === 'answers_file'));
   const rows = (
     <section className="im-found-sec" aria-label={IMPORT.found(totals.subjects, totals.found)}>
       <h2 className="im-found">{nb(IMPORT.found(totals.subjects, totals.found))}</h2>
+      {answersFile ? (
+        <p className="im-line im-tickets" role="status">
+          {nb(IMPORT.answersFile)}{' '}
+          <Link className="sf-link" to={TICKETS_EDITOR_PATH}>
+            {IMPORT.ticketsGo}
+          </Link>
+        </p>
+      ) : null}
       {failedFiles}
       {rereadingLine}
       <SubjectRows subjects={active} disabled={locked} onOpen={(key) => openView(`#s=${encodeURIComponent(key)}`)} />
