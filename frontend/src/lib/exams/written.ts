@@ -72,8 +72,18 @@ function answerTimes(block: SheetBlock | undefined): { first: number | null; las
   return { first, last };
 }
 
+/** A file of answers is often headed «Вопросы и ответы по ТРПО» or «… по предмету «Тестирование ПО»»: the subject is
+ *  the words after it. Any other title stays as it is. */
+const ANSWERS_HEAD = /^вопросы\s+и\s+ответы\s+по\s+(?:(?:предмету|дисциплине|курсу)\s+)?/i;
+
+export function subjectName(title: string): string {
+  const clean = title.trim();
+  const rest = clean.replace(ANSWERS_HEAD, '').replace(/^[«"„“]+|[»"“”]+$/g, '').trim();
+  return rest.length >= 2 ? rest : clean;
+}
+
 export function subjectOf(question: SheetQuestion, sectionTitles: readonly string[] = []): string {
-  const fromLecture = question.rubric?.materials[0]?.title?.trim();
+  const fromLecture = subjectName(question.rubric?.materials[0]?.title ?? '');
   if (fromLecture) return fromLecture;
   if (question.section !== null) return sectionTitles[question.section - 1]?.trim() || `Раздел ${question.section}`;
   return '';
@@ -165,6 +175,24 @@ export interface SubjectProgress {
   learned: number;
   /** Answered at least once, not learned yet. */
   started: number;
+}
+
+/** New questions are read and written in groups of about this many (the live walk of 04.12: with nine answers read
+ *  in a row the first is forgotten by its turn). */
+export const READ_GROUP = 3;
+
+/** `items` in their order, cut into groups of about `size`: as equal as they come, so a lone question is left for
+ *  a group of its own only when it is the only one. */
+export function readGroups<T>(items: readonly T[], size: number = READ_GROUP): T[][] {
+  const count = Math.ceil(items.length / Math.max(1, size));
+  const out: T[][] = [];
+  let at = 0;
+  for (let group = 0; group < count; group += 1) {
+    const take = Math.ceil((items.length - at) / (count - group));
+    out.push(items.slice(at, at + take));
+    at += take;
+  }
+  return out;
 }
 
 /** Progress by subject, in the order the subjects first appear in the list; questions without points are left out. */

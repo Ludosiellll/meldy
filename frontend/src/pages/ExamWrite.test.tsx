@@ -169,6 +169,28 @@ describe('«Письменная подготовка»', () => {
     expect(await screen.findByRole('heading', { name: 'Сегодня' })).toBeInTheDocument();
   });
 
+  it('new questions go in groups: two are read, then written, and only then the next two are read', async () => {
+    renderPage();
+    await screen.findByText('4 новых вопроса');
+    press('Начать');
+    expect(screen.getByRole('heading', { name: 'Прочитайте ответ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 1 про Ботаника?' })).toBeInTheDocument();
+    press('Понятно, дальше');
+    expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' })).toBeInTheDocument();
+    press('Понятно, дальше');
+    // the first two are written before the third is read
+    for (const n of [1, 2]) {
+      expect(screen.getByRole('heading', { name: 'Напишите ответ по памяти' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: new RegExp(`^Вопрос ${n} про`) })).toBeInTheDocument();
+      press('Проверить себя');
+      mark(`Пункт 1 вопроса ${n}`, 'Написано');
+      mark(`Пункт 2 вопроса ${n}`, 'Написано');
+      await act(async () => press('Дальше'));
+    }
+    expect(await screen.findByRole('heading', { name: 'Прочитайте ответ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 3 про Ботаника?' })).toBeInTheDocument();
+  });
+
   it('a ticket is the exam’s own, with its clock; its questions are written first and then checked one by one', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Билет на 25 минут' })).toBeInTheDocument();

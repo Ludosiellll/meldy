@@ -4,6 +4,27 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-04 — Release 60.2: written practice reads new questions in groups of three (from the commit of this entry)
+
+- **Why**: the owner, 04.12: «давай ты лучше сам выгрузи все и проверь как будет работать». The live walk on the
+  owner's exam (120 questions): today's run gave all nine new answers to read in a row and only then asked for the
+  first one from memory, some ten minutes and eight answers later. The lectures made of the answer files are titled
+  by their first line, «Вопросы и ответы по …», and that whole line stood as the subject in the progress block.
+- **What**:
+  - Today's new questions go in groups of about three (`readGroups`, lib/exams/written.ts): a group is read, then
+    each of its questions is written from memory and checked, then the next group. Ten questions are 3, 3, 2, 2; a
+    lone question gets a group of its own only when it is the only one. Reviews still come first; a question with a
+    point left out still comes once more at the end.
+  - The subject of a question is the lecture's title without the heading of an answers file («Вопросы и ответы по
+    ТРПО» → «ТРПО», «… по предмету «…»» → the words in the quotes); any other title stays as it is.
+- **Checked on the live site before this release** (two test accounts, the owner's files uploaded by hand): the list
+  of 30 tickets read as 120 questions, the four answer files added as text-only lectures and ticked by the page
+  itself, the mapping (all 120 «есть», seconds, no model), the points (120 questions in about 20 seconds, 0 units),
+  today's run with two answers saved (`record_oral_attempt` 200), a ticket with the 45-minute clock, the group link,
+  the join by the second account (the copy: 120 questions, 4 lectures, 30 tickets, points ready), the same run and
+  ticket in the copy, the signed-out view of the link, 1532×734 and 390×760.
+- **Checked for this release**: full frontend suite, `tsc -b`, the bot's copy of the plan modules.
+
 ## 2026-12-04 — Release 60.1: a file of questions with ready answers is told where it belongs (from the commit of this entry)
 
 - **Why**: after release 60 a «вопросы и ответы» file dropped into the ordinary upload on «Новый экзамен» is still

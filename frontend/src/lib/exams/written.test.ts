@@ -12,6 +12,8 @@ import {
   selfAttempt,
   ticketMinutes,
   writtenItems,
+  readGroups,
+  subjectName,
 } from './written';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -148,6 +150,34 @@ describe('today’s plan', () => {
       { subject: 'Ботаника', total: 2, learned: 1, started: 0 },
       { subject: 'Зоология', total: 1, learned: 0, started: 1 },
     ]);
+  });
+});
+
+describe('the subject of a question', () => {
+  it('is the lecture’s title, without the heading of an answers file', () => {
+    expect(subjectName('Вопросы и ответы по ТРПО')).toBe('ТРПО');
+    expect(subjectName('Вопросы и ответы по предмету «Тестирование программного обеспечения»')).toBe('Тестирование программного обеспечения');
+    expect(subjectName('вопросы и ответы по дисциплине "Ботаника"')).toBe('Ботаника');
+    // any other title is the subject as it is
+    expect(subjectName(' Ботаника, лекция 4 ')).toBe('Ботаника, лекция 4');
+    expect(subjectName('Ответы к экзамену')).toBe('Ответы к экзамену');
+    expect(subjectName('Вопросы и ответы по')).toBe('Вопросы и ответы по');
+    expect(subjectName('')).toBe('');
+  });
+});
+
+describe('reading in groups', () => {
+  it('cuts the new questions into groups of about three, as equal as they come', () => {
+    const sizes = (count: number) => readGroups(Array.from({ length: count }, (_, at) => at)).map((group) => group.length);
+    expect(sizes(9)).toEqual([3, 3, 3]);
+    expect(sizes(10)).toEqual([3, 3, 2, 2]);
+    expect(sizes(7)).toEqual([3, 2, 2]);
+    expect(sizes(4)).toEqual([2, 2]);
+    expect(sizes(2)).toEqual([2]);
+    expect(sizes(1)).toEqual([1]);
+    expect(sizes(0)).toEqual([]);
+    // the order is the list's
+    expect(readGroups([1, 2, 3, 4, 5]).flat()).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

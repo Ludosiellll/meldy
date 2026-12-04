@@ -14,6 +14,7 @@ import {
   fixedTickets,
   newAttemptId,
   planToday,
+  readGroups,
   selfAttempt,
   ticketMinutes,
   writtenItems,
@@ -209,12 +210,12 @@ export default function ExamWrite() {
     if (!view) return;
     const fresh = extra ? view.items.filter((item) => item.status === 'new').slice(0, Math.max(1, Math.min(5, view.plan.perDay))) : view.plan.fresh;
     const reviews = extra ? [] : view.plan.reviews;
-    // yesterday's first; a new question is read now and written after the rest, so the answer is no longer before the eyes
-    const steps: Step[] = [
-      ...reviews.map((item): Step => ({ item, mode: 'recall' })),
-      ...fresh.map((item): Step => ({ item, mode: 'read' })),
-      ...fresh.map((item): Step => ({ item, mode: 'recall' })),
-    ];
+    // yesterday's first; new questions go in groups of about three: each is read, and written after the group's
+    // others, so the answer is no longer before the eyes and not yet forgotten either
+    const steps: Step[] = reviews.map((item): Step => ({ item, mode: 'recall' }));
+    for (const group of readGroups(fresh)) {
+      steps.push(...group.map((item): Step => ({ item, mode: 'read' })), ...group.map((item): Step => ({ item, mode: 'recall' })));
+    }
     begin('study', steps, null);
   };
 
