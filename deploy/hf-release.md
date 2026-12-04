@@ -33,6 +33,10 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
   test doubles (120 of 120 questions «есть» without the judge, 30 from each file, 3 to 6 points each, 30 tickets of
   4); the page walked in a browser on those questions at 1532×734 and 390×760. The owner's files are not in the
   repository. Not checked: a signed-in walk on the live site (creating the exam, the points job, saving an answer).
+- **The first build stopped** on the check of the bot's copy of the plan modules: `lib/exams/cheatSheet.ts` and
+  `sheetResponse.ts` changed (the rubric's `origin`, a point's whole text) and their copy under
+  `supabase/functions/_shared/plan` was not synced. Synced (`node scripts/sync_bot_plan.mjs`); the bot's tests pass
+  (465), and the function is deployed with the same copy.
 
 ## 2026-11-21 — Release 59.18: the landing opens on two doors, «Я учусь» and «Я преподаю» (from the commit of this entry)
 

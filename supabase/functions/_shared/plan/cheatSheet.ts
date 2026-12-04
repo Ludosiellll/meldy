@@ -307,6 +307,11 @@ export interface SheetRubric {
   coverage_note: string;
   materials: SheetMaterial[];
   points: SheetPoint[];
+  /**
+   * 'answer' — the points are the paragraphs of a ready answer found in the lecture (a «вопросы и ответы» file;
+   * backend/answer_blocks.py), cut by rules: `source_quote` is the paragraph itself, not a short quote.
+   */
+  origin?: 'answer';
 }
 
 export interface SheetQuestion {
