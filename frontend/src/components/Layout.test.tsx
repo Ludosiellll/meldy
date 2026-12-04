@@ -493,6 +493,36 @@ describe('the window scrolls (spec 4.1)', () => {
   });
 });
 
+describe('a room and back (owner 04.12: «постоянно вот такая штука появляется»)', () => {
+  // «Тянуть билет» draws its own top line, so the shell returns early there; a hook after that return made the page
+  // stop with «Что-то пошло не так» on every move between a room and an ordinary page, in both directions
+  it('goes from an exam to «Тянуть билет» and back without stopping the page', async () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    function Page() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button type="button" onClick={() => navigate('/exams/e1/draw')}>
+            В комнату
+          </button>
+          <button type="button" onClick={() => navigate('/exams/e1')}>
+            Обратно
+          </button>
+        </>
+      );
+    }
+    renderAt('/exams/e1', <Page />);
+    expect(bar()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'В комнату' }));
+    expect(document.querySelector('header.sf-bar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Обратно' }));
+    expect(bar()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'В комнату' })).toBeInTheDocument();
+    expect(failed.mock.calls.flat().map(String).join(' ')).not.toMatch(/hooks/i);
+    await waitFor(() => expect(mocks.checkAILimit).toHaveBeenCalled());
+  });
+});
+
 describe('account menu', () => {
   it('holds the profile, projector mode, the way to PRO and «Выйти»; Escape closes it', async () => {
     renderAt('/dashboard');

@@ -32,6 +32,18 @@
 .wr-bar > .wr-note { flex: 1 1 260px; margin: 0; }
 .wr-bar > .sf-primary:only-child, .wr-bar > .sf-link:only-child { margin-left: 0; }
 .wr-bar--start { justify-content: flex-start; }
+.wr-bar--end { justify-content: flex-end; }
+/* Learning by points: the buttons stay in reach while a long question or point scrolls under them. */
+.wr-bar--stick {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: -12px;
+  padding: 12px 0;
+  background: linear-gradient(to top, var(--sf-surface) 80%, transparent);
+}
+@media (max-width: 1023px) {
+  .sf-shell[data-tabs] .wr-bar--stick { bottom: calc(var(--sf-tabs-h, 0px) + var(--sf-safe-b)); }
+}
 .wr-pick { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; }
 .wr-pick select {
   min-height: 44px;
@@ -91,6 +103,14 @@
 .wr-points--check > li { gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--sf-line); }
 .wr-points--check > li:last-child { border-bottom: 0; padding-bottom: 0; }
 
+/* learning by points: the answer's plan stays on the screen, the point in hand is open */
+.wr-points--drill { gap: 12px; }
+.wr-points--drill > li[data-state='done'] .wr-point-t, .wr-points--drill > li[data-state='left'] .wr-point-t { font-weight: 500; color: var(--sf-muted); }
+.wr-points--drill > li[data-state='done']::before { content: '✓'; background: var(--sf-accent); color: #fff; }
+.wr-points--drill > li[data-state='now']::before { background: var(--sf-ink); color: var(--sf-canvas); }
+.wr-points--drill > li[data-state='now'] { padding-bottom: 6px; scroll-margin: 96px 0 calc(var(--sf-tabs-h, 0px) + var(--sf-safe-b) + 104px); }
+.wr-ask { font-size: 17px; line-height: 1.5; color: var(--sf-muted); }
+
 .wr-marks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .wr-mark {
   min-height: 44px;
@@ -139,9 +159,13 @@
 .sf-page[data-frame='s'] .wr-facts { font-size: 19px; margin-top: 20px; }
 .sf-page[data-frame='s'] .wr-big { font-size: 25px; }
 .sf-page[data-frame='s'] .wr-q { font-size: 21px; }
+/* On a phone the question is already read; while its points are learned it keeps three lines. */
+.sf-page[data-frame='s'] .wr-q[data-short] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .sf-page[data-frame='s'] .wr-ticket > li { padding: 18px 20px 18px 54px; border-radius: 24px; }
 .sf-page[data-frame='s'] .wr-ticket > li::before { left: 20px; top: 18px; font-size: 22px; }
 .sf-page[data-frame='s'] .wr-points > li { padding-left: 36px; }
 .sf-page[data-frame='s'] .wr-subjects li { grid-template-columns: minmax(0, 1fr) auto; }
 .sf-page[data-frame='s'] .wr-meter { grid-column: 1 / -1; order: 3; }
 .sf-page[data-frame='s'] .wr-bar > .sf-primary { width: 100%; justify-content: space-between; }
+.sf-page[data-frame='s'] .wr-bar--stick { flex-wrap: nowrap; gap: 10px; }
+.sf-page[data-frame='s'] .wr-bar--stick > .sf-primary { width: auto; flex: 1; }

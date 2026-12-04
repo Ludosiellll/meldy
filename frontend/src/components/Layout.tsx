@@ -439,6 +439,10 @@ function Shell({ profile, setProfile }: { profile: UserProfile | null; setProfil
     };
   }, [user?.id]);
 
+  // Every hook stands above the room's early return: one after it stopped the page with «Что-то пошло не так» on
+  // each move between a room and an ordinary page (React counts the hooks of a render; 59.17 to 60.2).
+  const role = useRole(user?.id);
+
   if (roomMode) {
     return (
       <ErrorBoundary>
@@ -459,7 +463,6 @@ function Shell({ profile, setProfile }: { profile: UserProfile | null; setProfil
   const avatarUrl = profile?.avatar_url;
   const back = inTelegram ? null : backLinkFor(location.pathname, location.search);
   const onAnalyze = location.pathname.startsWith('/analyze');
-  const role = useRole(user?.id);
   const teacher = role === 'teacher';
   const deskLinks = linksOf(role);
   const phoneTabs = linksOf(role, true);

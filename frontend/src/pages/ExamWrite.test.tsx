@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SheetQuestion } from '../lib/exams/cheatSheet';
@@ -102,11 +103,24 @@ afterEach(() => {
 });
 
 describe('«Письменная подготовка»', () => {
+  it('opens when the page is mounted twice in a row', async () => {
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/exams/e1/write']}>
+          <Routes>
+            <Route path="/exams/:id/write" element={<ExamWrite />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    expect(await screen.findByText('4 новых вопроса')).toBeInTheDocument();
+  });
+
   it('says what today holds and how a question is learnt', async () => {
     renderPage();
     expect(await screen.findByText('4 новых вопроса')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Письменная подготовка' })).toBeInTheDocument();
-    expect(screen.getByText(/Вопрос выучен, когда все его пункты написаны в два разных дня/)).toBeInTheDocument();
+    expect(screen.getByText(/Сначала ответ учится по одному пункту, потом вспоминается целиком\. Вопрос выучен, когда вы вспомнили все его пункты в два разных дня/)).toBeInTheDocument();
     expect(screen.getByText('Выучено 0 из 4')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'К экзамену' })).toHaveAttribute('href', '/exams/e1');
     // progress by subject, as the answers' files name them
@@ -114,20 +128,39 @@ describe('«Письменная подготовка»', () => {
     expect(within(subjects).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Ботаника0 из 2', 'Зоология0 из 2']);
   });
 
-  it('a new question is read first and written from memory after the others; every checked answer is saved by its points', async () => {
+  it('a new question is read, learnt point by point and recalled whole after the others; every checked answer is saved by its points', async () => {
     mocks.fetchSheet.mockResolvedValue(sheet(QUESTIONS.slice(0, 2)));
     renderPage();
     await screen.findByText('2 новых вопроса');
     press('Начать');
-    // reading: both questions with their answers, one after the other
+    // reading the first answer
+    expect(screen.getByText('Вопрос 1 из 2')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 1 про Ботаника?' })).toBeInTheDocument();
     expect(screen.getByText('Текст пункта 1 вопроса 1.')).toBeInTheDocument();
-    press('Понятно, дальше');
+    press('Учить по пунктам');
+    // point by point: the plan stays on the screen, the point's words are closed until asked for
+    expect(screen.getByRole('heading', { name: 'Пункт 1 из 2' })).toBeInTheDocument();
+    expect(screen.getByText('Пункт 2 вопроса 1')).toBeInTheDocument();
+    expect(screen.getByText('Вспомните, что в этом пункте.')).toBeInTheDocument();
+    expect(screen.queryByText('Текст пункта 1 вопроса 1.')).toBeNull();
+    press('Показать');
+    expect(screen.getByText('Текст пункта 1 вопроса 1.')).toBeInTheDocument();
+    // not remembered: the point comes again after the other one
+    press('Ещё раз');
+    expect(screen.getByRole('heading', { name: 'Пункт 2 из 2' })).toBeInTheDocument();
+    press('Показать');
+    press('Помню');
+    expect(screen.getByRole('heading', { name: 'Пункт 1 из 2' })).toBeInTheDocument();
+    expect(screen.queryByText('Текст пункта 1 вопроса 1.')).toBeNull();
+    press('Показать');
+    press('Помню');
+    // the second answer; a student who knows it goes on without the points
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' })).toBeInTheDocument();
-    press('Понятно, дальше');
-    // writing the first from memory: the answer is not on the screen; the plan is one press away
+    expect(screen.getByRole('heading', { name: 'Прочитайте ответ' })).toBeInTheDocument();
+    press('Уже знаю');
+    // the first, whole, from memory: the answer is not on the screen; the plan is one press away
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 1 про Ботаника?' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Напишите ответ по памяти' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Вспомните весь ответ' })).toBeInTheDocument();
     expect(screen.queryByText('Текст пункта 1 вопроса 1.')).toBeNull();
     press('Показать план ответа');
     expect(screen.getByText('Пункт 1 вопроса 1')).toBeInTheDocument();
@@ -135,7 +168,7 @@ describe('«Письменная подготовка»', () => {
     press('Проверить себя');
     // every point needs its mark before the answer can be saved
     expect(screen.getByRole('button', { name: 'Дальше' })).toBeDisabled();
-    mark('Пункт 1 вопроса 1', 'Написано');
+    mark('Пункт 1 вопроса 1', 'Помню');
     mark('Пункт 2 вопроса 1', 'Частично');
     await act(async () => press('Дальше'));
     const first = mocks.saveOralAttempt.mock.calls[0] as [string, OralAttemptPayload];
@@ -145,23 +178,35 @@ describe('«Письменная подготовка»', () => {
       ['p1', 'covered'],
       ['p2', 'partial'],
     ]);
-    // the second: a point left out brings the question back at the end of the run
-    await screen.findByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' });
+    // the point not remembered in full is gone through once more right away
+    expect(await screen.findByRole('heading', { name: 'Повторите, что не вспомнили' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 1 про Ботаника?' })).toBeInTheDocument();
+    press('Показать');
+    expect(screen.getByText('Текст пункта 2 вопроса 1.')).toBeInTheDocument();
+    expect(screen.queryByText('Текст пункта 1 вопроса 1.')).toBeNull();
+    press('Помню');
+    // the second: a point left out is gone through too, and the question comes back at the end of the run
+    expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Вспомните весь ответ' })).toBeInTheDocument();
     press('Проверить себя');
-    mark('Пункт 1 вопроса 2', 'Пропущено');
-    mark('Пункт 2 вопроса 2', 'Написано');
+    mark('Пункт 1 вопроса 2', 'Не помню');
+    mark('Пункт 2 вопроса 2', 'Помню');
     expect(screen.getByText('Этот вопрос вернётся в конце занятия.')).toBeInTheDocument();
     await act(async () => press('Дальше'));
-    await screen.findByRole('heading', { name: 'Напишите ответ по памяти' });
+    expect(await screen.findByRole('heading', { name: 'Повторите, что не вспомнили' })).toBeInTheDocument();
+    press('Показать');
+    press('Помню');
+    expect(screen.getByRole('heading', { name: 'Вспомните весь ответ' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' })).toBeInTheDocument();
     press('Проверить себя');
-    mark('Пункт 1 вопроса 2', 'Написано');
-    mark('Пункт 2 вопроса 2', 'Написано');
+    mark('Пункт 1 вопроса 2', 'Помню');
+    mark('Пункт 2 вопроса 2', 'Помню');
     await act(async () => press('Готово'));
     expect(mocks.saveOralAttempt).toHaveBeenCalledTimes(3);
-    // the end: what was written, by each question's last answer, and what was not
+    // the end: what was remembered, by each question's last answer, and what was not
     expect(await screen.findByRole('heading', { name: 'Занятие окончено' })).toBeInTheDocument();
-    expect(screen.getByText(/Написано 3 из 4 пунктов\./)).toBeInTheDocument();
+    expect(screen.getByText(/Вы вспомнили 3 из 4 пунктов\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Что повторить' })).toBeInTheDocument();
     expect(screen.getByText('Пункт 2 вопроса 1')).toBeInTheDocument();
     // the page reads the answers again for the new plan
     await waitFor(() => expect(mocks.fetchSheetEvents.mock.calls.length).toBeGreaterThanOrEqual(2));
@@ -169,22 +214,23 @@ describe('«Письменная подготовка»', () => {
     expect(await screen.findByRole('heading', { name: 'Сегодня' })).toBeInTheDocument();
   });
 
-  it('new questions go in groups: two are read, then written, and only then the next two are read', async () => {
+  it('new questions go in groups: two are learnt, then recalled, and only then the next two are read', async () => {
     renderPage();
     await screen.findByText('4 новых вопроса');
     press('Начать');
     expect(screen.getByRole('heading', { name: 'Прочитайте ответ' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 1 про Ботаника?' })).toBeInTheDocument();
-    press('Понятно, дальше');
+    press('Уже знаю');
     expect(screen.getByRole('heading', { level: 2, name: 'Вопрос 2 про Зоология?' })).toBeInTheDocument();
-    press('Понятно, дальше');
-    // the first two are written before the third is read
+    press('Уже знаю');
+    // the first two are recalled before the third is read
     for (const n of [1, 2]) {
-      expect(screen.getByRole('heading', { name: 'Напишите ответ по памяти' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Вспомните весь ответ' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 2, name: new RegExp(`^Вопрос ${n} про`) })).toBeInTheDocument();
+      expect(screen.getByText(`Вопрос ${n} из 4`)).toBeInTheDocument();
       press('Проверить себя');
-      mark(`Пункт 1 вопроса ${n}`, 'Написано');
-      mark(`Пункт 2 вопроса ${n}`, 'Написано');
+      mark(`Пункт 1 вопроса ${n}`, 'Помню');
+      mark(`Пункт 2 вопроса ${n}`, 'Помню');
       await act(async () => press('Дальше'));
     }
     expect(await screen.findByRole('heading', { name: 'Прочитайте ответ' })).toBeInTheDocument();
@@ -201,11 +247,12 @@ describe('«Письменная подготовка»', () => {
     const sheetList = screen.getAllByRole('listitem').map((row) => row.textContent);
     expect(sheetList).toEqual(['БотаникаВопрос 3 про Ботаника?', 'ЗоологияВопрос 4 про Зоология?']);
     press('Проверить ответы');
-    expect(screen.getByText('Билет № 2 · 1 из 2')).toBeInTheDocument();
+    expect(screen.getByText('Билет № 2 · Вопрос 1 из 2')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Отметьте, что вы написали' })).toBeInTheDocument();
     mark('Пункт 1 вопроса 3', 'Написано');
     mark('Пункт 2 вопроса 3', 'Написано');
     await act(async () => press('Дальше'));
-    await screen.findByText('Билет № 2 · 2 из 2');
+    await screen.findByText('Билет № 2 · Вопрос 2 из 2');
     mark('Пункт 1 вопроса 4', 'Написано');
     mark('Пункт 2 вопроса 4', 'Пропущено');
     await act(async () => press('Готово'));
@@ -222,13 +269,13 @@ describe('«Письменная подготовка»', () => {
     renderPage();
     await screen.findByText('1 новый вопрос');
     press('Начать');
-    press('Понятно, дальше');
+    press('Уже знаю');
     press('Проверить себя');
-    mark('Пункт 1 вопроса 1', 'Написано');
-    mark('Пункт 2 вопроса 1', 'Написано');
+    mark('Пункт 1 вопроса 1', 'Помню');
+    mark('Пункт 2 вопроса 1', 'Помню');
     await act(async () => press('Готово'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Результат не сохранился. Проверьте связь.');
-    expect(within(screen.getByRole('group', { name: 'Пункт 1 вопроса 1' })).getByRole('button', { name: 'Написано' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByRole('group', { name: 'Пункт 1 вопроса 1' })).getByRole('button', { name: 'Помню' })).toHaveAttribute('aria-pressed', 'true');
     await act(async () => press('Попробовать ещё раз'));
     expect(await screen.findByRole('heading', { name: 'Занятие окончено' })).toBeInTheDocument();
     // one answer, one id: the retry is the same attempt

@@ -4,6 +4,37 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-04 — Release 60.3: written practice teaches an answer point by point; a room no longer stops the page (from the commit of this entry)
+
+- **Why**: the owner, 04.12, after trying 60.2 on their own exam: «неудобно очень, оно рассчитано на то что ты уже
+  что-то знаешь и хочешь ответить. А нам нужно выучить очень быстро». The run gave an answer to read and at once asked
+  to write it from memory on paper: a check of what is known, not a way to learn 120 long answers from nothing.
+- **What** (`/exams/:id/write`, the study run only; a ticket on the clock is as it was):
+  - A new question is read, then learnt one point at a time: the point's title is shown, the reader recalls what is
+    in it, «Показать» opens the text, then «Помню» or «Ещё раз». A point marked «Ещё раз» goes to the end of the
+    line and comes again until it is remembered. «Уже знаю» on the reading screen skips this.
+  - After a group of about three questions each one is recalled whole («Вспомните весь ответ», to oneself or on
+    paper) and marked by points: «Помню / Частично / Не помню». The points not marked «Помню» are learnt again right
+    away («Повторите, что не вспомнили»); a question with a point «Не помню» still comes once more at the end.
+  - Words: the run no longer asks to write on paper; a ticket keeps «Написано / Частично / Пропущено». The header
+    counts questions («Вопрос 2 из 5»), not screens.
+  - Phone: while points are learnt the buttons stay at the bottom of the screen above the tab bar, «Ещё раз» and
+    «Помню» in one row; the question keeps three lines; the point in hand is scrolled into view.
+  - The page no longer stays on the loading line when it is mounted twice in a row (the mounted flag was never set
+    back); found in a development build, a test covers it.
+- **Fix, «Что-то пошло не так» between a room and a page**: the owner, 04.12, with a screenshot of the exam page:
+  «а еще постоянно вот такая штука появляется». Since 59.17 the shell called the role hook after the early return
+  it makes for a room («Тянуть билет», the answer screen, the report, «Поговорить о лекции», a subject's «занятие»
+  and «Как на экзамене»), so React counted a different number of hooks on every move between a room and an ordinary
+  page and stopped the page, in both directions (React errors 300 and 310; two such reports in the statistics on
+  04.12, routes `/exams/:id/draw` and `/exams/:id`). The hook now stands above the return; a test goes from an exam
+  to «Тянуть билет» and back.
+- **What is saved**: as before, one attempt per recalled question with a mark for each point; learning by points
+  saves nothing by itself. «Выучено» is still every point recalled in two answers on different days.
+- **Checked before this release**: a development build against the live data of a test account's copy of the
+  owner's exam, at 1532×734 and 390×760: read → four points → the next question → recall → marks → the weak point
+  again; no page errors, no sideways scroll. Not checked: a real phone.
+
 ## 2026-12-04 — Release 60.2: written practice reads new questions in groups of three (from the commit of this entry)
 
 - **Why**: the owner, 04.12: «давай ты лучше сам выгрузи все и проверь как будет работать». The live walk on the

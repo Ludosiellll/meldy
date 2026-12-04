@@ -31,12 +31,19 @@ import '../components/exams/write.css';
 type Loaded = { exam: ExamRow; sheet: SheetResponse; events: LearningEvent[] };
 type Load = { status: 'loading' } | { status: 'failed' } | { status: 'missing' } | ({ status: 'ready' } & Loaded);
 
-/** One step of a run: a question to read first (new) or to write from memory. */
+/**
+ * One step of a run. 'learn' — a new question: its answer is read and then learnt point by point (the point's name
+ * is shown, the student recalls its words, looks, and says «Помню» or «Ещё раз» until every point is remembered);
+ * 'drill' — the points not remembered in a check, the same way once more; 'recall' — the whole answer from memory,
+ * then the check by points (owner 04.12: «оно рассчитано на то что ты уже что-то знаешь… нам нужно выучить»).
+ */
 interface Step {
   item: WrittenItem;
-  mode: 'read' | 'recall';
+  mode: 'learn' | 'drill' | 'recall';
   /** A second try in the same run, after a missed point. */
   retry?: boolean;
+  /** 'drill': the ids of the points to go through; without it, every point of the answer. */
+  points?: string[];
 }
 
 interface Result {
@@ -50,7 +57,10 @@ interface Run {
   steps: Step[];
   index: number;
   /** 'sheet' — a ticket's questions with the clock; then each question is checked in turn. */
-  phase: 'sheet' | 'read' | 'recall' | 'check';
+  phase: 'sheet' | 'read' | 'drill' | 'recall' | 'check';
+  /** 'drill': the points still to remember, the first is the one on the screen; `shown` — its words are open. */
+  drill: string[];
+  shown: boolean;
   plan: boolean;
   marks: Record<string, Mark>;
   results: Result[];
@@ -70,7 +80,13 @@ function clock(ms: number): string {
 
 function firstPhase(step: Step | undefined, kind: Run['kind']): Run['phase'] {
   if (kind === 'ticket') return 'sheet';
-  return step?.mode === 'read' ? 'read' : 'recall';
+  return step?.mode === 'learn' ? 'read' : step?.mode === 'drill' ? 'drill' : 'recall';
+}
+
+/** The points a step goes through one by one. */
+function drillIds(step: Step | undefined): string[] {
+  if (!step) return [];
+  return step.points ?? (step.item.question.rubric?.points ?? []).map((point) => point.id);
 }
 
 /**
@@ -120,7 +136,11 @@ export default function ExamWrite() {
   const [now, setNow] = useState(() => Date.now());
   const [ticketNumber, setTicketNumber] = useState<number | null>(null);
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  const nowPoint = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
 
   const reload = useCallback(
     async (quiet = false) => {
@@ -168,6 +188,13 @@ export default function ExamWrite() {
     return () => window.clearInterval(timer);
   }, [ticking]);
 
+  // learning by points: the point in hand stays in view, between the top line and the buttons
+  const drillAt = run !== null && run.phase === 'drill' ? `${run.index}:${run.drill[0] ?? ''}:${run.shown}` : null;
+  useEffect(() => {
+    const point = nowPoint.current;
+    if (drillAt !== null && point && typeof point.scrollIntoView === 'function') point.scrollIntoView({ block: 'nearest' });
+  }, [drillAt]);
+
   const examTitle = load.status === 'ready' ? load.exam.title : '';
   useDocumentTitle(examTitle ? `${WRITE.title}: ${examTitle}` : WRITE.title);
 
@@ -194,6 +221,8 @@ export default function ExamWrite() {
       steps,
       index: 0,
       phase: firstPhase(steps[0], kind),
+      drill: steps[0].mode === 'drill' ? drillIds(steps[0]) : [],
+      shown: false,
       plan: false,
       marks: {},
       results: [],
@@ -210,11 +239,11 @@ export default function ExamWrite() {
     if (!view) return;
     const fresh = extra ? view.items.filter((item) => item.status === 'new').slice(0, Math.max(1, Math.min(5, view.plan.perDay))) : view.plan.fresh;
     const reviews = extra ? [] : view.plan.reviews;
-    // yesterday's first; new questions go in groups of about three: each is read, and written after the group's
-    // others, so the answer is no longer before the eyes and not yet forgotten either
+    // yesterday's first; new questions go in groups of about three: each is learnt point by point, and recalled whole
+    // after the group's others, so the answer is no longer before the eyes and not yet forgotten either
     const steps: Step[] = reviews.map((item): Step => ({ item, mode: 'recall' }));
     for (const group of readGroups(fresh)) {
-      steps.push(...group.map((item): Step => ({ item, mode: 'read' })), ...group.map((item): Step => ({ item, mode: 'recall' })));
+      steps.push(...group.map((item): Step => ({ item, mode: 'learn' })), ...group.map((item): Step => ({ item, mode: 'recall' })));
     }
     begin('study', steps, null);
   };
@@ -244,6 +273,8 @@ export default function ExamWrite() {
       results,
       index,
       phase: current.kind === 'ticket' ? 'check' : firstPhase(steps[index], 'study'),
+      drill: current.kind === 'study' && steps[index].mode === 'drill' ? drillIds(steps[index]) : [],
+      shown: false,
       plan: false,
       marks: {},
       stepStartedAt: started,
@@ -272,10 +303,24 @@ export default function ExamWrite() {
     }
     if (!alive.current) return;
     const results = [...run.results, { item: step.item, marks }];
-    // a point left out: the question comes once more at the end of a study run
-    const missed = Object.values(marks).includes('missing');
-    const steps = run.kind === 'study' && missed && !step.retry ? [...run.steps, { item: step.item, mode: 'recall' as const, retry: true }] : run.steps;
+    let steps = run.steps;
+    if (run.kind === 'study' && !step.retry) {
+      // what was not remembered is gone through point by point right away…
+      const weak = (step.item.question.rubric?.points ?? []).filter((point) => marks[point.id] !== 'covered').map((point) => point.id);
+      if (weak.length > 0) steps = [...steps.slice(0, run.index + 1), { item: step.item, mode: 'drill' as const, points: weak }, ...steps.slice(run.index + 1)];
+      // …and with a point left out the question comes once more at the end of the run
+      if (Object.values(marks).includes('missing')) steps = [...steps, { item: step.item, mode: 'recall' as const, retry: true }];
+    }
     advance(run, steps, results);
+  };
+
+  /** Learning by points: the point on the screen is remembered (it leaves) or goes to the end of the line. */
+  const drillNext = (know: boolean) => {
+    if (!run) return;
+    const [current, ...rest] = run.drill;
+    const left = know || current === undefined ? rest : [...rest, current];
+    if (left.length === 0) advance(run, run.steps, run.results);
+    else setRun({ ...run, drill: left, shown: false });
   };
 
   // ───────────────────────────── the screens ─────────────────────────────
@@ -314,7 +359,11 @@ export default function ExamWrite() {
     const step = run.steps[run.index];
     const points = step.item.question.rubric?.points ?? [];
     const allMarked = points.every((point) => run.marks[point.id]);
-    const last = run.index === run.steps.length - 1 && !(run.kind === 'study' && Object.values(run.marks).includes('missing') && !step.retry);
+    // a point not remembered brings more steps (the points once more), so the button says «Дальше»
+    const weak = points.some((point) => run.marks[point.id] && run.marks[point.id] !== 'covered');
+    const last = run.index === run.steps.length - 1 && !(run.kind === 'study' && weak && !step.retry);
+    const order = [...new Set(run.steps.map((entry) => entry.item.question.question_id))];
+    const markWords = run.kind === 'ticket' ? WRITE.ticketMarks : WRITE.marks;
     const left = run.deadline === null ? null : run.deadline - now;
 
     if (run.phase === 'sheet') {
@@ -352,7 +401,7 @@ export default function ExamWrite() {
         <header className="wr-run-head">
           <p className="wr-run-name">
             {run.kind === 'ticket' ? `${WRITE.ticketName(run.ticket?.number ?? null)} · ` : ''}
-            {WRITE.progress(run.index + 1, run.steps.length)}
+            {WRITE.progress(order.indexOf(step.item.question.question_id) + 1, order.length)}
           </p>
           <button type="button" className="sf-link" data-muted="" onClick={() => (run.results.length > 0 ? finish(run) : setRun(null))}>
             {WRITE.quit}
@@ -360,7 +409,7 @@ export default function ExamWrite() {
         </header>
         <section className="wr-card" aria-labelledby="wr-q">
           {step.item.subject ? <p className="wr-subject">{step.item.subject}</p> : null}
-          <h2 className="wr-q" id="wr-q">
+          <h2 className="wr-q" id="wr-q" data-short={run.phase === 'drill' ? '' : undefined}>
             {step.item.question.text}
           </h2>
 
@@ -369,10 +418,51 @@ export default function ExamWrite() {
               <h3 className="wr-h3">{WRITE.readTitle}</h3>
               <Answer item={step.item} />
               <div className="wr-bar">
-                <p className="wr-note">{WRITE.readNote}</p>
-                <button type="button" className="sf-primary" onClick={() => advance(run, run.steps, run.results)}>
+                <button type="button" className="sf-link" data-muted="" onClick={() => advance(run, run.steps, run.results)}>
+                  {WRITE.readSkip}
+                </button>
+                <button type="button" className="sf-primary" onClick={() => setRun({ ...run, phase: 'drill', drill: drillIds(step), shown: false })}>
                   {WRITE.readNext}
                 </button>
+              </div>
+            </>
+          ) : null}
+
+          {run.phase === 'drill' ? (
+            <>
+              <h3 className="wr-h3">
+                {step.mode === 'drill' ? WRITE.drillAgainTitle : WRITE.drillTitle(points.findIndex((point) => point.id === run.drill[0]) + 1, points.length)}
+              </h3>
+              <ol className="wr-points wr-points--drill">
+                {points.map((point) => {
+                  const state = point.id === run.drill[0] ? 'now' : run.drill.includes(point.id) ? 'left' : 'done';
+                  return (
+                    <li key={point.id} ref={state === 'now' ? nowPoint : undefined} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+                      <span className="wr-point-t">{point.title}</span>
+                      {state !== 'now' ? null : run.shown ? (
+                        <span className="wr-point-x">{pointBody(point.title, point.source_quote)}</span>
+                      ) : (
+                        <span className="wr-ask">{WRITE.drillAsk}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className={run.shown ? 'wr-bar wr-bar--stick' : 'wr-bar wr-bar--stick wr-bar--end'}>
+                {run.shown ? (
+                  <>
+                    <button type="button" className="wr-mark" onClick={() => drillNext(false)}>
+                      {WRITE.drillAgain}
+                    </button>
+                    <button key="know" type="button" className="sf-primary" autoFocus onClick={() => drillNext(true)}>
+                      {WRITE.drillKnow}
+                    </button>
+                  </>
+                ) : (
+                  <button key={`show-${run.drill[0]}`} type="button" className="sf-primary" autoFocus onClick={() => setRun({ ...run, shown: true })}>
+                    {WRITE.drillShow}
+                  </button>
+                )}
               </div>
             </>
           ) : null}
@@ -402,7 +492,7 @@ export default function ExamWrite() {
 
           {run.phase === 'check' ? (
             <>
-              <h3 className="wr-h3">{WRITE.checkTitle}</h3>
+              <h3 className="wr-h3">{run.kind === 'ticket' ? WRITE.ticketCheckTitle : WRITE.checkTitle}</h3>
               <ol className="wr-points wr-points--check">
                 {points.map((point) => (
                   <li key={point.id}>
@@ -419,7 +509,7 @@ export default function ExamWrite() {
                           disabled={run.save === 'saving'}
                           onClick={() => setRun({ ...run, marks: { ...run.marks, [point.id]: mark }, save: run.save === 'failed' ? 'idle' : run.save })}
                         >
-                          {WRITE.marks[mark]}
+                          {markWords[mark]}
                         </button>
                       ))}
                     </span>
@@ -470,7 +560,7 @@ export default function ExamWrite() {
             {ticket ? WRITE.ticketDoneTitle(done.run.ticket?.number ?? null) : WRITE.doneTitle}
           </h2>
           <p className="wr-done-line">
-            {WRITE.doneLine(written, total)} {ticket ? WRITE.timeSpent(clock(done.spentMs)) : ''}
+            {ticket ? `${WRITE.ticketDoneLine(written, total)} ${WRITE.timeSpent(clock(done.spentMs))}` : WRITE.doneLine(written, total)}
           </p>
           <h3 className="wr-h3">{WRITE.doneMissed}</h3>
           {missed.length === 0 ? (
