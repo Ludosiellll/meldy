@@ -946,3 +946,87 @@ def test_an_unreadable_failure_table_leaves_the_sheet_as_before(share):
     sheet = share.get(f"/api/oral/sheet?exam_id={exam['exam']}")
     assert sheet.status_code == 200
     assert (sheet.json()["to_write"], sheet.json()["unwritable"]) == (1, 0)
+
+
+# ── Экзамен по билетам с готовыми ответами (answer_blocks.py): сверка и пункты без модели, ссылка и копия ─────
+
+ANSWERS_FILE = """Вопросы и ответы по ботанике
+Вопрос 1. Дайте определение фотосинтезу. Назовите его фазы. Объясните роль хлорофилла.
+Ответ:
+Фотосинтез — процесс образования органических веществ из углекислого газа и воды на свету.
+Фазы: световая (в тилакоидах, образуются АТФ и НАДФ·H) и темновая (цикл Кальвина в строме).
+Хлорофилл: пигмент, который поглощает красный и синий свет и отдаёт энергию реакционному центру.
+Значение: кислород атмосферы и первичная продукция для всех цепей питания.
+Вопрос 2. Назовите и охарактеризуйте ткани растений.
+Ответ:
+Образовательная ткань: делящиеся клетки верхушек побега и корня, за их счёт растение растёт в длину.
+Покровная ткань: кожица и пробка, они защищают растение и пропускают газы через устьица.
+Проводящая ткань: ксилема несёт воду и соли вверх, флоэма несёт сахара от листьев вниз.
+Вопрос 3. Опишите строение цветка и назовите его части.
+Ответ:
+Цветоножка и цветоложе: на них сидят все остальные части цветка, цветоложе бывает плоским и выпуклым.
+Околоцветник: чашечка из чашелистиков и венчик из лепестков, бывает простым и двойным.
+Тычинки и пестик: тычинка даёт пыльцу в пыльнике, в завязи пестика лежат семязачатки.
+"""
+ANSWERS_QUESTIONS = (
+    "Дайте определение фотосинтезу. Назовите его фазы. Объясните роль хлорофилла.",
+    "Назовите и охарактеризуйте ткани растений.",
+    "Опишите строение цветка и назовите его части.",
+)
+
+
+def test_an_exam_with_ready_answers_is_shared_and_the_copy_has_the_points_without_a_model(share):
+    fake = share.fake
+    answers = fake.material("Ответы по ботанике", ANSWERS_FILE)
+    fake.row("materials", answers)["subject"] = "Ботаника"
+    exam_id = fake.exam(title="Ботаника, аккредитация")
+    fake.row("exams", exam_id).update({"kind": "exam", "exam_date": "2026-12-21", "source_kind": "paste", "source_text": "1. …",
+                                       "mapping_state": None, "mapping_started_at": None, "mapped_at": None,
+                                       "mapped_material_ids": None})
+    fake.link(exam_id, answers)
+    ids = [fake.question(exam_id, text, position=n, label=str(n), section=None, coverage_reason=None, missing_note=None,
+                         mapping_version=None, mapped_at=None, created_at=f"2026-12-04T08:00:0{n}+00:00")
+           for n, text in enumerate(ANSWERS_QUESTIONS, start=1)]
+    fake.row("exams", exam_id)["ticket_layout"] = {"mode": "fixed", "per_ticket": 3, "section_titles": [],
+                                                    "tickets": [{"number": 1, "question_ids": ids}]}
+
+    # Автор: сверка находит каждый вопрос в файле ответов — без судьи.
+    mapped = share.post(f"/api/exams/{exam_id}/map", json={"question_ids": None, "force": False})
+    assert mapped.status_code == 200, mapped.text
+    events = [json.loads(frame[6:]) for frame in mapped.text.split("\n\n") if frame.startswith("data: ")]
+    assert events[-1]["type"] == "done" and events[-1]["used_ai"] is False, events[-1]
+    assert [(q["coverage"], q["coverage_method"]) for q in fake.own("exam_questions", "user-a")] == [("full", "lexical")] * 3
+
+    # Ссылки нет, пока пункты не записаны; запись — без модели и без единиц.
+    early = share.post("/api/exam-shares", json={"exam_id": exam_id, "consent": True})
+    assert_refusal(early, 409, "not_ready")
+    written = share.post("/api/oral/sheet/write", json={"exam_id": exam_id})
+    assert written.status_code == 200, written.text
+    done = [json.loads(frame[6:]) for frame in written.text.split("\n\n") if frame.startswith("data: ")][-1]
+    assert done["type"] == "done" and done["written"] == 3 and done["units"] == 0 and done["failed"] == 0, done
+
+    made = share.post("/api/exam-shares", json={"exam_id": exam_id, "consent": True})
+    assert made.status_code == 200, made.text
+    joined = join(share, code=made.json()["code"])
+    assert joined.status_code == 200, joined.text
+    body = joined.json()
+    assert body["joined"] is True and body["questions"] == 3 and body["lectures"] == 1 and body["without_points"] == 0
+    copy_id = body["exam_id"]
+
+    # Однокурсник: лист готов, пункты — абзацы ответа, билет на месте, сверять и писать нечего.
+    sheet = share.get(f"/api/oral/sheet?exam_id={copy_id}", headers=as_user("token-b"))
+    assert sheet.status_code == 200, sheet.text
+    page = sheet.json()
+    assert page["to_write"] == 0 and page["units"] == 0
+    rubrics = [question["rubric"] for question in page["questions"]]
+    assert all(rubric is not None and rubric["origin"] == "answer" for rubric in rubrics)
+    assert [point["title"] for point in rubrics[1]["points"]] == ["Образовательная ткань", "Покровная ткань", "Проводящая ткань"]
+    assert rubrics[1]["points"][0]["source_quote"].startswith("Образовательная ткань: делящиеся клетки")
+    copy = member_rows(share)
+    questions = sorted(copy["exam_questions"], key=lambda q: q["position"])
+    assert copy["exams"][0]["ticket_layout"]["tickets"] == [{"number": 1, "question_ids": [q["id"] for q in questions]}]
+    assert copy["exams"][0]["exam_date"] == "2026-12-21"
+    again = share.post(f"/api/exams/{copy_id}/map", json={"question_ids": None, "force": False}, headers=as_user("token-b"))
+    frames = [json.loads(frame[6:]) for frame in again.text.split("\n\n") if frame.startswith("data: ")]
+    assert frames[0]["to_check"] == 0 and frames[-1]["used_ai"] is False
+    assert share.model.calls == [] and share.reserved == []
