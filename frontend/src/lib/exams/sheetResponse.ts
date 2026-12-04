@@ -74,7 +74,8 @@ function parsePoint(value: unknown): SheetPoint | null {
     title,
     short: str(value.short, 80).trim(),
     essential: value.essential === true,
-    source_quote: str(value.source_quote, 400),
+    // a point from a ready answer in the lecture (origin 'answer') carries the answer's own paragraph, whole
+    source_quote: str(value.source_quote, 2000),
     source_ids: (Array.isArray(value.source_ids) ? value.source_ids : []).filter(
       (item): item is string => typeof item === 'string' && SOURCE_ID.test(item),
     ),
@@ -106,6 +107,7 @@ export function parseRubric(value: unknown): SheetRubric | null {
     coverage_note: str(value.coverage_note, 400),
     materials,
     points: coverage === 'none' ? [] : points,
+    ...(value.origin === 'answer' ? { origin: 'answer' as const } : {}),
   };
 }
 

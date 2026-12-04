@@ -4,6 +4,36 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-04 — Release 60: a written exam by tickets with ready answers (from the commit of this entry)
+
+- **Why**: the owner, 04.12: «мы 21 декабря будем писать аккредитацию, 4 вопроса на каждый билет, 120 вопросов (4
+  предмета по 30 вопросов) нужно будет письменно вручную отвечать… встроить возможность обучения по данным билетам
+  (лучший способ обучения чтобы это максимально быстро и качественно все выучить)»; «на билет каждый у нас по 45
+  минут». The files: four «вопросы и ответы» (a question line, «Ответ:», the answer's paragraphs) and a list of 30
+  tickets of 4. The import read an answer as test options or glued it to the question; the ticket list took a
+  signature line for a fifth question; answer points came only from a model, a unit each, and only a model-checked
+  answer counted towards «выучено».
+- **What**:
+  - A lecture that holds a question with its ready answer is an exact source (backend/answer_blocks.py). Mapping
+    marks such a question «есть» without the judge; its answer points are the answer's own paragraphs, cut by rules
+    (the words before «:» or «—» head the point, 3 to 6 points), with no model and no units, for one question and for
+    the whole sheet (written at once, outside the model's queue). A ticket's wording may differ from the file's by a
+    couple of words; a look-alike question is not taken for it.
+  - The ticket list reader skips a form's lines (a signature line, «Председатель комиссии …») and ends the question
+    at them.
+  - «Письменная подготовка» (/exams/:id/write): today's share — new questions spread over the days to the exam with
+    the last three left for tickets, and earlier ones to repeat; a new question is read, then written from memory
+    after the others; the student marks each point «Написано / Частично / Пропущено», a question with a point left
+    out comes once more; a ticket against the clock (45 minutes for four questions), the exam's own tickets by number;
+    progress by subject. Each checked answer is saved as the app saves any answer (record_oral_attempt), so the rule
+    of «выучено» (two days), «Осталось выучить» and the group's copy work unchanged.
+  - Doors: «Собрать экзамен по билетам» on «Новый экзамен» opens the editor's first step (/exams/new/list: the list
+    of tickets and the lectures); «Письменная подготовка» on the exam's page and in its «⋯».
+- **Checked**: full frontend and backend suites, `tsc -b`; the server path on the owner's five real files with the
+  test doubles (120 of 120 questions «есть» without the judge, 30 from each file, 3 to 6 points each, 30 tickets of
+  4); the page walked in a browser on those questions at 1532×734 and 390×760. The owner's files are not in the
+  repository. Not checked: a signed-in walk on the live site (creating the exam, the points job, saving an answer).
+
 ## 2026-11-21 — Release 59.18: the landing opens on two doors, «Я учусь» and «Я преподаю» (from the commit of this entry)
 
 - **Why**: the owner, 21.11, after the teacher's first screen (59.17): «надо значит еще и главную страницу наверное

@@ -1776,7 +1776,7 @@ describe('ExamDetail on a phone: one line of each thing (Phone_Declutter_2026-10
     expect(screen.getAllByRole('button', { name: 'Ещё: экзамен' })).toHaveLength(1);
     expect(document.querySelector('.ex-links-after')).toBeNull();
     fireEvent.click(more);
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Изменить список', 'Лекции', 'Самооценка', 'Пригласить группу', 'Отчёт для преподавателя', 'Удалить экзамен']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Письменная подготовка', 'Изменить список', 'Лекции', 'Самооценка', 'Пригласить группу', 'Отчёт для преподавателя', 'Удалить экзамен']);
     expect(screen.getByRole('menuitem', { name: 'Изменить список' })).toHaveAttribute('href', '/exams/exam-1/edit');
     expect(screen.getByRole('menuitem', { name: 'Лекции' })).toHaveAttribute('href', '/exams/exam-1/edit#lectures');
     expect(screen.getByRole('menuitem', { name: 'Отчёт для преподавателя' })).toHaveAttribute('href', '/exams/exam-1/report');
@@ -1800,7 +1800,7 @@ describe('ExamDetail on a phone: one line of each thing (Phone_Declutter_2026-10
     renderDetail();
     await opened();
     fireEvent.click(screen.getByRole('button', { name: 'Ещё: экзамен' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Лекции', 'Самооценка', 'Отчёт для преподавателя']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Письменная подготовка', 'Лекции', 'Самооценка', 'Отчёт для преподавателя']);
     cleanup();
     mocks.loadExamBundle.mockResolvedValue(bundle(forty(), { mapping_state: 'running', mapping_started_at: new Date().toISOString() }));
     mocks.fetchExamMappingState.mockResolvedValue({ mapping_state: 'running', mapping_started_at: new Date().toISOString(), mapped_at: null });
@@ -2219,13 +2219,13 @@ describe('ExamDetail inside an exam container (spec decisions 29б, 38): guarded
     renderDetail();
     await opened();
     fireEvent.click(screen.getByRole('button', { name: 'Ещё: экзамен' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Изменить список', 'Лекции', 'Самооценка', 'Отчёт для преподавателя']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Письменная подготовка', 'Изменить список', 'Лекции', 'Самооценка', 'Отчёт для преподавателя']);
     cleanup();
     rememberAttachedExams({});
     renderDetail();
     await opened();
     fireEvent.click(screen.getByRole('button', { name: 'Ещё: экзамен' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Изменить список', 'Лекции', 'Самооценка', 'Пригласить группу', 'Отчёт для преподавателя', 'Удалить экзамен']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Письменная подготовка', 'Изменить список', 'Лекции', 'Самооценка', 'Пригласить группу', 'Отчёт для преподавателя', 'Удалить экзамен']);
   });
 
   it('follows the attached exams when they arrive after the page opened (the overview read elsewhere)', async () => {

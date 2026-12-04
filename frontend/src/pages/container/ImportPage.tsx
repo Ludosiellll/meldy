@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { TICKETS_EDITOR_PATH } from '../../lib/exams/written';
 import { useAuth } from '../../hooks/useAuth';
 import { deferGuideOnce } from '../../components/guide/guideLater';
 import { useContainerData, useContainersOverview } from '../../lib/containers/hooks';
@@ -1132,6 +1133,14 @@ export default function ImportPage() {
           />
         )}
         {oralOffer}
+        {fromContainer || updateId ? null : (
+          <p className="im-line im-tickets" data-muted="">
+            {IMPORT.ticketsAsk}{' '}
+            <Link className="sf-link" to={TICKETS_EDITOR_PATH}>
+              {IMPORT.ticketsGo}
+            </Link>
+          </p>
+        )}
       </div>
     );
   }

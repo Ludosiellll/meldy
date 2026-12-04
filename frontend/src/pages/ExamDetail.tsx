@@ -1,3 +1,4 @@
+import { WRITE } from '../components/exams/copyWrite';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -1216,16 +1217,29 @@ function ExamSheetPage({ examId }: { examId: string }) {
   // A phone whose bar at the bottom draws already («Тянуть билет из них»): no second «Тянуть билет» in the status
   // (10_Project/Phone_Declutter_2026-10-08); the plain draw is the first item of «Ещё».
   const drawInMore = phone && quietDraw !== null && action?.kind === 'awaiting';
+  // «Письменная подготовка» (owner, 04.12: a written exam by tickets): the same questions learnt by writing the answer
+  // from memory and checking oneself against the points. Offered once answering is possible; a quiet link beside the
+  // page's one action, and a line of «⋯» on a phone.
+  const writeHref = `/exams/${exam.id}/write`;
+  const writeLink = pageStatus.draw ? (
+    <Link className="sf-link ex-st-alt" to={writeHref}>
+      {WRITE.title}
+    </Link>
+  ) : null;
   const statusActions = frame.side ? (
-    primary || quietDraw ? (
+    primary || quietDraw || writeLink ? (
       <div className="ex-draw">
         {primary}
         {drawsFirst && <DrawModeMenu variant="popover" mode={drawMode} onChange={setDrawMode} />}
         {quietDraw}
+        {writeLink}
       </div>
     ) : null
-  ) : drawInMore ? null : (
-    quietDraw
+  ) : (
+    <>
+      {drawInMore ? null : quietDraw}
+      {phone ? null : writeLink}
+    </>
   );
 
   // Tablets: «Изменить список · Лекции · Самооценка · Пригласить группу · Отчёт для преподавателя» took three or four
@@ -1246,6 +1260,7 @@ function ExamSheetPage({ examId }: { examId: string }) {
   // group link's copy and while a mapping holds the list (the status says it is running).
   const moreItems: MoreMenuItem[] = [
     ...(drawInMore ? [{ key: 'draw', label: allDrawLabel(drawLabel), to: drawHref }] : []),
+    ...(pageStatus.draw ? [{ key: 'write', label: WRITE.title, to: writeHref }] : []),
     ...(copy || editLocked ? [] : [{ key: 'edit', label: 'Изменить список', to: `/exams/${exam.id}/edit` }]),
     { key: 'lectures', label: 'Лекции', to: `/exams/${exam.id}/edit#lectures` },
     { key: 'rate', label: rateMode ? 'Закончить самооценку' : 'Самооценка', onSelect: startRate },

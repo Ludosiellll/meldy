@@ -65,6 +65,7 @@ from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, HTTPException, Request
 
+import answer_blocks
 import oral
 import quota
 from agents import base as ai_base
@@ -725,6 +726,14 @@ async def _build_rubric(job: RubricJob, lectures: ExamLectures | None = None) ->
                 return BuiltRubric(body, _created_at(stored))
             if stored is not None:
                 job.force = True  # испорченная строка кэша: собрать заново и перезаписать её
+        # Лекция — файл «вопросы и ответы», и этот вопрос в ней есть с готовым ответом (answer_blocks): пункты —
+        # абзацы этого ответа, по правилам. Модели и списания нет: ответ уже написан, и он точный.
+        ready = await asyncio.to_thread(answer_blocks.rubric_for, job.question_text, materials)
+        if ready is not None:
+            rubric_id, rubric, saved, cached, created_at = await _store_rubric(
+                db, job, ready, answer_blocks.MODEL_NAME, oral.Selection(materials=ready["materials"])
+            )
+            return BuiltRubric(_rubric_response(rubric_id, rubric, cached=cached, saved=saved, job=job), created_at)
         # Новые пункты ответа стоят AI_COSTS["answerPoints"] (сохранённые — бесплатно). Списание здесь,
         # в общей задаче: два одновременных запроса одного эталона платят один раз. Итог списания
         # объявляет тот, кто получил эталон (keep или возврат в листе): по нему журнал пишет единицы.

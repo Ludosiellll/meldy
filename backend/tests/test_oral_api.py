@@ -1271,3 +1271,45 @@ def test_evaluate_limits_and_empty_answer(api):
     assert [p["status"] for p in body["points"]] == ["missing"] * 4 and body["errors"] == []
     assert body["verdict"] == oral_api.EMPTY_ANSWER_VERDICT
     assert api.model.calls == []
+
+
+# ── Лекция «вопросы и ответы»: пункты из готового ответа, без модели (answer_blocks.py) ─────────
+
+ANSWERS_FILE = """Вопросы и ответы по ботанике
+Вопрос 1. Дайте определение фотосинтезу. Назовите его фазы. Объясните роль хлорофилла.
+Ответ:
+Фотосинтез — процесс образования органических веществ из углекислого газа и воды на свету.
+Фазы: световая (в тилакоидах, образуются АТФ и НАДФ·H) и темновая (цикл Кальвина в строме).
+Хлорофилл: пигмент, который поглощает красный и синий свет и отдаёт энергию реакционному центру.
+Вопрос 2. Назовите и охарактеризуйте ткани растений.
+Ответ:
+Ткани растений:
+образовательная — делящиеся клетки верхушек побега и корня;
+покровная — кожица и пробка, защита и газообмен;
+проводящая — ксилема несёт воду, флоэма несёт сахара.
+"""
+TICKET_QUESTION = "Дайте определение понятию «фотосинтез». Назовите его фазы. Объясните роль хлорофилла."
+
+
+def test_a_question_the_lecture_answers_itself_gets_its_points_from_that_answer_without_a_model(api):
+    material_id = api.fake.material("Ответы по ботанике", ANSWERS_FILE)
+    exam_id = api.fake.exam()
+    api.fake.link(exam_id, material_id)
+    question_id = api.fake.question(exam_id, TICKET_QUESTION, coverage="full", coverage_method="lexical", materials_fingerprint="fp-answers")
+    response = post_rubric(api, exam_id, question_id)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert api.model.calls == []  # the answer is written already: no model, nothing to pay for
+    rubric = body["rubric"]
+    assert rubric["origin"] == "answer" and rubric["coverage"] == "full"
+    assert rubric["materials"] == [{"key": "M1", "material_id": material_id, "title": "Ответы по ботанике"}]
+    assert [point["title"] for point in rubric["points"]] == ["Фотосинтез", "Фазы", "Хлорофилл"]
+    assert rubric["points"][1]["source_quote"].startswith("Фазы: световая (в тилакоидах")
+    assert all(point["source_quote"] in ANSWERS_FILE for point in rubric["points"])
+    # kept as any other rubric: the plan, «Осталось выучить» and the group's copy read this row
+    (stored,) = api.fake.tables["oral_rubrics"]
+    assert body["saved"] is True and body["rubric_id"] == stored["id"]
+    assert stored["material_id"] == material_id and stored["model"] == "answer-file" and stored["rubric"] == rubric
+    # the second read is the stored row
+    again = post_rubric(api, exam_id, question_id).json()
+    assert again["cached"] is True and again["rubric"] == rubric and api.model.calls == []

@@ -198,7 +198,8 @@ _FOOTER_RE = re.compile(
     r"^(?:зав(?:едующ\w*)?\.?\s*кафедр\w*|составител\w*\s*[:,]|разработчик\w*\s*[:,]|преподавател\w*\s*:"
     r"|экзаменатор\w*|(?:доцент|профессор)\b|ст(?:арш\w*)?\.?\s+преподавател\w*"
     r"|(?:билет\w*\s+)?(?:рассмотрен|утвержд|одобрен|составлен|обсужд)\w*(?:\s+и\s+\w+)?\s+на\s+заседани"
-    r"|протокол\s*№|подпись\b|м\.\s*п\.|дата\s*:)",
+    r"|протокол\s*№|подпись\b|м\.\s*п\.|дата\s*:"
+    r"|(?:председател\w*|секретар\w*|член\w*)\s+(?:\w+\s+){0,2}комисси\w*)",
     re.IGNORECASE,
 )
 # Остаток строки «Билет № N …», который не вопрос: «Вариант 2», «2024/2025 уч. год».
@@ -272,6 +273,17 @@ def _is_part_heading(line: str) -> bool:
 
 def _is_strong_header(line: str) -> bool:
     return _HEADER_STRONG_RE.match(line) is not None or _HEADER_STRONG_END_RE.match(line) is not None
+
+
+_BLANK_RUN_RE = re.compile(r"_{3,}")
+BLANK_FORM_LETTERS = 12
+
+
+def _is_blank_form(text: str) -> bool:
+    """Строка бланка: линия для подписи или даты с парой слов («_________________202 ___года», «Дата ______»).
+    Вопросом она не бывает, даже когда стоит сразу после вопроса (owner's tickets, 04.12: одна такая строка из
+    тридцати стала пятым вопросом билета)."""
+    return bool(_BLANK_RUN_RE.search(text)) and len(_LETTER_RE.findall(text)) <= BLANK_FORM_LETTERS
 
 
 def _has_two_letters(text: str) -> bool:
@@ -481,6 +493,9 @@ class _Scanner:
         question.line_chars = self.line_chars
 
     def drop_service_line(self, line: str) -> None:
+        # После подписи, даты или шапки вопрос закончен: строка за ними («(Фамилия, инициалы, номер группы)» из
+        # шапки следующего билета) к нему не приклеивается.
+        self.last_question = None
         if self.seen_question:
             # Вся строка — такой, как её вставили (подчёркивания подписи не правятся как разметка «__»);
             # ячейка таблицы — как есть.
@@ -532,6 +547,9 @@ class _Scanner:
             self.add_section(line.rstrip(" .:"), part=True)
             return
         if _PAGE_RE.match(line) or not _has_letter(line):
+            return
+        if _is_blank_form(line):
+            self.drop_service_line(line)
             return
         if _TITLE_RE.match(line):
             return

@@ -102,8 +102,11 @@ export interface Rubric {
   materials: RubricMaterial[];
   points: RubricPoint[];
   nearest: RubricNearest[];
-  /** 'ai' — the model wrote the points without lectures (an exam that has none): no quotes, said over them. */
-  origin?: 'ai';
+  /**
+   * 'ai' — the model wrote the points without lectures (an exam that has none): no quotes, said over them.
+   * 'answer' — the points are the paragraphs of a ready answer found in the lecture (backend/answer_blocks.py).
+   */
+  origin?: 'ai' | 'answer';
 }
 
 export interface RubricResponse {
@@ -231,7 +234,7 @@ function rubricPoint(value: unknown): RubricPoint | null {
     id,
     title: str(value.title, 200).trim(),
     essential: value.essential === true,
-    source_quote: str(value.source_quote, 400).trim(),
+    source_quote: str(value.source_quote, 2000).trim(),
     source_ids: Array.isArray(value.source_ids) ? value.source_ids.filter((id): id is string => typeof id === 'string').slice(0, 6) : [],
     anchors: anchorsOf(value.anchors),
     followup: { question: str(followup.question, 300).trim(), expected: str(followup.expected, 400).trim() },
@@ -275,7 +278,7 @@ export function parseRubricResponse(value: unknown): RubricResponse {
       materials,
       points: coverage === 'none' ? [] : points,
       nearest,
-      ...(raw.origin === 'ai' ? { origin: 'ai' as const } : {}),
+      ...(raw.origin === 'ai' ? { origin: 'ai' as const } : raw.origin === 'answer' ? { origin: 'answer' as const } : {}),
     },
   };
 }

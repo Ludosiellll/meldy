@@ -113,7 +113,7 @@ export function sectionOf(pathname: string, links: readonly NavItem[] = DESK_LIN
 const CONTAINER_PAGE =
   /^\/exams\/c\/([^/]+)(?:\/(s\/[^/]+|study|mock|keys|build|studio|settings|quizzes(?:\/[^/]+(?:\/edit)?)?))?\/?$/;
 /** An oral exam's pages, /exams/:id and /edit, /draw, /ticket, /report; [1] is the exam id. Never c, new or import. */
-const ORAL_EXAM_PAGE = /^\/exams\/(?!(?:c|new|import)(?:\/|$))([^/]+)(?:\/(?:edit|draw|ticket|report))?\/?$/;
+const ORAL_EXAM_PAGE = /^\/exams\/(?!(?:c|new|import)(?:\/|$))([^/]+)(?:\/(?:edit|draw|ticket|report|write))?\/?$/;
 /** A container id as ?from=c:<id> may carry it: no slash, dot or other path character. */
 const CONTAINER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -188,7 +188,7 @@ export function backLinkFor(pathname: string, search = ''): { to: string; label:
     if (back) return back;
   }
   if (/^\/library\/[^/]+\/?$/.test(pathname)) return { to: '/library', label: 'Лекции' };
-  const edit = /^\/exams\/([^/]+)\/edit\/?$/.exec(pathname);
+  const edit = /^\/exams\/([^/]+)\/(?:edit|write)\/?$/.exec(pathname);
   if (edit) return { to: `/exams/${edit[1]}`, label: 'Экзамен' };
   if (/^\/exams\/[^/]+\/?$/.test(pathname)) return { to: '/exams', label: 'Экзамены' };
   if (/^\/knowledge-map\/?$/.test(pathname)) return { to: '/analytics', label: 'Прогресс' };

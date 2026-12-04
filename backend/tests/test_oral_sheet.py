@@ -609,7 +609,8 @@ def test_one_question_with_a_trimmed_rubric(sheet):
     (read,) = [request for request in fake.requests if request.url.path.endswith("/oral_rubrics")]
     select = read.url.params["select"]
     assert select == ("id,question_hash,source_key,created_at,sheet,coverage:rubric->coverage,"
-                      "coverage_note:rubric->coverage_note,points:rubric->points,materials:rubric->materials")
+                      "coverage_note:rubric->coverage_note,points:rubric->points,materials:rubric->materials,"
+                      "origin:rubric->origin")  # origin: «answer» — пункты из готового ответа лекции (answer_blocks)
     assert read.url.params["rubric_version"] == "eq.1" and read.url.params["user_id"] == "eq.user-a"
     text = json.dumps(body, ensure_ascii=False)
     assert "anchors" not in text and "followup" not in text and "nearest" not in text
@@ -1604,3 +1605,55 @@ def test_a_rebuild_during_the_short_lines_is_never_overwritten(sheet):
     events = events_of(write(sheet, exam_id))
     assert fake.rubrics()[0]["sheet"] is None
     assert [point["short"] for point in events[1]["rubric"]["points"]] == [""] * 4
+
+
+# ── Лекция «вопросы и ответы»: пункты из готовых ответов — сразу, без модели и без единиц (answer_blocks.py) ──
+
+
+def _answers_file(count):
+    """Выдуманный файл ответов: count вопросов, у каждого ответ из трёх абзацев с заголовками."""
+    parts = ["Вопросы и ответы по ботанике"]
+    for n in range(1, count + 1):
+        parts += [
+            f"Вопрос {n}. Опишите растение номер {n} и условия его жизни.",
+            "Ответ:",
+            f"Строение: у растения номер {n} есть корень, стебель и листья особой формы {n}.",
+            f"Условия: растению номер {n} нужны свет, вода и почва с кислотностью {n}.",
+            f"Значение: растение номер {n} кормит насекомых и держит склон от размыва {n}.",
+        ]
+    return "\n".join(parts)
+
+
+def test_questions_the_lecture_answers_itself_are_free_to_write_and_written_at_once_without_a_model(sheet, monkeypatch):
+    fake = sheet.fake
+    count = 70  # more than a run of the model's builds holds (60)
+    texts = [f"Опишите растение номер {n} и условия его жизни." for n in range(1, count + 1)]
+    exam_id, ids, material_id = course(
+        fake, texts, coverage="full", method="lexical", fingerprint="fp-answers", lectures=(("Ответы по ботанике", _answers_file(count)),)
+    )
+    acquired = []
+    original = oral_sheet.SheetJob._acquire
+
+    async def counting(self):
+        acquired.append(1)
+        return await original(self)
+
+    monkeypatch.setattr(oral_sheet.SheetJob, "_acquire", counting)
+    # the sheet says there is nothing to pay
+    before = read_sheet(sheet, exam_id)
+    assert before["to_write"] == count and before["units"] == 0
+    events = events_of(write(sheet, exam_id))
+    assert events[-1] == {"type": "done", "written": count, "failed": 0, "busy": 0, "capped": 0, "limit": False,
+                          "units": 0, "total": count, "auth": 0, "stopped": 0}
+    # no model for the points, none for short lines, and no place taken in the queue of the model's builds
+    assert sheet.model.rubric_calls == [] and sheet.model.short_calls == [] and acquired == []
+    assert sorted(statuses(events)) == sorted((question_id, "written") for question_id in ids)
+    rows = fake.rubrics()
+    assert len(rows) == count and {row["material_id"] for row in rows} == {material_id}
+    assert {row["model"] for row in rows} == {"answer-file"}
+    after = read_sheet(sheet, exam_id)
+    assert after["to_write"] == 0
+    first = after["questions"][0]["rubric"]
+    assert first["origin"] == "answer"
+    assert [point["title"] for point in first["points"]] == ["Строение", "Условия", "Значение"]
+    assert first["points"][0]["source_quote"] == "Строение: у растения номер 1 есть корень, стебель и листья особой формы 1."

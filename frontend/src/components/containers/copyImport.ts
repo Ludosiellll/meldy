@@ -201,6 +201,10 @@ export const IMPORT = {
   pasteLink: 'Вставить список текстом',
   formats: 'Word, Excel, PDF, TXT, CSV, HTML, Moodle XML или GIFT. Сканы подходят только для списков без вариантов',
   dropTitle: 'Загрузите вопросы',
+  // A written exam by tickets with ready answers (owner, 04.12): the list of tickets goes into the exam, the files
+  // with answers become its lectures — the other door of «Новый экзамен» (/exams/new/list, the editor).
+  ticketsAsk: 'Есть билеты и готовые ответы к ним?',
+  ticketsGo: 'Собрать экзамен по билетам',
   dropLede: 'Перетащите сюда файлы, по одному на предмет или один на все.',
   dropping: 'Отпустите файлы, и Meldy их разберёт',
   sideTitle: 'Что сделает Meldy',

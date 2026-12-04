@@ -30,6 +30,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const UpdatePassword = lazy(() => import('./pages/UpdatePassword'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Teach = lazy(() => import('./pages/Teach'));
+const ExamWrite = lazy(() => import('./pages/ExamWrite'));
 const Analyze = lazy(() => import('./pages/Analyze'));
 const Library = lazy(() => import('./pages/Library'));
 const MaterialDetail = lazy(() => import('./pages/MaterialDetail'));
@@ -273,7 +274,12 @@ export default function App() {
           <Route path="exams/c/:id/settings" element={<SettingsPage />} />
           <Route path="exams/:id" element={<ExamDetail />} />
           <Route path="exams/:id/edit" element={<ExamEditor />} />
+          {/* An exam by tickets with ready answers (owner 04.12): the editor's own first step — the list of tickets and the
+              lectures (the files with answers). /exams/new alone still goes to the import page. */}
+          <Route path="exams/new/list" element={<ExamEditor />} />
           <Route path="exams/:id/draw" element={<ExamDraw />} />
+          {/* «Письменная подготовка»: answers written from memory and checked against the answer's points (owner 04.12). */}
+          <Route path="exams/:id/write" element={<ExamWrite />} />
           <Route path="exams/:id/ticket" element={<ExamTicket />} />
           {/* «Отчёт для преподавателя»: a room to print (pages/ExamReport.tsx); the exam's owner only (row-level security). */}
           <Route path="exams/:id/report" element={<ExamReport />} />

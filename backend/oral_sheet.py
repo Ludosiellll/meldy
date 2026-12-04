@@ -74,6 +74,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+import answer_blocks
 import oral
 import oral_api
 from agents.base import AIError, BaseAgent, heavy_slot
@@ -92,6 +93,7 @@ HASH_CHUNK = oral_api.IN_FILTER_CHUNK
 PAGE_ROWS = 1000  # больше строк PostgREST Supabase за один ответ не отдаёт
 BUILD_SLOTS = 2
 BUILD_STAGGER_SECONDS = 3.0
+ANSWERED_BATCH = 6  # вопросов с готовым ответом в лекции пишутся сразу (без модели и без очереди сборок)
 DEFAULT_DAILY_BUILDS = 400
 BUSY_STATUSES = (429, 503, 504)  # провайдер занят, недоступен или не ответил вовремя
 WRITABLE_COVERAGE = ("full", "partial")
@@ -122,7 +124,8 @@ _QUESTION_COLUMNS = (
     "evidence,materials_fingerprint"
 )
 _RUBRIC_PATHS = (
-    "coverage:rubric->coverage,coverage_note:rubric->coverage_note,points:rubric->points,materials:rubric->materials"
+    "coverage:rubric->coverage,coverage_note:rubric->coverage_note,points:rubric->points,materials:rubric->materials,"
+    "origin:rubric->origin"
 )
 _RUBRIC_COLUMNS = f"id,question_hash,source_key,created_at,sheet,{_RUBRIC_PATHS}"
 _RUBRIC_COLUMNS_WITHOUT_SHEET = f"id,question_hash,source_key,created_at,{_RUBRIC_PATHS}"
@@ -679,6 +682,10 @@ class _SheetRow:
 
     def pending(self) -> list[dict]:
         """Пункты без строки и без отметки «пробовали»: только их можно отдать модели."""
+        # Пункты из готового ответа лекции (answer_blocks) модели не отдаются: их заголовок уже и есть короткая
+        # строка, написанная автором ответа.
+        if self.source.get("origin") == answer_blocks.ORIGIN:
+            return []
         known = set(self.sheet["short"]) | set(self.sheet["tried"])
         return [point for point in _clean_points(self.source.get("points")) if point["id"] not in known]
 
@@ -962,6 +969,8 @@ def _rubric_payload(rubric_id: str, created_at: Any, source: dict, sheet: dict |
         "coverage": coverage if coverage in ("full", "partial", "none") else None,
         "coverage_note": note if isinstance(note, str) else "",
         "materials": _clean_materials(source.get("materials")),
+        # "answer" — пункты взяты из готового ответа в лекции (answer_blocks), а не написаны моделью
+        **({"origin": answer_blocks.ORIGIN} if source.get("origin") == answer_blocks.ORIGIN else {}),
         "points": [
             {
                 "id": point["id"],
@@ -995,7 +1004,10 @@ def _sheet_response(exam_id: str, state: _State, job: SheetJob | None) -> dict:
             unwritable += 1
         elif coverage in WRITABLE_COVERAGE and not usable and oral_api._HASH_RE.match(question_hash):
             to_write += 1
-            rubrics_to_write.add((question_hash, state.keys[question_id]))
+            # Вопрос, на который лекция отвечает сама («есть» по словам, без судьи: exams_map), получит пункты из
+            # этого ответа бесплатно — в цену записи он не входит.
+            if not answer_blocks.answered_row(question):
+                rubrics_to_write.add((question_hash, state.keys[question_id]))
         questions.append(
             {
                 "question_id": question_id,
@@ -1290,6 +1302,16 @@ class SheetJob:
             for group in pending:
                 self._emit(group, "failed", None)
             return
+        # Вопросы, на которые лекция отвечает сама (answer_blocks): пункты — абзацы готового ответа, модели нет. Им не
+        # нужны ни место в общей очереди сборок, ни пауза между стартами, ни дневной потолок: пишутся сразу, по
+        # ANSWERED_BATCH за раз (120 вопросов — секунды, а не шесть минут).
+        answered = [group for group in pending if answer_blocks.answered_row(group.row)]
+        pending = [group for group in pending if not answer_blocks.answered_row(group.row)]
+        while answered and self.halt is None:
+            batch, answered = answered[:ANSWERED_BATCH], answered[ANSWERED_BATCH:]
+            self.running += sum(len(group.questions) for group in batch)
+            await asyncio.gather(*(self._write_group(group, lectures) for group in batch), return_exceptions=True)
+        pending = answered + pending  # остановка посреди пачек: остальные — как любые не начатые
         running: set[asyncio.Task] = set()
         while pending and self.halt is None:
             allowed = await self._acquire()
@@ -1549,9 +1571,12 @@ def _plan(state: _State, question_ids: list[str] | None) -> tuple[list[_Group], 
             continue
         if state.unwritable(question):
             continue  # пункты по этому ключу дважды не прошли проверку цитат: запуск их не пробует и не списывает
-        if (wanted is not None and question_id not in wanted) or taken >= MAX_RUN_QUESTIONS:
+        # Потолок запуска — про сборки моделью; вопрос с готовым ответом в лекции (answer_blocks) в него не входит.
+        answered = answer_blocks.answered_row(question)
+        if (wanted is not None and question_id not in wanted) or (not answered and taken >= MAX_RUN_QUESTIONS):
             continue
-        taken += 1
+        if not answered:
+            taken += 1
         group = groups.get((question_hash, key))
         if group is None:
             groups[(question_hash, key)] = _Group(key=key, force=row is not None, questions=[question])

@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncIterator, Iterable, Sequence
 
+import answer_blocks
 import oral
 from agents import base as ai_base
 from agents.base import AIError, BaseAgent, parse_model_json
@@ -1621,6 +1622,32 @@ async def _release_failed(job: MappingJob) -> None:
         print(f"Exam mapping lock release failed: {type(exc).__name__}")
 
 
+def _answered_in_lectures(
+    job: MappingJob, groups: list[_Group], catalog: _Catalog, mapped_at: str
+) -> tuple[list[tuple[dict, dict]], list[_Group]]:
+    """(вопросы с готовым ответом в лекции и их результат «есть», остальные группы — им идти обычным путём)."""
+    pairs: list[tuple[dict, dict]] = []
+    rest: list[_Group] = []
+    by_material: dict[str, list[Passage]] = {}
+    for passage in catalog.passages:
+        by_material.setdefault(passage.material_id, []).append(passage)
+    for group in groups:
+        found = answer_blocks.find(group.text, job.materials)
+        if found is None:
+            rest.append(group)
+            continue
+        material, block = found
+        evidence = [
+            _passage_item(passage)
+            for passage in answer_blocks.evidence_passages(block, by_material.get(material.id, []), EVIDENCE_LIMIT)
+        ]
+        for question in group.questions:
+            pairs.append(
+                (question, _coverage(str(question["id"]), "full", "lexical", answer_blocks.REASON, "", evidence, [], mapped_at))
+            )
+    return pairs, rest
+
+
 async def run_mapping(job: MappingJob) -> AsyncIterator[dict]:
     """События разметки. Последнее событие — done или error, после него ничего.
 
@@ -1684,6 +1711,14 @@ async def run_mapping(job: MappingJob) -> AsyncIterator[dict]:
                 yield {"type": "reused", "items": written}
 
         mapped_at = _iso(_now())
+        # Лекция — файл «вопросы и ответы», и вопрос в ней есть с готовым ответом (answer_blocks): «есть» без
+        # судьи и без единиц, доказательства — фрагменты лекции с этим вопросом и его ответом.
+        answered_pairs, groups = await asyncio.to_thread(_answered_in_lectures, job, groups, catalog, mapped_at)
+        if answered_pairs:
+            written = await _write_items(job, answered_pairs)
+            if written:
+                yield {"type": "lexical", "items": written}
+
         lexical_pairs = [
             (question, _lexical_none(str(question["id"]), mapped_at))
             for group in groups

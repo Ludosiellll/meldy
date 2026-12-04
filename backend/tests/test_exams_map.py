@@ -2079,3 +2079,45 @@ def test_mapping_accuracy_script_reads_with_the_owner_token_and_never_writes(fak
     assert accuracy.main([exam_id, str(reference)]) == 2
     monkeypatch.delenv("MELDY_TOKEN")
     assert accuracy.main([exam_id, str(reference)]) == 2
+
+
+# ── Лекция «вопросы и ответы»: вопрос «есть» без судьи (answer_blocks.py) ────────────────────────
+
+ANSWERS_FILE = """Вопросы и ответы по ботанике
+Вопрос 1. Дайте определение фотосинтезу. Назовите его фазы. Объясните роль хлорофилла.
+Ответ:
+Фотосинтез — процесс образования органических веществ из углекислого газа и воды на свету.
+Фазы: световая (в тилакоидах, образуются АТФ и НАДФ·H) и темновая (цикл Кальвина в строме).
+Хлорофилл: пигмент, который поглощает красный и синий свет и отдаёт энергию реакционному центру.
+Вопрос 2. Назовите и охарактеризуйте ткани растений.
+Ответ:
+Ткани растений:
+образовательная — делящиеся клетки верхушек побега и корня;
+покровная — кожица и пробка, защита и газообмен;
+проводящая — ксилема несёт воду, флоэма несёт сахара.
+"""
+
+
+def test_a_question_the_lecture_answers_itself_is_full_without_the_judge(fake, judge):
+    questions = [
+        # a ticket's own wording of question 1, and question 2 as the file has it
+        "Дайте определение понятию «фотосинтез». Назовите его фазы. Объясните роль хлорофилла.",
+        "Назовите и охарактеризуйте ткани растений.",
+        # not in the answers file: the ordinary way, the judge
+        "Архитектуры нейронных сетей",
+    ]
+    exam_id, (q1, q2, q3), (answers_id, demo_id) = course(fake, questions, materials=(("Ответы по ботанике", ANSWERS_FILE), ("Нейронные сети", DEMO)))
+    events = run_map(fake, exam_id)
+    assert events[-1]["type"] == "done"
+    # the judge saw only the question the answers file does not hold
+    assert judge.asked() == ["Архитектуры нейронных сетей"]
+    rows = {row["id"]: row for row in fake.tables["exam_questions"]}
+    for question_id in (q1, q2):
+        row = rows[question_id]
+        assert (row["coverage"], row["coverage_method"]) == ("full", "lexical")
+        assert row["coverage_reason"] == "В лекции есть этот вопрос с готовым ответом."
+        assert row["evidence"] and all(item["material_id"] == answers_id for item in row["evidence"])
+    assert "ткани растений" in rows[q2]["evidence"][0]["excerpt"].lower()
+    assert_honest_rows(fake)
+    # they come to the page as a result found by words, before the judge's batches
+    assert [question_id for event in by_type(events, "lexical") for question_id in (item["question_id"] for item in event["items"])][:2] == [q1, q2]
