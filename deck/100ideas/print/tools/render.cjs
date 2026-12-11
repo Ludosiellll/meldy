@@ -19,6 +19,8 @@ const dir = path.resolve(__dirname, '..');
   await p.locator('.sheet').nth(0).screenshot({ path: `${dir}/out/buklet-snaruzhi.jpg`, quality: 90 });
   await p.locator('.sheet').nth(1).screenshot({ path: `${dir}/out/buklet-vnutri.jpg`, quality: 90 });
   await p.pdf({ path: `${dir}/out/Meldy-buklet-tipografiya-303x216.pdf`, preferCSSPageSize: true, printBackground: true });
+  try { require('child_process').execFileSync('python3', [`${dir}/tools/boxes.py`, `${dir}/out/Meldy-buklet-tipografiya-303x216.pdf`]); }
+  catch (e) { console.warn('TrimBox not set (python3 with pypdf is needed):', e.message); }
   p = await open('booklet.html?nobleed');
   await p.addStyleTag({ content: '@page { size: 297mm 210mm; margin: 0 }' });
   await p.pdf({ path: `${dir}/out/Meldy-buklet-A4.pdf`, width: '297mm', height: '210mm', printBackground: true });
