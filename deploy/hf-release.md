@@ -4,6 +4,35 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-11 — Release 60.4: a quieter top line on a computer; the card of «Новый экзамен» says less (from the commit of this entry)
+
+- **Why**: the owner, 11.12, with a screenshot of the top line on their laptop: «мне не нравится на экране вот именно
+  большое кол-во кнопок, они все нужны но как-то что-то сделать». Eleven controls stood in six different shapes (a
+  filled pill, a blue button, a framed pill, a framed circle, the avatar, a bare icon), so each read as a button of
+  its own. Three ways were drawn; the owner chose the one that removes nothing.
+- **What** (from 1024 px; a phone and a tablet are as they were):
+  - Every control stays where it was and one press away. Only the current section and «Разобрать лекцию» keep a
+    filled shape; the other sections are grey words that turn to ink under the pointer.
+  - From 1280 px the limit is the ring with its number, without the frame and the words «Лимит ИИ»: they stay in its
+    tip on hover and in its accessible name. A spent free day is still the yellow pill.
+  - «?» has no circle. The account button closes the line with the theme button left of it, and the account menu
+    drops under the avatar.
+  - The line is 64 px high instead of 76 (`--sf-bar-h`); the columns that stick under it follow the variable.
+- **«Новый экзамен», the card for files** (`/exams/import`; the owner, 11.12, with a screenshot):
+  - The heading is «Перетащите сюда файлы» instead of «Загрузите вопросы»; under it a 14 px note «Один файл на один
+    предмет либо один файл на все предметы» (the owner's words; a phone keeps its own line, it has nothing to drag).
+  - The formats line is 14 px and paler (about 5:1 on the card in both themes) and no longer ends with «Сканы подходят
+    только для списков без вариантов»: a scan is named when one is read («Это скан: вопросы прочитаны списком…»).
+  - «Что сделает Meldy» no longer stands beside the card: it is one line under the formats that opens the three
+    paragraphs and closes them (a computer only, as before). The card is one column.
+  - The guide's and the registration reel's small copies of the card take the same words.
+- **Checks**: Vitest; the Docker-layout build; the card looked at in a local build, both themes and a phone; the line
+  measured in a local build at 1920, 1440, 1280, 1100, 1024,
+  820 and 390 px, both themes at 1532×734: no overlap, nothing past the page's edge, no page errors; the tip and the
+  account menu opened.
+- **Known**: on a computer the keyboard reaches the account button before the theme button, though the theme
+  stands first (the order is set in CSS so that a phone's line keeps its own).
+
 ## 2026-12-04 — Release 60.3: written practice teaches an answer point by point; a room no longer stops the page (from the commit of this entry)
 
 - **Why**: the owner, 04.12, after trying 60.2 on their own exam: «неудобно очень, оно рассчитано на то что ты уже

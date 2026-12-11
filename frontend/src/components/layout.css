@@ -249,3 +249,34 @@
 @media (min-width: 640px) {
   .sf-acct .sf-acct-item.sf-acct-phone { display: none; }
 }
+
+/* The quiet line on a computer (the owner, 2026-12-11: «большое кол-во кнопок, они все нужны»). Every control stays
+   where it was and one press away; only the current section and «Разобрать лекцию» keep a filled shape. The other
+   sections are grey words, the limit is the ring with its number (the words are in its tip and its name), «?» has
+   no circle, and the account button closes the line, the theme left of it. The line's height is --sf-bar-h in
+   paper.css: 64 px, not 76. */
+@media (min-width: 1024px) {
+  .sf-shell .sf-bar .sf-bar-link { height: 40px; color: var(--sf-muted); }
+  .sf-shell .sf-bar .sf-bar-link[aria-current='page'] { color: var(--sf-canvas); }
+  .sf-shell .sf-bar .sf-nav-cta { min-height: 40px; }
+  .sf-shell .sf-bar .sf-bar-right { gap: 4px; }
+  .sf-shell .sf-bar .sf-bar-right .sf-nav-cta { margin-right: 12px; }
+  .sf-shell .sf-bar .sf-help { border-color: transparent; background: none; }
+  .sf-shell .sf-bar .sf-help[aria-expanded='true'] { background: var(--sf-ink); }
+  /* The avatar's circle ends on the page's edge (its press area is 4 px wider), and the menu drops under it. */
+  .sf-shell .sf-bar .sf-bar-right .sf-me-hit { order: 1; margin: 0 -4px 0 0; }
+  .sf-shell .sf-bar .sf-acct { right: var(--sf-g); }
+  .sf-shell .sf-bar .sf-bar-right .sf-theme { margin: 0; }
+  @media (hover: hover) {
+    .sf-shell .sf-bar .sf-bar-link:not([aria-current='page']):hover { color: var(--sf-ink); }
+    .sf-shell .sf-bar .sf-help:not([aria-expanded='true']):hover { background: var(--sf-tint); }
+  }
+}
+@media (min-width: 1280px) {
+  .sf-shell .sf-bar .sf-nav-cta { padding: 0 18px; }
+  .sf-shell .sf-bar .sf-quota:not([data-level='empty']) { padding: 0 10px 0 9px; border-color: transparent; background: none; }
+  .sf-shell .sf-bar .sf-quota-t { display: none; }
+  @media (hover: hover) {
+    .sf-shell .sf-bar .sf-quota:not([data-level='empty']):hover { background: var(--sf-tint); }
+  }
+}

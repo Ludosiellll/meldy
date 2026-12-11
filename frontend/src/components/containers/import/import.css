@@ -9,8 +9,7 @@
 .sf-page .im-pick {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 0 44px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   margin-top: 32px;
   padding: 34px 40px 36px;
@@ -18,22 +17,33 @@
   background: var(--sf-surface);
   box-shadow: 0 0 0 1px var(--sf-line), var(--m-card-shadow);
 }
-.sf-page[data-frame='l'] .im-pick { grid-template-columns: minmax(0, 1fr) 280px; gap: 0 32px; padding: 30px 32px 32px; }
+.sf-page[data-frame='l'] .im-pick { padding: 30px 32px 32px; }
 .sf-page[data-frame='m'] .im-pick,
-.sf-page[data-frame='s'] .im-pick { grid-template-columns: minmax(0, 1fr); margin-top: 20px; padding: 24px 20px; border-radius: 32px; }
+.sf-page[data-frame='s'] .im-pick { margin-top: 20px; padding: 24px 20px; border-radius: 32px; }
 .sf-page .im-pick[data-drag] { box-shadow: 0 0 0 2px var(--sf-accent), 0 0 0 6px color-mix(in srgb, var(--sf-accent) 18%, transparent), var(--m-card-shadow); }
 .sf-page .im-pick-h { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 500; letter-spacing: -.024em; }
 .sf-page .im-pick-sub { margin: 8px 0 0; font-size: 17px; line-height: 26px; color: var(--sf-muted); text-wrap: pretty; }
 .sf-page[data-frame='s'] .im-pick-sub { margin-top: 0; font-size: 17px; line-height: 25px; color: var(--sf-ink); }
+/* The note under «Перетащите сюда файлы»: the smallest line of the card. */
+.sf-page .im-pick-sub[data-note] { margin-top: 10px; font-size: 14px; line-height: 20px; }
 .sf-page .im-pick-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; }
 .sf-page .im-pick-fmt,
 .sf-page .im-pick-tg,
 .sf-page .im-tg { margin: 16px 0 0; font-size: 15px; line-height: 22px; color: var(--sf-muted); text-wrap: pretty; }
 .sf-page .im-pick-tg { margin-top: 8px; }
-.sf-page .im-pick-side { padding: 4px 0 0 40px; border-left: 1px solid var(--sf-line); }
-.sf-page[data-frame='l'] .im-pick-side { padding-left: 30px; }
-.sf-page .im-pick-side-h { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
-.sf-page .im-pick-side-p { margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--sf-muted); text-wrap: pretty; }
+/* The formats are the quietest line: smaller and paler than a note (5:1 on the card in both themes). */
+.sf-page .im-pick-fmt { font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--sf-muted) 82%, var(--sf-surface)); }
+/* «Что сделает Meldy» opens under its line; the words slide in (opacity and transform only, once). */
+.sf-page .im-pick-more { margin-top: 18px; }
+.sf-page .im-pick-side { max-width: 620px; animation: im-side-in .35s var(--m-ease) both; }
+.sf-page .im-pick-side-p { margin: 10px 0 0; font-size: 15px; line-height: 23px; color: var(--sf-muted); text-wrap: pretty; }
+@keyframes im-side-in {
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-page .im-pick-side { animation: none; }
+}
 .sf-page .im-drop {
   position: absolute;
   inset: 12px;
@@ -338,4 +348,20 @@
 @media (prefers-reduced-motion: reduce) {
   .sf-page .im-row,
   .sf-page .im-input { transition: none; }
+}
+/* The line of «Что сделает Meldy» says it opens: a small corner that turns over. */
+.sf-page .im-pick-more .sf-link::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 0 3px 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .3s var(--m-ease);
+}
+.sf-page .im-pick-more .sf-link[aria-expanded='true']::after { margin-bottom: 0; transform: rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) {
+  .sf-page .im-pick-more .sf-link::after { transition: none; }
 }

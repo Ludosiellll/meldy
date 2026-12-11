@@ -58,6 +58,8 @@ export default function FilePick({ phone, side, platform, onFiles, onText, title
   const setPasting = (open: boolean) => setPaste((current) => ({ ...current, open }));
   const setText = (next: string) => setPaste((current) => ({ ...current, text: next }));
   const [emptyTried, setEmptyTried] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
+  const sideId = useId();
   const [dragging, setDragging] = useState(false);
   const pasteId = useId();
   const hint = telegramHint(platform);
@@ -89,7 +91,10 @@ export default function FilePick({ phone, side, platform, onFiles, onText, title
     <section className="im-pick" data-drag={dragging ? '' : undefined} aria-label={title} {...drop}>
       <div className="im-pick-main">
         {!phone ? <h2 className="im-pick-h">{title}</h2> : null}
-        <p className="im-pick-sub">{nb(lede ?? (phone ? IMPORT.lede : IMPORT.dropLede))}</p>
+        {/* Under «Перетащите сюда файлы» the line is a small note; a phone's line and «Обновить из файла» are the lede. */}
+        <p className="im-pick-sub" data-note={!phone && lede === undefined ? '' : undefined}>
+          {nb(lede ?? (phone ? IMPORT.lede : IMPORT.dropLede))}
+        </p>
         {pasting ? (
           <div className="im-paste">
             <label className="im-label" htmlFor={pasteId}>
@@ -166,17 +171,31 @@ export default function FilePick({ phone, side, platform, onFiles, onText, title
             if (files.length) onFiles(files);
           }}
         />
+        {/* «Что сделает Meldy» waits behind its line (the owner, 11.12: it stood beside the card all the time). */}
+        {side ? (
+          <div className="im-pick-more">
+            <button
+              type="button"
+              className="sf-link"
+              data-muted=""
+              aria-expanded={sideOpen}
+              aria-controls={sideOpen ? sideId : undefined}
+              onClick={() => setSideOpen((open) => !open)}
+            >
+              {IMPORT.sideTitle}
+            </button>
+            {sideOpen ? (
+              <div id={sideId} className="im-pick-side" role="region" aria-label={IMPORT.sideTitle}>
+                {IMPORT.side.map((line) => (
+                  <p key={line} className="im-pick-side-p">
+                    {nb(line)}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {side ? (
-        <aside className="im-pick-side" aria-label={IMPORT.sideTitle}>
-          <h3 className="im-pick-side-h">{IMPORT.sideTitle}</h3>
-          {IMPORT.side.map((line) => (
-            <p key={line} className="im-pick-side-p">
-              {nb(line)}
-            </p>
-          ))}
-        </aside>
-      ) : null}
       {dragging ? (
         <p className="im-drop" aria-hidden="true">
           {IMPORT.dropping}

@@ -199,8 +199,9 @@ export const IMPORT = {
   lede: 'Один общий файл или по файлу на предмет.',
   pick: 'Выбрать файлы',
   pasteLink: 'Вставить список текстом',
-  formats: 'Word, Excel, PDF, TXT, CSV, HTML, Moodle XML или GIFT. Сканы подходят только для списков без вариантов',
-  dropTitle: 'Загрузите вопросы',
+  // The owner, 11.12: the card says what to do with it, the rest is small. A scan is named when one is read (pdfNote).
+  formats: 'Word, Excel, PDF, TXT, CSV, HTML, Moodle XML или GIFT',
+  dropTitle: 'Перетащите сюда файлы',
   // A written exam by tickets with ready answers (owner, 04.12): the list of tickets goes into the exam, the files
   // with answers become its lectures — the other door of «Новый экзамен» (/exams/new/list, the editor).
   ticketsAsk: 'Есть билеты и готовые ответы к ним?',
@@ -208,7 +209,7 @@ export const IMPORT = {
   // the reader's note answers_file (backend/bank_api.py): this page reads such a file as a test, the other door reads
   // it as it is — the questions with their answers
   answersFile: 'Похоже, это файл с вопросами и готовыми ответами. Здесь ответы прочитаны как варианты. Точнее выйдет экзамен по билетам: список билетов и файлы с ответами.',
-  dropLede: 'Перетащите сюда файлы, по одному на предмет или один на все.',
+  dropLede: 'Один файл на один предмет либо один файл на все предметы',
   dropping: 'Отпустите файлы, и Meldy их разберёт',
   sideTitle: 'Что сделает Meldy',
   side: [

@@ -207,7 +207,9 @@ describe('ImportPage: one door for every file', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Новый экзамен' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Выбрать файлы' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Вставить список текстом' })).toBeInTheDocument();
-    expect(screen.getByText(/Сканы подходят только для списков без вариантов/)).toBeInTheDocument();
+    expect(screen.getByText(/Word, Excel, PDF, TXT, CSV, HTML, Moodle XML или GIFT$/)).toBeInTheDocument();
+    // a scan is named when one is read (pdfNote), not on the empty card (owner 11.12)
+    expect(screen.queryByText(/Сканы подходят/)).toBeNull();
   });
 
   it('«Назвать по вопросам»: the model’s name for the subject goes into the name field, where it can be changed (owner 19.11)', async () => {

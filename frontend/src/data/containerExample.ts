@@ -98,8 +98,8 @@ export function subjectRow(subject: ExampleSubject): string {
 export const IMPORT_WORDS = {
   title: 'Новый экзамен',
   lede: 'Один общий файл или по файлу на предмет.',
-  drop: 'Загрузите вопросы',
-  dropLede: 'Перетащите сюда файлы, по одному на предмет или один на все.',
+  drop: 'Перетащите сюда файлы',
+  dropLede: 'Один файл на один предмет либо один файл на все предметы',
   found: `Нашли ${SUBJECTS_WORD} и ${QUESTIONS_WORD}`,
   reading: `Читаем 1${NB}файл`,
   file: 'Осенняя сессия.docx',
