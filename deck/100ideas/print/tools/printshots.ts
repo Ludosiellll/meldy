@@ -20,6 +20,8 @@ type Actor =
   | { type: 'player'; look: PlayerLook; pose?: string; x?: number; y?: number; facing?: number };
 interface Spec {
   actors: Actor[];
+  /** The game's own floor under the actors: mode A's map with the zone signs. */
+  arena?: { labels?: Record<string, string> };
   frames?: number;
   cam: { eye: { x: number; y: number; z: number }; target: { x: number; y: number; z: number }; fov: number };
 }
@@ -27,13 +29,32 @@ interface Spec {
 (async () => {
   try {
     const kit = (await KitImpl.load({ boss: 'skeleton' })) as KitImpl;
-    const view = kit.mount(canvas, { transparent: true, preserveDrawingBuffer: true, quality: 0, maxPixelRatio: 1 });
+    // ?opaque keeps the game's own background (a scene with the arena); without it the picture is cut out
+    const view = kit.mount(canvas, { transparent: !Q.has('opaque'), preserveDrawingBuffer: true, quality: 0, maxPixelRatio: 1 });
+    let floor = false;
     kit.blobs.enabled = false;
     kit.tags.enabled = false;
     let live: (Boss | Player)[] = [];
     (window as any).__shot = async (spec: Spec) => {
       for (const a of live) a.dispose();
       live = [];
+      if (spec.arena && !floor) {
+        floor = true;
+        const map = {
+          w: 1600,
+          h: 900,
+          zones: [
+            { id: 'A', rect: [100, 100, 600, 300] },
+            { id: 'B', rect: [900, 100, 600, 300] },
+            { id: 'C', rect: [100, 500, 600, 300] },
+            { id: 'D', rect: [900, 500, 600, 300] },
+          ],
+          solids: [],
+          spawns: [[800, 450]],
+        } as never;
+        kit.createArena(map).setZoneLabels(spec.arena.labels ?? {});
+        kit.blobs.enabled = true;
+      }
       for (const a of spec.actors) {
         if (a.type === 'boss') {
           // disposing a skeleton frees its model, so it is loaded again each time

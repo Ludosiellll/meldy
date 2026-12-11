@@ -43,8 +43,10 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
 .back ul.facts b { font-weight: 700; flex: 0 0 30mm; }
 .back ul.facts span { color: var(--muted); }
 .back .cast { position: absolute; left: 8mm; right: 8mm; bottom: 9mm; height: 38mm; display: flex; align-items: flex-end; justify-content: space-between; }
-.back .cast img { height: 33mm; }
-.back .cast img:nth-child(3) { height: 38mm; }
+.back .cast span { position: relative; display: block; line-height: 0; }
+.back .cast span::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: -1.1mm; height: 3.4mm; border-radius: 50%; background: rgba(11,18,28,.13); }
+.back .cast img { position: relative; height: 33mm; }
+.back .cast span:nth-child(3) img { height: 38mm; }
 .back .castline { position: absolute; left: 6mm; right: 6mm; bottom: 8.4mm; height: .3mm; background: var(--ink); }
 
 .cover { left: 197mm; width: 100mm; }
@@ -58,14 +60,14 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
 .cover p { position: absolute; left: 10mm; bottom: 12mm; width: 70mm; font-size: 3.9mm; line-height: 1.38; font-weight: 500; }
 
 /* ---------- inside ---------- */
-.in h2 { position: absolute; left: 10mm; top: 11mm; font-weight: 800; font-size: 11.4mm; line-height: 1; letter-spacing: -0.04em; }
-.in .wm { position: absolute; right: 10mm; top: 13.4mm; font-size: 6.4mm; }
+.in h2 { position: absolute; left: 10mm; top: 10mm; font-weight: 800; font-size: 10.6mm; line-height: 1; letter-spacing: -0.04em; }
+.in .wm { position: absolute; right: 10mm; top: 12mm; font-size: 6.4mm; }
 .in .wm i { display: inline-block; width: 1.9mm; height: 1.9mm; margin-left: .5mm; border-radius: 50%; background: var(--yellow); }
-.step { position: absolute; top: 32mm; width: 82mm; }
+.step { position: absolute; top: 27mm; width: 82mm; }
 .step .n { font-weight: 800; font-size: 5mm; line-height: 7.2mm; width: 7.2mm; height: 7.2mm; border-radius: 50%; background: var(--ink); color: #fff; text-align: center; }
 .step h3 { margin-top: 3.2mm; font-weight: 700; font-size: 5.6mm; line-height: 1.08; letter-spacing: -0.025em; }
 .step p { margin-top: 2.2mm; font-size: 3.45mm; line-height: 1.42; color: var(--muted); height: 20mm; }
-.card { margin-top: 2mm; background: #fff; border-radius: 5mm; padding: 4.4mm 4.6mm; height: 58mm; font-size: 3.1mm; line-height: 1.3; position: relative; }
+.card { margin-top: 2mm; background: #fff; border-radius: 5mm; padding: 4.4mm 4.6mm; height: 50mm; font-size: 3.1mm; line-height: 1.3; position: relative; }
 .row { display: flex; align-items: center; gap: 2.6mm; height: 8.1mm; border-bottom: .2mm solid var(--line); }
 .row:first-child { margin-top: -1.2mm; }
 .tag { flex: 0 0 11.5mm; height: 4.6mm; border-radius: 1.3mm; font-size: 2.25mm; font-weight: 700; line-height: 4.6mm; text-align: center; background: var(--canvas); color: var(--ink); letter-spacing: .02em; }
@@ -91,7 +93,7 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
 .btn.go u::after { content: ''; position: absolute; left: 3.05mm; top: 2.25mm; width: 1.4mm; height: 1.4mm; border-top: .34mm solid var(--blue); border-right: .34mm solid var(--blue); transform: rotate(45deg); }
 .ticket { display: flex; align-items: center; justify-content: space-between; margin: -4.4mm -4.6mm 0; padding: 0 4.6mm; height: 9.6mm; border-radius: 5mm 5mm 0 0; background: var(--yellow); font-weight: 700; font-size: 3.3mm; }
 .ticket span { font-weight: 600; }
-.mark { display: flex; justify-content: space-between; gap: 3mm; padding: 1.75mm 0; border-bottom: .2mm solid var(--line); }
+.mark { display: flex; justify-content: space-between; gap: 3mm; padding: 1.5mm 0; border-bottom: .2mm solid var(--line); }
 .mark b { font-weight: 600; flex: 0 0 auto; }
 .mark b.no { color: #c2302a; }
 .quote { position: absolute; left: 4.6mm; right: 4.6mm; bottom: 4.4mm; padding: 2.1mm 3mm; border-radius: 2.4mm; background: var(--canvas); font-size: 2.95mm; line-height: 1.35; color: var(--muted); }
@@ -100,15 +102,15 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
 .notch.l { left: -2.2mm; } .notch.r { right: -2.2mm; }
 .pt .t b { font-weight: 600; } .pt .closed { color: #8a8f97; }
 .files { margin-top: 2mm; font-size: 3.1mm; line-height: 1.3; }
-.files .row { background: #fff; border-radius: 2.6mm; height: 9.2mm; padding: 0 3mm; border-bottom: 0; margin-top: 1.5mm; }
+.files .row { background: #fff; border-radius: 2.6mm; height: 8mm; padding: 0 3mm; border-bottom: 0; margin-top: 1.2mm; }
 .files .row:first-child { margin-top: 0; }
-.files .found { position: static; margin-top: 4mm; padding: 0; background: none; color: var(--ink); font-size: 3.5mm; font-weight: 600; }
+.files .found { position: static; margin-top: 3.2mm; padding: 0; background: none; color: var(--ink); font-size: 3.5mm; font-weight: 600; }
 
-.band { position: absolute; left: -3mm; right: -3mm; top: 147mm; bottom: -3mm; background: var(--blue); color: #fff; }
+.band { position: absolute; left: -3mm; right: -3mm; top: 127mm; bottom: -3mm; background: #16162f; color: #fff; overflow: hidden; }
 .band h3 { position: absolute; left: 13mm; top: 11mm; font-weight: 800; font-size: 9.2mm; line-height: 1; letter-spacing: -0.035em; }
-.band p { position: absolute; left: 13mm; top: 24.5mm; width: 90mm; font-size: 3.55mm; line-height: 1.45; color: #e6eefc; }
+.band p { position: absolute; left: 13mm; top: 24.5mm; width: 82mm; font-size: 3.55mm; line-height: 1.45; color: #d9dbf0; }
 .band p b { color: #fff; font-weight: 600; }
-.band img { position: absolute; right: 9mm; bottom: 8.4mm; width: 176mm; }
+.band img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 .peek { position: absolute; left: 74mm; top: 136.5mm; width: 21mm; height: 21mm; border-radius: 50%; background: var(--yellow); }
 .peek::before, .peek::after { content: ''; position: absolute; top: 30%; width: 15%; height: 24%; border-radius: 50%; background: var(--ink); }
 .peek::before { left: 30%; } .peek::after { right: 22%; }
@@ -136,9 +138,8 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
       <h3>Пример<br>без регистрации</h3>
       <p class="how">Наведите камеру телефона на&nbsp;код.</p>
       <div class="qr"><img src="qr-try.svg" alt=""></div>
-      <div class="castline"></div>
       <div class="cast">
-        <img src="H-knight.png" alt=""><img src="H-mage.png" alt=""><img src="H-barb.png" alt=""><img src="H-rogue.png" alt=""><img src="H-hooded.png" alt="">
+        <span><img src="H-knight.png" alt=""></span><span><img src="H-mage.png" alt=""></span><span><img src="H-barb.png" alt=""></span><span><img src="H-rogue.png" alt=""></span><span><img src="H-hooded.png" alt=""></span>
       </div>
     </div>
 
@@ -178,7 +179,7 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
       <div class="card">
         <div class="qhead"><span>Вопрос 14</span><span>пункт 2 из 3</span></div>
         <div class="qtitle">Закон Ома для участка цепи</div>
-        <div class="pt done"><span class="k">1</span><span class="t">Сила тока прямо пропорциональна напряжению</span></div>
+        <div class="pt done"><span class="k">1</span><span class="t">Сила тока пропорциональна напряжению</span></div>
         <div class="pt now"><span class="k">2</span><span class="t"><b>Вспомните этот пункт</b></span></div>
         <div class="pt"><span class="k">3</span><span class="t closed">Закрыт</span></div>
         <div class="btns"><span class="btn ghost">Ещё раз</span><span class="btn go">Помню<u></u></span></div>
@@ -194,16 +195,14 @@ body.nobleed .sheet { width: 297mm; height: 210mm; }
         <div class="mark" style="margin-top:1.6mm"><span>Формулировка закона</span><b>Помню</b></div>
         <div class="mark"><span>Формула I = U / R</span><b>Частично</b></div>
         <div class="mark"><span>Единицы измерения</span><b class="no">Не помню</b></div>
-        <div class="quote"><b>Из лекции 3:</b> «Сопротивление измеряют в&nbsp;омах…»</div>
+        <div class="quote"><b>Из лекции 3:</b> «R измеряют в&nbsp;омах»</div>
       </div>
     </div>
 
-    <div class="peek"></div>
     <div class="band">
+      <img src="A-chase.jpg" alt="">
       <h3>Игры на паре</h3>
       <p>Преподаватель запускает тест как игру. Группа заходит с&nbsp;телефонов, а&nbsp;игра идёт на&nbsp;проекторе. Игр&nbsp;три: «Битва с&nbsp;монстром», «Встань на&nbsp;ответ» и&nbsp;«Убеги от&nbsp;Дедлайна».</p>
-      <div class="ground"></div>
-      <img src="G-chase.png" alt="">
     </div>
   </div>
 </section>

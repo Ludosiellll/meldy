@@ -9,4 +9,6 @@
   `frontend/public/game/LICENSES.md`). To shoot new ones: copy `tools/printshots.ts` to
   `frontend/src/lib/live/three/dev/` and `tools/print-shots.html` to `frontend/scripts/`, run
   `node tools/shoot.mjs tools/specs-F.json 2400` (size, then optional width, height and output folder), delete both copies.
+  The game band inside is a frame on the game's own arena: `OPAQUE=1 node tools/shoot.mjs tools/specs-A.json 600 3580 1016 .`
+  writes `A-chase.png`; save it as `A-chase.jpg`.
 - The QR code leads to `/try` on the live site.

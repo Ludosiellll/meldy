@@ -15,7 +15,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
   page.on('console', (m) => { if (m.type() === 'error') console.log('[page]', m.text().slice(0, 300)); });
-  await page.goto(`http://127.0.0.1:${port}/scripts/print-shots.html?size=${size}${wh}`);
+  await page.goto(`http://127.0.0.1:${port}/scripts/print-shots.html?size=${size}${wh}${process.env.OPAQUE ? '&opaque' : ''}`);
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
   const err = await page.evaluate(() => window.__error);
   if (err) throw new Error(err);
