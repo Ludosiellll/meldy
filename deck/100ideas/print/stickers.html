@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Meldy — стикеры</title>
+<style>
+@font-face { font-family: Onest; src: url(fonts/onest-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; src: url(fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+:root { --ink: #0b121c; --canvas: #f3f3f0; --blue: #2869dd; --yellow: #f4c45b; --cut: transparent; }
+body.guides { --cut: #aaaaa2; }
+@page { size: 210mm 297mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; }
+body { font-family: Onest, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; width: 210mm; height: 297mm; overflow: hidden; }
+body.guides .sheet { background: #fff; }
+.st { position: absolute; border: 2.4mm solid #fff; box-shadow: 0 0 0 .18mm var(--cut); }
+img.st { border: 0; box-shadow: none; }
+
+.dot { border-radius: 50%; background: var(--yellow); }
+.dot i { position: absolute; top: 30%; width: 15%; height: 24%; border-radius: 50%; background: var(--ink); }
+.dot i:first-child { left: 26%; } .dot i:last-child { right: 26%; }
+.dot.left i:first-child { left: 16%; } .dot.left i:last-child { right: 36%; }
+.dot.right i:first-child { left: 36%; } .dot.right i:last-child { right: 16%; }
+.dot.up i { top: 18%; }
+.dot.wide i { height: 17%; width: 17%; top: 32%; }
+.dot.shut i { height: 5%; width: 19%; top: 41%; border-radius: 1mm; }
+.dot.wink i:last-child { height: 5%; width: 19%; top: 41%; border-radius: 1mm; right: 24%; }
+
+.pill { border-radius: 12mm; display: flex; align-items: center; justify-content: center; font-weight: 800; letter-spacing: -0.035em; white-space: nowrap; }
+.slogan { background: var(--ink); color: #fff; font-size: 7.6mm; }
+.slogan u { text-decoration: none; display: inline-block; width: 2.5mm; height: 2.5mm; border-radius: 50%; background: var(--yellow); margin: 2.9mm 0 0 .8mm; }
+.know { background: var(--blue); color: #fff; font-size: 7.2mm; font-weight: 700; justify-content: space-between; padding: 0 2mm 0 7mm; }
+.know u { text-decoration: none; display: block; width: 11.2mm; height: 11.2mm; border-radius: 50%; background: #fff; position: relative; }
+.know u::before { content: ''; position: absolute; left: 3.1mm; top: 5.3mm; width: 5mm; height: .62mm; background: var(--blue); }
+.know u::after { content: ''; position: absolute; left: 5.5mm; top: 4.05mm; width: 2.5mm; height: 2.5mm; border-top: .62mm solid var(--blue); border-right: .62mm solid var(--blue); transform: rotate(45deg); }
+.again { background: var(--canvas); font-size: 7.2mm; font-weight: 700; }
+
+.round { border-radius: 50%; background: var(--blue); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+.round span { font-size: 6.6mm; opacity: .78; font-weight: 700; }
+.round b { font-size: 6.3mm; font-weight: 800; text-align: center; line-height: 1.05; }
+
+.qr { border-radius: 6mm; background: #fff; padding: 2.6mm 2.6mm 0; text-align: center; }
+.qr img { display: block; width: 100%; }
+.qr p { font-weight: 800; font-size: 4.3mm; letter-spacing: -0.035em; margin-top: 1.2mm; }
+.qr p u { text-decoration: none; display: inline-block; width: 1.3mm; height: 1.3mm; border-radius: 50%; background: var(--yellow); margin-left: .35mm; }
+.qr p span { font-weight: 500; letter-spacing: 0; color: #4b515b; margin-left: 1.4mm; font-size: 3.5mm; }
+
+.ticket { background: var(--yellow); border-radius: 4mm; padding: 5.6mm 7mm 0 9mm; }
+.ticket::before, .ticket::after { content: ''; position: absolute; top: 50%; width: 7mm; height: 7mm; margin-top: -3.5mm; border-radius: 50%; background: #fff; }
+.ticket::before { left: -3.5mm; } .ticket::after { right: -3.5mm; }
+.ticket small { display: block; font-size: 3.2mm; font-weight: 600; }
+.ticket b { display: block; font-size: 9mm; line-height: .98; font-weight: 800; letter-spacing: -0.04em; }
+.ticket em { position: absolute; right: 17mm; top: 3mm; bottom: 3mm; border-left: .35mm dashed rgba(11,18,28,.45); }
+.ticket s { position: absolute; right: 4.6mm; top: 0; bottom: 0; width: 9mm; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.ticket s span { transform: rotate(-90deg); white-space: nowrap; font-size: 4.4mm; font-weight: 800; letter-spacing: -0.02em; }
+
+.wm { border-radius: 7mm; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 11mm; letter-spacing: -0.04em; }
+.wm u { text-decoration: none; width: 3.1mm; height: 3.1mm; border-radius: 50%; background: var(--yellow); margin: 4.6mm 0 0 .8mm; }
+
+.marks { border-radius: 5mm; background: #fff; padding: 3.4mm 5mm 0; }
+.marks s { display: block; font-size: 5.2mm; font-weight: 600; color: #c2302a; text-decoration-thickness: .5mm; }
+.marks b { display: block; margin-top: .6mm; font-size: 9.4mm; line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
+</style>
+</head>
+<body>
+<script>if (new URLSearchParams(location.search).has('guides')) document.body.classList.add('guides');</script>
+<div class="sheet">
+  <!-- ряд A -->
+  <img class="st fig" data-name="dedlain" src="S-boss-roar.png" style="left:7mm;top:6mm;width:50.8mm">
+  <div class="st dot" data-name="tochka" style="left:66mm;top:13mm;width:58mm;height:58mm"><i></i><i></i></div>
+  <img class="st fig" data-name="dedlain-kachaetsya" src="S-boss-stunned.png" style="left:136mm;top:12mm;width:60.3mm">
+  <!-- ряд B: герои -->
+  <img class="st fig" data-name="geroi-1" src="S-knight.png" style="left:9mm;top:86mm;width:29mm">
+  <img class="st fig" data-name="geroi-2" src="S-mage.png" style="left:46mm;top:86mm;width:32.9mm">
+  <img class="st fig" data-name="geroi-3" src="S-barb.png" style="left:88mm;top:82mm;width:25.9mm">
+  <img class="st fig" data-name="geroi-4" src="S-rogue.png" style="left:123mm;top:87mm;width:33.6mm">
+  <img class="st fig" data-name="geroi-5" src="S-hooded.png" style="left:166mm;top:86mm;width:29.1mm">
+  <!-- ряд C: слова -->
+  <div class="st pill slogan" data-name="vyuchil-i-tochka" style="left:7mm;top:139mm;width:90mm;height:20mm">Выучил — и точка<u></u></div>
+  <div class="st pill know" data-name="pomnyu" style="left:102mm;top:139mm;width:54mm;height:20mm">Помню<u></u></div>
+  <div class="st pill again" data-name="eshche-raz" style="left:161mm;top:139mm;width:42mm;height:20mm">Ещё раз</div>
+  <!-- ряд D -->
+  <img class="st fig" data-name="dedlain-bezhit" src="S-boss-chase.png" style="left:7mm;top:164mm;width:39.6mm">
+  <div class="st round" data-name="ubegu" style="left:53mm;top:168mm;width:52mm;height:52mm"><b>Убеги<br>от Дедлайна</b></div>
+  <img class="st fig" data-name="skelet" src="S-skeleton.png" style="left:111mm;top:164mm;width:39.5mm">
+  <div class="st qr" data-name="qr" style="left:157mm;top:166mm;width:46mm;height:56mm"><img src="qr-try.svg" alt=""><p>Meldy<u></u><span>пример</span></p></div>
+  <!-- ряд E -->
+  <div class="st ticket" data-name="schastlivyi-bilet" style="left:7mm;top:230mm;width:84mm;height:34mm"><b>Счастливый<br>билет</b><em></em><s><span>№ 7</span></s></div>
+  <div class="st wm" data-name="meldy" style="left:97mm;top:235mm;width:56mm;height:24mm">Meldy<u></u></div>
+  <div class="st marks" data-name="ne-pomnyu-pomnyu" style="left:159mm;top:232mm;width:44mm;height:30mm"><s>Не помню</s><b>Помню</b></div>
+  <!-- ряд F: маленькие точки -->
+  <div class="st dot left" data-name="tochka-vlevo" style="left:7mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot right" data-name="tochka-vpravo" style="left:35mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot up" data-name="tochka-vverh" style="left:63mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot wide" data-name="tochka-udivlena" style="left:91mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot wink" data-name="tochka-podmigivaet" style="left:119mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot shut" data-name="tochka-spit" style="left:147mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+  <div class="st dot" data-name="tochka-malaya" style="left:175mm;top:269mm;width:22mm;height:22mm"><i></i><i></i></div>
+</div>
+<script>
+if (document.body.classList.contains('guides')) for (const im of document.querySelectorAll('img.fig')) im.src = im.getAttribute('src').replace('.png', '-cut.png');
+</script>
+</body>
+</html>

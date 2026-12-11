@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Meldy — буклет</title>
+<style>
+@font-face { font-family: Onest; src: url(fonts/onest-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; src: url(fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+:root { --ink: #0b121c; --muted: #4b515b; --canvas: #f3f3f0; --line: #e3e3dd; --blue: #2869dd; --yellow: #f4c45b; --b: 3mm; }
+@page { size: 303mm 216mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { font-family: Onest, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; font-feature-settings: 'kern'; }
+.sheet { position: relative; width: 303mm; height: 216mm; overflow: hidden; page-break-after: always; break-after: page; background: var(--canvas); }
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+.trim { position: absolute; left: var(--b); top: var(--b); width: 297mm; height: 210mm; }
+body.nobleed { --b: 0mm; }
+body.nobleed .sheet { width: 297mm; height: 210mm; }
+.panel { position: absolute; top: 0; height: 210mm; }
+.bg { position: absolute; }
+
+/* ---------- outside ---------- */
+.flap { left: 0; width: 97mm; color: #fff; }
+.flap .bg { left: -3mm; top: -3mm; right: 0; bottom: -3mm; background: var(--ink); }
+.flap h2 { position: absolute; left: 9mm; top: 12mm; font-weight: 800; font-size: 12.6mm; line-height: 1; letter-spacing: -0.035em; }
+.flap p.lead { position: absolute; left: 9mm; top: 31mm; width: 76mm; font-size: 3.7mm; line-height: 1.45; font-weight: 400; color: #c5cbd4; }
+.flap .disc { position: absolute; left: 5.5mm; top: 95mm; width: 86mm; height: 86mm; border-radius: 50%; background: var(--canvas); }
+.flap .floor { position: absolute; left: 21mm; top: 180.5mm; width: 56mm; height: 7mm; border-radius: 50%; background: rgba(11,18,28,.16); }
+.flap img.boss { position: absolute; left: 13mm; top: 79mm; height: 106mm; }
+.flap .clip { position: absolute; left: -3mm; top: -3mm; right: 0; bottom: -3mm; overflow: hidden; }
+.flap .clip > * { margin-left: 3mm; margin-top: 3mm; }
+.flap p.open { position: absolute; left: 9mm; bottom: 9mm; font-size: 4.4mm; font-weight: 700; color: var(--yellow); letter-spacing: -0.01em; }
+.flap .cap { position: absolute; right: 7mm; top: 96mm; width: 22mm; font-size: 2.7mm; line-height: 1.3; color: #8d95a1; text-align: right; }
+
+.back { left: 97mm; width: 100mm; }
+.back h3 { position: absolute; left: 10mm; top: 12mm; font-weight: 800; font-size: 8.2mm; line-height: 1.04; letter-spacing: -0.03em; }
+.back p.how { position: absolute; left: 10mm; top: 34mm; width: 78mm; font-size: 3.6mm; line-height: 1.45; color: var(--muted); }
+.back .qr { position: absolute; left: 10mm; top: 47mm; width: 80mm; height: 80mm; background: #fff; border-radius: 8mm; padding: 6.5mm; }
+.back .qr img { display: block; width: 100%; height: 100%; }
+.back .url { position: absolute; left: 10mm; top: 111mm; font-size: 3.5mm; font-weight: 600; letter-spacing: -0.005em; }
+.back ul.facts { position: absolute; left: 10mm; top: 126mm; width: 80mm; list-style: none; border-top: .3mm solid var(--ink); }
+.back ul.facts li { padding: 2.6mm 0 2.7mm; border-bottom: .2mm solid #cfcfc8; font-size: 3.5mm; line-height: 1.35; display: flex; gap: 3mm; }
+.back ul.facts b { font-weight: 700; flex: 0 0 30mm; }
+.back ul.facts span { color: var(--muted); }
+.back .cast { position: absolute; left: 8mm; right: 8mm; bottom: 9mm; height: 38mm; display: flex; align-items: flex-end; justify-content: space-between; }
+.back .cast img { height: 33mm; }
+.back .cast img:nth-child(3) { height: 38mm; }
+.back .castline { position: absolute; left: 6mm; right: 6mm; bottom: 8.4mm; height: .3mm; background: var(--ink); }
+
+.cover { left: 197mm; width: 100mm; }
+.cover .bg { left: 0; top: -3mm; right: -3mm; bottom: -3mm; background: var(--yellow); }
+.wm { font-weight: 800; letter-spacing: -0.04em; }
+.cover .wm { position: absolute; left: 10mm; top: 11mm; font-size: 6.4mm; }
+.cover .eye { position: absolute; top: 49mm; width: 19mm; height: 31mm; border-radius: 50%; background: var(--ink); }
+.cover .eye.l { left: 21mm; }
+.cover .eye.r { left: 60mm; }
+.cover h1 { position: absolute; left: 10mm; bottom: 36mm; font-weight: 800; font-size: 16.2mm; line-height: .98; letter-spacing: -0.04em; }
+.cover p { position: absolute; left: 10mm; bottom: 12mm; width: 70mm; font-size: 3.9mm; line-height: 1.38; font-weight: 500; }
+
+/* ---------- inside ---------- */
+.in h2 { position: absolute; left: 10mm; top: 11mm; font-weight: 800; font-size: 11.4mm; line-height: 1; letter-spacing: -0.04em; }
+.in .wm { position: absolute; right: 10mm; top: 13.4mm; font-size: 6.4mm; }
+.in .wm i { display: inline-block; width: 1.9mm; height: 1.9mm; margin-left: .5mm; border-radius: 50%; background: var(--yellow); }
+.step { position: absolute; top: 32mm; width: 82mm; }
+.step .n { font-weight: 800; font-size: 5mm; line-height: 7.2mm; width: 7.2mm; height: 7.2mm; border-radius: 50%; background: var(--ink); color: #fff; text-align: center; }
+.step h3 { margin-top: 3.2mm; font-weight: 700; font-size: 5.6mm; line-height: 1.08; letter-spacing: -0.025em; }
+.step p { margin-top: 2.2mm; font-size: 3.45mm; line-height: 1.42; color: var(--muted); height: 20mm; }
+.card { margin-top: 2mm; background: #fff; border-radius: 5mm; padding: 4.4mm 4.6mm; height: 58mm; font-size: 3.1mm; line-height: 1.3; position: relative; }
+.row { display: flex; align-items: center; gap: 2.6mm; height: 8.1mm; border-bottom: .2mm solid var(--line); }
+.row:first-child { margin-top: -1.2mm; }
+.tag { flex: 0 0 11.5mm; height: 4.6mm; border-radius: 1.3mm; font-size: 2.25mm; font-weight: 700; line-height: 4.6mm; text-align: center; background: var(--canvas); color: var(--ink); letter-spacing: .02em; }
+.row b { font-weight: 600; }
+.row em { margin-left: auto; font-style: normal; color: #8a8f97; font-size: 2.7mm; }
+.found { position: absolute; left: 4.6mm; right: 4.6mm; bottom: 4.4mm; padding: 2.5mm 3mm; border-radius: 2.6mm; background: #e9f0fd; color: #173f8a; font-weight: 600; font-size: 3.05mm; line-height: 1.3; }
+.qhead { display: flex; justify-content: space-between; color: #8a8f97; font-size: 2.7mm; }
+.qtitle { margin-top: 1.4mm; font-weight: 700; font-size: 3.9mm; letter-spacing: -0.015em; }
+.pt { display: flex; gap: 2.4mm; align-items: flex-start; margin-top: 2.6mm; }
+.pt .k { flex: 0 0 4.4mm; height: 4.4mm; border-radius: 50%; font-size: 2.5mm; font-weight: 700; line-height: 4.4mm; text-align: center; background: var(--canvas); }
+.pt.done .k { background: var(--ink); color: #fff; }
+.pt.now .k { background: var(--yellow); }
+.pt .t { flex: 1; padding-top: .3mm; }
+.pt.done .t { color: #8a8f97; }
+.bars i { display: block; height: 2.5mm; border-radius: 1.25mm; background: var(--line); margin-top: .9mm; }
+.bars i:first-child { margin-top: .7mm; }
+.btns { position: absolute; left: 4.6mm; right: 4.6mm; bottom: 4.4mm; display: flex; gap: 2.4mm; }
+.btn { height: 8.6mm; border-radius: 4.3mm; font-weight: 600; font-size: 3.2mm; line-height: 8.6mm; padding: 0 4.4mm; }
+.btn.ghost { box-shadow: inset 0 0 0 .3mm #c9c9c2; }
+.btn.go { background: var(--blue); color: #fff; padding-right: 1.2mm; display: flex; align-items: center; gap: 3mm; margin-left: auto; }
+.btn.go u { text-decoration: none; display: block; width: 6.2mm; height: 6.2mm; border-radius: 50%; background: #fff; position: relative; }
+.btn.go u::before { content: ''; position: absolute; left: 1.7mm; top: 2.95mm; width: 2.8mm; height: .34mm; background: var(--blue); }
+.btn.go u::after { content: ''; position: absolute; left: 3.05mm; top: 2.25mm; width: 1.4mm; height: 1.4mm; border-top: .34mm solid var(--blue); border-right: .34mm solid var(--blue); transform: rotate(45deg); }
+.ticket { display: flex; align-items: center; justify-content: space-between; margin: -4.4mm -4.6mm 0; padding: 0 4.6mm; height: 9.6mm; border-radius: 5mm 5mm 0 0; background: var(--yellow); font-weight: 700; font-size: 3.3mm; }
+.ticket span { font-weight: 600; }
+.mark { display: flex; justify-content: space-between; gap: 3mm; padding: 1.75mm 0; border-bottom: .2mm solid var(--line); }
+.mark b { font-weight: 600; flex: 0 0 auto; }
+.mark b.no { color: #c2302a; }
+.quote { position: absolute; left: 4.6mm; right: 4.6mm; bottom: 4.4mm; padding: 2.1mm 3mm; border-radius: 2.4mm; background: var(--canvas); font-size: 2.95mm; line-height: 1.35; color: var(--muted); }
+.quote b { color: var(--ink); font-weight: 600; }
+.notch { position: absolute; top: 7.4mm; width: 4.4mm; height: 4.4mm; border-radius: 50%; background: var(--canvas); }
+.notch.l { left: -2.2mm; } .notch.r { right: -2.2mm; }
+.pt .t b { font-weight: 600; } .pt .closed { color: #8a8f97; }
+.files { margin-top: 2mm; font-size: 3.1mm; line-height: 1.3; }
+.files .row { background: #fff; border-radius: 2.6mm; height: 9.2mm; padding: 0 3mm; border-bottom: 0; margin-top: 1.5mm; }
+.files .row:first-child { margin-top: 0; }
+.files .found { position: static; margin-top: 4mm; padding: 0; background: none; color: var(--ink); font-size: 3.5mm; font-weight: 600; }
+
+.band { position: absolute; left: -3mm; right: -3mm; top: 147mm; bottom: -3mm; background: var(--blue); color: #fff; }
+.band h3 { position: absolute; left: 13mm; top: 11mm; font-weight: 800; font-size: 9.2mm; line-height: 1; letter-spacing: -0.035em; }
+.band p { position: absolute; left: 13mm; top: 24.5mm; width: 90mm; font-size: 3.55mm; line-height: 1.45; color: #e6eefc; }
+.band p b { color: #fff; font-weight: 600; }
+.band img { position: absolute; right: 9mm; bottom: 8.4mm; width: 176mm; }
+.peek { position: absolute; left: 74mm; top: 136.5mm; width: 21mm; height: 21mm; border-radius: 50%; background: var(--yellow); }
+.peek::before, .peek::after { content: ''; position: absolute; top: 30%; width: 15%; height: 24%; border-radius: 50%; background: var(--ink); }
+.peek::before { left: 30%; } .peek::after { right: 22%; }
+.band .ground { position: absolute; left: 112mm; right: 0; bottom: 8.6mm; height: .35mm; background: rgba(255,255,255,.55); }
+</style>
+</head>
+<body>
+<script>if (new URLSearchParams(location.search).has('nobleed')) document.body.classList.add('nobleed');</script>
+
+<!-- ============ СНАРУЖИ: клапан | оборот | обложка ============ -->
+<section class="sheet">
+  <div class="trim">
+    <div class="panel flap">
+      <div class="bg"></div>
+      <div class="clip">
+        <div class="disc"></div>
+        <div class="floor"></div>
+        <img class="boss" src="F-clock-roar-low.png" alt="">
+      </div>
+      <h2>Дедлайн</h2>
+      <p class="lead">Это босс из&nbsp;игр Meldy. Пока идёт вопрос, игроки бегут на&nbsp;плитку с&nbsp;верным ответом. Когда время выходит, Дедлайн бьёт по&nbsp;полу, и&nbsp;все остальные плитки падают.</p>
+    </div>
+
+    <div class="panel back">
+      <h3>Пример<br>без регистрации</h3>
+      <p class="how">Наведите камеру телефона на&nbsp;код.</p>
+      <div class="qr"><img src="qr-try.svg" alt=""></div>
+      <div class="castline"></div>
+      <div class="cast">
+        <img src="H-knight.png" alt=""><img src="H-mage.png" alt=""><img src="H-barb.png" alt=""><img src="H-rogue.png" alt=""><img src="H-hooded.png" alt="">
+      </div>
+    </div>
+
+    <div class="panel cover">
+      <div class="bg"></div>
+      <div class="wm">Meldy</div>
+      <div class="eye l"></div><div class="eye r"></div>
+      <h1>Выучил —<br>и точка.</h1>
+      <p>Подготовка к экзамену по&nbsp;вашим лекциям и&nbsp;вопросам преподавателя.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ВНУТРИ: три шага и игра ============ -->
+<section class="sheet in">
+  <div class="trim">
+    <h2>Как готовиться с Meldy</h2>
+    <div class="wm">Meldy<i></i></div>
+
+    <div class="step" style="left:10mm">
+      <div class="n">1</div>
+      <h3>Загрузите лекции и&nbsp;вопросы</h3>
+      <p>Подойдут PDF, Word, фото конспекта и&nbsp;запись лекции. Meldy найдёт вопросы к&nbsp;экзамену и&nbsp;покажет, на&nbsp;какие из&nbsp;них в&nbsp;лекциях есть ответ.</p>
+      <div class="files">
+        <div class="row"><span class="tag">PDF</span><b>Лекции 1–8</b><em>96 стр.</em></div>
+        <div class="row"><span class="tag">DOCX</span><b>Вопросы к экзамену</b><em>120</em></div>
+        <div class="row"><span class="tag">ФОТО</span><b>Конспект, тема 9</b><em>6 снимков</em></div>
+        <div class="row"><span class="tag">АУДИО</span><b>Запись лекции 10</b><em>1 ч 20 мин</em></div>
+        <div class="found">Найдено 120 вопросов. На&nbsp;112 есть ответ в&nbsp;лекциях.</div>
+      </div>
+    </div>
+
+    <div class="step" style="left:109mm">
+      <div class="n">2</div>
+      <h3>Учите ответы по&nbsp;пунктам</h3>
+      <p>Ответ на&nbsp;каждый вопрос разбит на&nbsp;пункты. Вы&nbsp;читаете пункт, закрываете его и&nbsp;вспоминаете. Пункты, которые не&nbsp;вспомнили, Meldy покажет ещё раз.</p>
+      <div class="card">
+        <div class="qhead"><span>Вопрос 14</span><span>пункт 2 из 3</span></div>
+        <div class="qtitle">Закон Ома для участка цепи</div>
+        <div class="pt done"><span class="k">1</span><span class="t">Сила тока прямо пропорциональна напряжению</span></div>
+        <div class="pt now"><span class="k">2</span><span class="t"><b>Вспомните этот пункт</b></span></div>
+        <div class="pt"><span class="k">3</span><span class="t closed">Закрыт</span></div>
+        <div class="btns"><span class="btn ghost">Ещё раз</span><span class="btn go">Помню<u></u></span></div>
+      </div>
+    </div>
+
+    <div class="step" style="left:207mm">
+      <div class="n">3</div>
+      <h3>Отвечайте по&nbsp;билетам</h3>
+      <p>Вы&nbsp;тянете билет и&nbsp;отвечаете вслух или&nbsp;письменно, пока идёт время. Meldy отмечает, какие пункты вы&nbsp;назвали, и&nbsp;показывает нужное место в&nbsp;лекции.</p>
+      <div class="card">
+        <div class="ticket">Билет № 7<span>04:12</span></div><i class="notch l"></i><i class="notch r"></i>
+        <div class="mark" style="margin-top:1.6mm"><span>Формулировка закона</span><b>Помню</b></div>
+        <div class="mark"><span>Формула I = U / R</span><b>Частично</b></div>
+        <div class="mark"><span>Единицы измерения</span><b class="no">Не помню</b></div>
+        <div class="quote"><b>Из лекции 3:</b> «Сопротивление измеряют в&nbsp;омах…»</div>
+      </div>
+    </div>
+
+    <div class="peek"></div>
+    <div class="band">
+      <h3>Игры на паре</h3>
+      <p>Преподаватель запускает тест как игру. Группа заходит с&nbsp;телефонов, а&nbsp;игра идёт на&nbsp;проекторе. Игр&nbsp;три: «Битва с&nbsp;монстром», «Встань на&nbsp;ответ» и&nbsp;«Убеги от&nbsp;Дедлайна».</p>
+      <div class="ground"></div>
+      <img src="G-chase.png" alt="">
+    </div>
+  </div>
+</section>
+</body>
+</html>

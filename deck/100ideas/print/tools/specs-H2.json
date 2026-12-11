@@ -1,0 +1,1 @@
+{"H-barb": {"actors": [{"type": "player", "look": {"body": "round", "colour": "orange", "hat": "party"}, "pose": "idle", "facing": 0.3}], "frames": 30, "cam": {"eye": {"x": 0, "y": 330, "z": 100}, "target": {"x": 0, "y": 0, "z": 78}, "fov": 32}}}
