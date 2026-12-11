@@ -1,0 +1,41 @@
+/*
+ * «100 идей для Беларуси», городской этап. Каждый слайд — фон организаторов (bg-content.jpg, на титуле и контактах
+ * bg-title.jpg) и на нём тёмная сцена колоды CodingFest-11 (deck/cf11/design/stage.css) с роликами приложения.
+ * Фон лежит помеченной картинкой над запечённым слоем, поэтому всё, что видно, помечено data-pptx.
+ *
+ * СЦЕНА  x 150–1412, y 120–965 (справа от неё кольцо и логотип конкурса: их ничто не закрывает)
+ * ШАПКА  y 154: слева раздел (заголовок слайда), справа «Meldy» с точкой или четыре части продукта
+ * ТЕЗИС  y 216–348, 56 px 600, не больше двух строк (.one — одна строка, по центру этой полосы)
+ * РОЛИК  x 174–1388, y 404–937 (1214 × 533, как ролики 1840 × 808 прошлой колоды)
+ */
+.slide.city { background: #8b2d84; }
+.frame { left: 0; top: 0; width: 1920px; height: 1080px; }
+.stage { left: 150px; top: 120px; width: 1262px; height: 845px; border-radius: 40px; background: #1b1d23; }
+
+.city .sec { left: 198px; top: 154px; font-size: 32px; line-height: 40px; }
+.city .nav { top: 158px; right: 556px; font-size: 26px; line-height: 36px; }
+.city .mark { left: 1262px; top: 154px; font-size: 32px; line-height: 40px; }
+.city .mark-dot { left: 1352px; top: 178px; width: 10px; height: 10px; border-radius: 4px; }
+.city .claim { left: 198px; top: 216px; font-size: 56px; line-height: 66px; }
+.city .claim.one { top: 249px; }
+.film { left: 174px; top: 404px; width: 1214px; height: 533px; border-radius: 22px; }
+.city .rule { left: 198px; width: 1166px; height: 2px; background: #343944; }
+
+.n44 { font-size: 44px; line-height: 52px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+.c26 { font-size: 26px; line-height: 34px; color: var(--muted); white-space: nowrap; }
+.t30 { font-size: 30px; line-height: 42px; white-space: nowrap; }
+.t30m { font-size: 30px; line-height: 42px; color: var(--muted); white-space: nowrap; }
+.part { font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -.015em; color: var(--yellow); white-space: nowrap; }
+.city .mk { width: 48px; height: 48px; border-radius: 24px; font-size: 26px; line-height: 48px; }
+
+/* таблица новизны */
+.city .th { font-size: 24px; line-height: 30px; }
+.city .td { font-size: 28px; line-height: 36px; }
+.city .tr { font-size: 28px; line-height: 36px; }
+.col-m { background: #f3f3f0; border-radius: 26px; }
+.mh { font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -.03em; color: #0b121c; white-space: nowrap; text-align: center; }
+
+/* титул и контакты: слова лежат прямо на фоне организаторов */
+.on { color: #ffffff; white-space: nowrap; }
+.photo { left: 64px; top: 64px; width: 567px; height: 589px; background: #0b121b; }
+.qr-card { background: #ffffff; border-radius: 32px; }
