@@ -11,4 +11,7 @@
   `node tools/shoot.mjs tools/specs-F.json 2400` (size, then optional width, height and output folder), delete both copies.
   The game band inside is a frame on the game's own arena: `OPAQUE=1 node tools/shoot.mjs tools/specs-A.json 600 3580 1016 .`
   writes `A-chase.png`; save it as `A-chase.jpg`.
+  The outside sheet is one frame of the same arena across all three panels:
+  `OPAQUE=1 node tools/shoot.mjs tools/specs-O.json 600 3580 2552 .` writes `O-pan.png`; save it as `O-arena.jpg`.
+  Keep faces off the folds (97 and 197 mm from the left of the trimmed sheet).
 - The QR code leads to `/try` on the live site.

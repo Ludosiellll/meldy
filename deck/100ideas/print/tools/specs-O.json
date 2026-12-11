@@ -1,0 +1,250 @@
+{
+ "O-pan": {
+  "arena": {
+   "labels": {}
+  },
+  "actors": [
+   {
+    "type": "boss",
+    "boss": "clock",
+    "phase": "roar",
+    "x": 800,
+    "y": -50,
+    "facing": 0.0
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "square",
+     "colour": "blue",
+     "hat": "party"
+    },
+    "pose": "cheer",
+    "x": 160,
+    "y": 160,
+    "facing": -0.08
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "drop",
+     "colour": "orange",
+     "hat": "none"
+    },
+    "pose": "idle",
+    "x": 290,
+    "y": 250,
+    "facing": 0.1
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "round",
+     "colour": "sky",
+     "hat": "flower"
+    },
+    "pose": "run",
+    "x": 420,
+    "y": 150,
+    "facing": 0.68
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "bean",
+     "colour": "yellow",
+     "hat": "grad"
+    },
+    "pose": "wave",
+    "x": 460,
+    "y": 320,
+    "facing": -0.05
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "cloud",
+     "colour": "violet",
+     "hat": "antenna"
+    },
+    "pose": "idle",
+    "x": 230,
+    "y": 370,
+    "facing": 0.01
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "square",
+     "colour": "pink",
+     "hat": "phones"
+    },
+    "pose": "cheer",
+    "x": 700,
+    "y": 210,
+    "facing": 0.14
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "drop",
+     "colour": "green",
+     "hat": "crown"
+    },
+    "pose": "cheer",
+    "x": 130,
+    "y": 745,
+    "facing": -0.5
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "round",
+     "colour": "teal",
+     "hat": "propeller"
+    },
+    "pose": "idle",
+    "x": 175,
+    "y": 600,
+    "facing": 0.02
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "bean",
+     "colour": "blue",
+     "hat": "party"
+    },
+    "pose": "run",
+    "x": 390,
+    "y": 560,
+    "facing": 0.21
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "cloud",
+     "colour": "orange",
+     "hat": "none"
+    },
+    "pose": "wave",
+    "x": 470,
+    "y": 700,
+    "facing": 0.47
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "square",
+     "colour": "sky",
+     "hat": "flower"
+    },
+    "pose": "idle",
+    "x": 400,
+    "y": 780,
+    "facing": -0.65
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "drop",
+     "colour": "yellow",
+     "hat": "grad"
+    },
+    "pose": "cheer",
+    "x": 505,
+    "y": 590,
+    "facing": -0.31
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "round",
+     "colour": "violet",
+     "hat": "antenna"
+    },
+    "pose": "cheer",
+    "x": 790,
+    "y": 470,
+    "facing": -0.65
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "bean",
+     "colour": "pink",
+     "hat": "phones"
+    },
+    "pose": "idle",
+    "x": 760,
+    "y": 700,
+    "facing": 0.5
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "cloud",
+     "colour": "green",
+     "hat": "crown"
+    },
+    "pose": "run",
+    "x": 735,
+    "y": 590,
+    "facing": 0.31
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "square",
+     "colour": "teal",
+     "hat": "propeller"
+    },
+    "pose": "wave",
+    "x": 930,
+    "y": 200,
+    "facing": -0.73
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "drop",
+     "colour": "blue",
+     "hat": "party"
+    },
+    "pose": "idle",
+    "x": 950,
+    "y": 360,
+    "facing": 0.77
+   },
+   {
+    "type": "player",
+    "look": {
+     "body": "round",
+     "colour": "orange",
+     "hat": "none"
+    },
+    "pose": "cheer",
+    "x": 940,
+    "y": 620,
+    "facing": 0.74
+   }
+  ],
+  "frames": 50,
+  "cam": {
+   "eye": {
+    "x": 800,
+    "y": 2250,
+    "z": 520
+   },
+   "target": {
+    "x": 800,
+    "y": 330,
+    "z": 300
+   },
+   "fov": 28,
+   "shift": {
+    "x": 0.325
+   }
+  }
+ }
+}
