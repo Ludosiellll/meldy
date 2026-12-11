@@ -4,6 +4,14 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-11 — Release 60.5: «Что сделает Meldy» is beside the card of «Новый экзамен» again (from the commit of this entry)
+
+- **Why**: the owner, 11.12, after seeing 60.4: «ладно верни справа что сделает мелди как было раньше».
+- **What** (`/exams/import`): the three paragraphs stand in the right column of the card as before 60.4, with their
+  heading; the line that opened them is gone. The rest of 60.4 stays: the heading «Перетащите сюда файлы», the small
+  note under it, the paler formats line without the sentence about scans.
+- **Checks**: the import tests and the type check here; the release's own Vitest and Docker-layout build.
+
 ## 2026-12-11 — Release 60.4: a quieter top line on a computer; the card of «Новый экзамен» says less (from the commit of this entry)
 
 - **Why**: the owner, 11.12, with a screenshot of the top line on their laptop: «мне не нравится на экране вот именно

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import FilePick from './FilePick';
 import { IMPORT } from '../copyImport';
@@ -21,23 +21,17 @@ describe('FilePick: the card of «Новый экзамен» (owner 11.12)', ()
     expect(IMPORT.dropLede).toBe('Один файл на один предмет либо один файл на все предметы');
   });
 
-  it('«Что сделает Meldy» waits behind its line and opens and closes on a press', () => {
+  it('«Что сделает Meldy» stands beside the card, as before (owner 11.12: «верни справа»)', () => {
     pick();
-    const line = screen.getByRole('button', { name: IMPORT.sideTitle });
-    expect(line).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('region', { name: IMPORT.sideTitle })).toBeNull();
-    fireEvent.click(line);
-    expect(line).toHaveAttribute('aria-expanded', 'true');
-    const region = screen.getByRole('region', { name: IMPORT.sideTitle });
-    expect(region.querySelectorAll('p')).toHaveLength(IMPORT.side.length);
-    expect(line).toHaveAttribute('aria-controls', region.id);
-    fireEvent.click(line);
-    expect(screen.queryByRole('region', { name: IMPORT.sideTitle })).toBeNull();
+    const side = screen.getByRole('complementary', { name: IMPORT.sideTitle });
+    expect(side.querySelector('h3')).toHaveTextContent(IMPORT.sideTitle);
+    expect(side.querySelectorAll('p')).toHaveLength(IMPORT.side.length);
+    expect(screen.queryByRole('button', { name: IMPORT.sideTitle })).toBeNull();
   });
 
-  it('a narrow page and «Обновить из файла» have no such line, and their lede is not the small note', () => {
+  it('a narrow page and «Обновить из файла» have no such column, and their lede is not the small note', () => {
     pick({ side: false, title: 'Обновить из файла', lede: 'Загрузите новый файл предмета.' });
-    expect(screen.queryByRole('button', { name: IMPORT.sideTitle })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: IMPORT.sideTitle })).toBeNull();
     expect(screen.getByText('Загрузите новый файл предмета.')).not.toHaveAttribute('data-note');
   });
 });

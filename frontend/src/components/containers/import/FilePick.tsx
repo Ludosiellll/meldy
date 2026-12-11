@@ -58,8 +58,6 @@ export default function FilePick({ phone, side, platform, onFiles, onText, title
   const setPasting = (open: boolean) => setPaste((current) => ({ ...current, open }));
   const setText = (next: string) => setPaste((current) => ({ ...current, text: next }));
   const [emptyTried, setEmptyTried] = useState(false);
-  const [sideOpen, setSideOpen] = useState(false);
-  const sideId = useId();
   const [dragging, setDragging] = useState(false);
   const pasteId = useId();
   const hint = telegramHint(platform);
@@ -171,31 +169,17 @@ export default function FilePick({ phone, side, platform, onFiles, onText, title
             if (files.length) onFiles(files);
           }}
         />
-        {/* «Что сделает Meldy» waits behind its line (the owner, 11.12: it stood beside the card all the time). */}
-        {side ? (
-          <div className="im-pick-more">
-            <button
-              type="button"
-              className="sf-link"
-              data-muted=""
-              aria-expanded={sideOpen}
-              aria-controls={sideOpen ? sideId : undefined}
-              onClick={() => setSideOpen((open) => !open)}
-            >
-              {IMPORT.sideTitle}
-            </button>
-            {sideOpen ? (
-              <div id={sideId} className="im-pick-side" role="region" aria-label={IMPORT.sideTitle}>
-                {IMPORT.side.map((line) => (
-                  <p key={line} className="im-pick-side-p">
-                    {nb(line)}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
       </div>
+      {side ? (
+        <aside className="im-pick-side" aria-label={IMPORT.sideTitle}>
+          <h3 className="im-pick-side-h">{IMPORT.sideTitle}</h3>
+          {IMPORT.side.map((line) => (
+            <p key={line} className="im-pick-side-p">
+              {nb(line)}
+            </p>
+          ))}
+        </aside>
+      ) : null}
       {dragging ? (
         <p className="im-drop" aria-hidden="true">
           {IMPORT.dropping}
