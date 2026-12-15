@@ -83,6 +83,114 @@ img { display: block; }
 .oral-r .call.r { left: 153mm; width: 45mm; }
 .oral-r svg { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; overflow: visible; }
 .oral-r .after { left: 14mm; right: 14mm; top: 240mm; font-size: 13pt; }
+
+/* ---------- общие: снимок с наклейками-подписями ---------- */
+.fig { position: absolute; }
+.fig > img { width: 100%; height: auto; border-radius: 3mm; box-shadow: 0 0 0 .3mm #dcdcd6, 0 1.2mm 4.5mm rgba(20,26,36,.12); }
+.fig svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.fig .pin { position: absolute; background: var(--ink); color: #fff; font-size: 10.5pt; line-height: 1.28; font-weight: 500; padding: 1.7mm 2.8mm 1.9mm; border-radius: 2.2mm; max-width: 58mm; }
+.fig .dot { position: absolute; width: 3.2mm; height: 3.2mm; margin: -1.6mm 0 0 -1.6mm; border-radius: 50%; background: var(--b); box-shadow: 0 0 0 .4mm var(--ink); }
+.big-n { font-weight: 800; letter-spacing: -.05em; line-height: .85; }
+.side-l { position: absolute; left: 14mm; }
+.white-k .tile { background: #fff; }
+
+/* 6. План по дням: настоящий календарь из примера */
+.plan .kicker { left: 14mm; top: 16mm; }
+.plan .title { left: 14mm; top: 29mm; font-size: 64pt; }
+.plan .lead { left: 14mm; width: 175mm; top: 58mm; font-size: 17pt; line-height: 1.32; font-weight: 500; }
+.plan .wd { left: 14mm; right: 14mm; top: 94mm; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2.4mm; font-size: 10pt; color: var(--muted); font-weight: 600; }
+.plan .cal { left: 14mm; right: 14mm; top: 101mm; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2.4mm; }
+.plan .day { height: 27mm; border-radius: 2.6mm; padding: 2.4mm 2.6mm; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 -1.1mm 0 rgba(20,26,36,.18); }
+.plan .day b { font-size: 19pt; line-height: 1; letter-spacing: -.03em; }
+.plan .day span { font-size: 9.6pt; font-weight: 600; line-height: 1.15; }
+.plan .day.new { background: var(--b); }
+.plan .day.rev { background: #fff; box-shadow: inset 0 0 0 .6mm var(--b), inset 0 -1.1mm 0 rgba(20,26,36,.12); }
+.plan .day.exam { background: var(--ink); color: #fff; }
+.plan .day.off { background: transparent; box-shadow: none; }
+.plan .day .m { font-size: 7.6pt; font-weight: 500; opacity: .7; }
+.plan .legend { left: 14mm; right: 14mm; top: 195mm; display: grid; gap: 3.4mm; font-size: 12pt; }
+.plan .legend div { display: flex; gap: 3mm; align-items: center; }
+.plan .legend i { width: 6mm; height: 6mm; border-radius: 1.4mm; flex: none; }
+.plan .note { left: 14mm; width: 175mm; top: 230mm; font-size: 16pt; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
+.plan .cap { left: 14mm; top: 268mm; font-size: 9.5pt; color: var(--muted); }
+
+.plan-r .n240 { left: 14mm; top: 14mm; font-size: 120pt; }
+.plan-r .t240 { left: 95mm; width: 101mm; top: 20mm; font-size: 15pt; line-height: 1.3; font-weight: 500; }
+.plan-r .after { left: 14mm; width: 88mm; top: 198mm; font-size: 20pt; line-height: 1.22; font-weight: 700; letter-spacing: -.02em; }
+
+/* 8. Лекции: одна лекция и пять материалов */
+.lec { background: var(--a); }
+.lec .kicker { left: 14mm; top: 16mm; }
+.lec .title { left: 14mm; top: 29mm; width: 182mm; font-size: 50pt; }
+.lec .lead { left: 14mm; width: 175mm; top: 82mm; font-size: 16pt; line-height: 1.32; font-weight: 500; }
+.lec .src { left: 14mm; top: 166mm; width: 62mm; height: 52mm; background: var(--ink); color: #fff; border-radius: 4mm; padding: 5mm; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 -1.6mm 0 rgba(0,0,0,.35); }
+.lec .src small { font-size: 9.5pt; opacity: .7; }
+.lec .src b { font-size: 15pt; line-height: 1.15; letter-spacing: -.01em; }
+.lec .outs { left: 98mm; right: 14mm; top: 118mm; display: grid; gap: 3.4mm; }
+.lec .out { background: #fff; border-radius: 3.4mm; padding: 3.4mm 4mm 3.8mm; box-shadow: inset 0 -1.1mm 0 rgba(20,26,36,.14); height: 26mm; }
+.lec .out b { display: block; font-size: 15pt; line-height: 1.1; margin-bottom: 1.2mm; letter-spacing: -.015em; }
+.lec .out span { font-size: 10.8pt; line-height: 1.28; display: block; }
+.lec svg.fan { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; }
+
+.lec-r .pod { left: 128mm; top: 140mm; width: 68mm; height: 138mm; border-radius: 7mm; overflow: hidden; box-shadow: 0 0 0 .3mm #d9d9d3, 0 1.4mm 5mm rgba(20,26,36,.14); }
+.lec-r .pod img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.lec-r .txt { left: 14mm; width: 104mm; top: 146mm; }
+.lec-r .txt b { display: block; font-size: 22pt; line-height: 1.05; letter-spacing: -.025em; margin-bottom: 2.4mm; }
+.lec-r .txt p + b { margin-top: 9mm; }
+
+/* 10. Конструктор */
+.studio { background: var(--v); }
+.studio .kicker { left: 14mm; top: 16mm; }
+.studio .title { left: 14mm; top: 29mm; font-size: 60pt; }
+.studio .lead { left: 14mm; width: 178mm; top: 82mm; font-size: 16pt; line-height: 1.32; font-weight: 500; }
+.studio .col { top: 128mm; width: 86mm; }
+.studio .col .big-n { font-size: 84pt; }
+.studio .col h3 { font-size: 15pt; margin: 2mm 0 4mm; line-height: 1.15; }
+.studio .chips { display: flex; flex-wrap: wrap; gap: 2mm; }
+.studio .chips span { background: #fff; border-radius: 2mm; padding: 1.4mm 2.6mm 1.7mm; font-size: 10.5pt; font-weight: 600; box-shadow: inset 0 -.8mm 0 rgba(20,26,36,.12); }
+.studio .foot { left: 14mm; width: 178mm; top: 256mm; font-size: 12pt; }
+
+.studio-r .vid { left: 14mm; top: 160mm; width: 182mm; }
+.studio-r .vtxt { left: 14mm; width: 182mm; top: 133mm; display: grid; grid-template-columns: 70mm 1fr; gap: 8mm; align-items: baseline; }
+.studio-r .vtxt b { display: block; font-size: 20pt; line-height: 1.08; letter-spacing: -.025em; margin-bottom: 2.4mm; }
+
+/* 12–13. Игры на паре: один 3D-кадр на весь разворот */
+.games-l, .games-r { background: #231f47 url(img/G-chase.jpg) no-repeat; background-size: 420mm auto; }
+.games-l { background-position: left center; } .games-r { background-position: right center; }
+.games-l .kicker { left: 14mm; top: 16mm; color: #fff; }
+.games-l .title { left: 14mm; top: 29mm; font-size: 70pt; color: #fff; }
+.games-l .lead { left: 14mm; width: 150mm; top: 88mm; font-size: 15pt; line-height: 1.34; color: #fff; font-weight: 500; opacity: .92; }
+.games-r .cards { left: 24mm; right: 14mm; top: 16mm; display: grid; gap: 3.4mm; }
+.games-r .card { background: #fff; border-radius: 3.6mm; padding: 3.6mm 4.4mm 4mm; box-shadow: 0 1mm 3mm rgba(0,0,0,.25); }
+.games-r .card b { display: block; font-size: 15pt; letter-spacing: -.015em; margin-bottom: 1mm; }
+.games-r .card span { font-size: 11pt; line-height: 1.3; display: block; }
+.games-r .folio, .games-l .folio { color: rgba(20,26,36,.7); }
+
+/* 14. Тест по ссылке */
+.link { background: var(--g); }
+.link .kicker { left: 14mm; top: 16mm; }
+.link .title { left: 14mm; top: 29mm; font-size: 64pt; }
+.link .lead { left: 14mm; width: 178mm; top: 60mm; font-size: 16pt; line-height: 1.32; font-weight: 500; }
+.link .ph { position: absolute; width: 56mm; }
+.link .ph .scr { height: 121mm; border-radius: 6mm; overflow: hidden; box-shadow: 0 1.4mm 5mm rgba(20,26,36,.22); background: #fff; }
+.link .ph .scr img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.link .ph .st { margin-top: 4mm; display: grid; grid-template-columns: 8mm 1fr; gap: 2.6mm; align-items: start; font-size: 11.5pt; line-height: 1.28; font-weight: 600; }
+.link .ph .st .tile { width: 8mm; height: 8mm; font-size: 12pt; background: #fff; }
+
+.link-r .stack { left: 14mm; top: 160mm; width: 182mm; }
+.link-r .stack h2 { font-size: 26pt; font-weight: 800; letter-spacing: -.03em; line-height: 1; margin-bottom: 4mm; }
+.link-r .stack .row { display: grid; grid-template-columns: 1fr 70mm; gap: 10mm; align-items: start; }
+.link-r .stack .chips { display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 4mm; }
+.link-r .stack .chips span { border-radius: 2mm; padding: 1.4mm 2.8mm 1.7mm; font-size: 11pt; font-weight: 700; box-shadow: inset 0 -.8mm 0 rgba(20,26,36,.16); }
+.link-r .stack .n { font-size: 52pt; }
+
+/* 16. Задняя обложка */
+.back .art { position: absolute; inset: 0; background: url(img/B-win.jpg) 100% 50% / cover no-repeat; }
+.back .mast { left: 14mm; top: 12mm; color: #fff; font-size: 40pt; }
+.back .mast span { color: var(--b); }
+.back .panel { left: 14mm; right: 14mm; bottom: 14mm; background: #fff; border-radius: 5mm; padding: 6mm; display: grid; grid-template-columns: 34mm 1fr; gap: 6mm; align-items: center; }
+.back .panel img { width: 34mm; height: 34mm; }
+.back .panel b { display: block; font-size: 20pt; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 2mm; }
 </style>
 </head>
 <body>
@@ -106,10 +214,10 @@ img { display: block; }
   <div class="abs band" role="img" aria-label="Игра «Убеги от Дедлайна»"></div>
   <div class="abs title h">В номере</div>
   <div class="abs grid">
-    <div class="cell a"><div class="l">А</div><div class="p">с. 10</div><div class="n">Лекции</div><div class="d">Конспект, карточки и подкаст из одной лекции</div></div>
+    <div class="cell a"><div class="l">А</div><div class="p">с. 8</div><div class="n">Лекции</div><div class="d">Конспект, карточки и подкаст из одной лекции</div></div>
     <div class="cell b"><div class="l">Б</div><div class="p">с. 4</div><div class="n">Экзамены</div><div class="d">План по дням и ответ вслух</div></div>
-    <div class="cell v"><div class="l">В</div><div class="p">с. 14</div><div class="n">Конструктор</div><div class="d">Свой тест с картинками и видео</div></div>
-    <div class="cell g"><div class="l">Г</div><div class="p">с. 18</div><div class="n">Контрольные</div><div class="d">Тест по ссылке и игра на паре</div></div>
+    <div class="cell v"><div class="l">В</div><div class="p">с. 10</div><div class="n">Конструктор</div><div class="d">Свой тест с картинками и видео</div></div>
+    <div class="cell g"><div class="l">Г</div><div class="p">с. 12</div><div class="n">Контрольные</div><div class="d">Тест по ссылке и игра на паре</div></div>
   </div>
   <div class="abs try"><img src="../100ideas/print/qr-try.svg" alt="QR-код примера без регистрации"><div>Попробуйте Meldy без регистрации:<br>наведите камеру телефона на код.</div></div>
 </section>
@@ -168,6 +276,152 @@ img { display: block; }
   <div class="folio"><span>Meldy, выпуск 1</span><span>Ответ вслух<b style="margin:0 0 0 3mm">5</b></span></div>
 </section>
 
+<!-- 6 · План по дням -->
+<section class="page plan">
+  <div class="abs kicker"><span class="tile b">Б</span>Экзамены</div>
+  <div class="abs title h">План по дням</div>
+  <div class="abs lead">Студент ставит дату экзамена и время, которое готов учить в день. Meldy раскладывает вопросы по дням до экзамена.</div>
+  <div class="abs wd"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+  <div class="abs cal"><div class="day new"><b>19</b><span>≈45 мин</span></div><div class="day new"><b>20</b><span>≈35 мин</span></div><div class="day new"><b>21</b><span>≈35 мин</span></div><div class="day new"><b>22</b><span>≈35 мин</span></div><div class="day new"><b>23</b><span>≈35 мин</span></div><div class="day new"><b>24</b><span>≈35 мин</span></div><div class="day new"><b>25</b><span>≈35 мин</span></div><div class="day new"><b>26</b><span>≈35 мин</span></div><div class="day new"><b>27</b><span>≈35 мин</span></div><div class="day new"><b>28</b><span>≈35 мин</span></div><div class="day rev"><b>29</b><span>повтор</span></div><div class="day rev"><b>30</b><span>повтор</span></div><div class="day rev"><b>31</b><span>повтор</span></div><div class="day rev"><b>1</b><span>повтор</span></div><div class="day exam"><b>2</b><span>экзамен</span></div><div class="day off"></div><div class="day off"></div><div class="day off"></div><div class="day off"></div><div class="day off"></div><div class="day off"></div></div>
+  <div class="abs legend">
+    <div><i style="background:var(--b)"></i>Новые вопросы и повторение</div>
+    <div><i style="background:#fff;box-shadow:inset 0 0 0 .6mm var(--b)"></i>Новых нет, только знакомые, сначала ошибки</div>
+    <div><i style="background:var(--ink)"></i>Экзамен</div>
+  </div>
+  <div class="abs note">Если день пропущен, его вопросы сами переходят на следующие дни.</div>
+  <div class="abs cap">План из примера на сайте: экзамен 2 ноября, 45 минут в день, октябрь и ноябрь 2026.</div>
+  <div class="folio"><span><b>6</b>План по дням</span><span></span></div>
+</section>
+
+<!-- 7 · План по дням, правая -->
+<section class="page plan-r">
+  <div class="abs n240 big-n">240</div>
+  <div class="abs t240">вопросов по C# в 12 темах было в файле кафедры. Meldy нашёл их сам, а верные ответы взял из того же файла: там они выделены жирным.</div>
+  <figure class="fig" style="left:14mm;top:62mm;width:182mm" data-pins='[[0.345,0.295,0.66,0.035,"Дата экзамена и сколько всего вопросов","l"],[0.505,0.55,0.56,0.425,"Сколько учить сегодня","l"],[0.80,0.70,0.60,0.74,"Можно учить частями: 20 вопросов, около 15 минут","t"]]'><img src="../cf11/media/product/07-exam-plan.jpg" alt=""></figure>
+  <div class="abs after">Все числа на странице экзамена и в плане считает сам Meldy.</div>
+  <figure class="fig" style="left:110mm;top:192mm;width:86mm"><img src="../cf11/media/product/v2/exam-days.png" alt="План по дням на сайте"></figure>
+  <div class="abs" style="left:110mm;top:259mm;font-size:9.5pt;color:var(--muted)">Так план выглядит на сайте</div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>План по дням<b style="margin:0 0 0 3mm">7</b></span></div>
+</section>
+
+<!-- 8 · Лекции -->
+<section class="page lec">
+  <div class="abs kicker white-k"><span class="tile">А</span>Лекции</div>
+  <div class="abs title h">Пять материалов из&nbsp;одной лекции</div>
+  <div class="abs lead">Лекцию загружают файлом, текстом, ссылкой или записью с пары. Meldy читает её и готовит всё сразу.</div>
+  <svg class="fan" viewBox="0 0 210 297" aria-hidden="true"><g stroke="#141a24" stroke-width=".45" fill="none">
+    <path d="M76 192 C88 192 86 131 98 131"/><path d="M76 192 C88 192 86 160.4 98 160.4"/><path d="M76 192 H98"/><path d="M76 192 C88 192 86 219.2 98 219.2"/><path d="M76 192 C88 192 86 248.6 98 248.6"/></g></svg>
+  <div class="abs src"><small>Лекция</small><b>Рыночное равновесие, спрос и предложение</b><small>Экономика, запись с пары</small></div>
+  <div class="abs outs">
+    <div class="out"><b>Конспект</b><span>Главные тезисы. У каждого раздела ссылка на место в лекции</span></div>
+    <div class="out"><b>Карточки</b><span>Вопрос, а на обороте ответ из лекции. Потом они приходят на повторение</span></div>
+    <div class="out"><b>Самопроверка</b><span>После проверки пояснение к каждому ответу</span></div>
+    <div class="out"><b>Выжимка</b><span>Главное на одну страницу, чтобы повторить перед экзаменом</span></div>
+    <div class="out"><b>Подкаст</b><span>Двое ведущих, Макс и Софья, обсуждают лекцию</span></div>
+  </div>
+  <div class="folio"><span><b>8</b>Лекции</span><span></span></div>
+</section>
+
+<!-- 9 · Лекции, правая -->
+<section class="page lec-r">
+  <figure class="fig" style="left:14mm;top:16mm;width:182mm" data-pins='[[0.25, 0.845, 0.31, 0.8, "Нажмите, и откроется место в лекции, откуда взят раздел", "l"], [0.3, 0.375, 0.4, 0.34, "6 карточек и 5 вопросов самопроверки", "l"]]'><img src="../cf11/media/product/v2/lec-konspekt.png" alt=""></figure>
+  <div class="abs txt"><b>Подкаст по дороге на пару</b><p>Двое ведущих обсуждают лекцию по репликам. Под плеером видно, о чём каждая часть разговора.</p><b>Карточки по дням</b><p>Карточки из лекции потом появляются в разделе «Повторение», по дням.</p></div>
+  <div class="abs pod"><img src="../cf11/media/product/v2/phone-lecture-podcast.jpg" alt="Подкаст по лекции на телефоне"></div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>Лекции<b style="margin:0 0 0 3mm">9</b></span></div>
+</section>
+
+<!-- 10 · Конструктор -->
+<section class="page studio">
+  <div class="abs kicker white-k"><span class="tile">В</span>Конструктор</div>
+  <div class="abs title h">Конструктор тестов</div>
+  <div class="abs lead">Преподаватель собирает тест сам, нейросеть здесь не участвует. Вопросы теста проверяются без ИИ.</div>
+  <div class="abs col" style="left:14mm"><div class="big-n">8</div><h3>видов блоков на странице теста</h3>
+    <div class="chips"><span>Обложка</span><span>Заголовок</span><span>Текст</span><span>Картинка</span><span>Видео</span><span>Заметка</span><span>Разделитель</span><span>Новая страница</span></div></div>
+  <div class="abs col" style="left:110mm"><div class="big-n">9</div><h3>видов вопросов</h3>
+    <div class="chips"><span>Один ответ</span><span>Несколько ответов</span><span>Верно / неверно</span><span>Короткий ответ</span><span>Число</span><span>Порядок</span><span>Соответствие</span><span>Пропуски в тексте</span><span>Развёрнутый ответ</span></div></div>
+  <div class="abs foot">Оформление выбирают из готовых тем. Перед отправкой тест можно открыть так, как его увидит ученик.</div>
+  <div class="folio"><span><b>10</b>Конструктор</span><span></span></div>
+</section>
+
+<!-- 11 · Конструктор, правая -->
+<section class="page studio-r">
+  <figure class="fig" style="left:14mm;top:16mm;width:182mm" data-pins='[[0.08, 0.3, 0.21, 0.24, "Блоки: перетащите на страницу", "l"], [0.83, 0.04, 0.55, 0.135, "Ссылка и QR-код для учеников", "r"], [0.8, 0.8, 0.5, 0.73, "Готовые темы оформления", "r"]]'><img src="../cf11/media/product/v2/studio-design.png" alt=""></figure>
+  <figure class="fig vid" data-pins='[[0.73,0.29,0.50,0.13,"Ссылка на YouTube, RuTube или VK Видео","r"]]'><img src="../cf11/media/product/11-studio.jpg" alt="Блок видео в конструкторе"></figure>
+  <div class="abs vtxt"><b>Видео по ссылке</b><p>Картинку перетаскивают с компьютера прямо на страницу. Видео вставляют ссылкой.</p></div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>Конструктор<b style="margin:0 0 0 3mm">11</b></span></div>
+</section>
+
+<!-- 12–13 · Игры на паре -->
+<section class="page games-l">
+  <div class="abs kicker"><span class="tile g">Г</span>Контрольные</div>
+  <div class="abs title h">Игры на&nbsp;паре</div>
+  <div class="abs lead">Игра идёт на проекторе по вопросам теста или экзамена. Ученики входят с телефона по PIN или QR-коду, аккаунт им не нужен.</div>
+  <div class="folio"><span><b>12</b>Игры на паре</span><span></span></div>
+</section>
+<section class="page games-r">
+  <div class="abs cards">
+    <div class="card"><b>Битва с монстром</b><span>Весь класс бьёт монстра верными ответами. За ошибку игрок замерзает. Отвечают кнопками на телефоне.</span></div>
+    <div class="card"><b>Встань на ответ</b><span>Каждый ведёт своего героя к ответу. Когда время выйдет, пол под неверными ответами провалится.</span></div>
+    <div class="card"><b>Убеги от Дедлайна</b><span>В каждом втором раунде с движением Дедлайн спрыгивает со сцены и гонится за классом. Кого поймал, того отбрасывает с ответа.</span></div>
+  </div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>Игры на паре<b style="margin:0 0 0 3mm">13</b></span></div>
+</section>
+
+<!-- 14 · Тест по ссылке -->
+<section class="page link">
+  <div class="abs kicker white-k"><span class="tile">Г</span>Контрольные</div>
+  <div class="abs title h">Тест по ссылке</div>
+  <div class="abs lead">Ученику не нужен аккаунт. Он открывает ссылку или QR-код и проходит тест с телефона.</div>
+  <div class="ph" style="left:14mm;top:96mm"><div class="scr"><img src="../cf11/media/product/v2/guest-card.png" alt=""></div><div class="st"><span class="tile">1</span>Открыл ссылку и вписал имя</div></div>
+  <div class="ph" style="left:77mm;top:86mm"><div class="scr"><img src="../cf11/media/product/v2/guest-q5.png" alt=""></div><div class="st"><span class="tile">2</span>Ответил на вопросы</div></div>
+  <div class="ph" style="left:140mm;top:96mm"><div class="scr"><img src="../cf11/media/product/v2/guest-result.png" alt=""></div><div class="st"><span class="tile">3</span>Сразу увидел баллы и разбор ошибок</div></div>
+  <div class="folio"><span><b>14</b>Тест по ссылке</span><span></span></div>
+</section>
+
+<!-- 15 · Результаты и как сделан Meldy -->
+<section class="page link-r">
+  <figure class="fig" style="left:14mm;top:16mm;width:182mm" data-pins='[[0.57,0.32,0.63,0.355,"Ссылка и QR-код для группы","l"],[0.55,0.565,0.63,0.465,"Сколько сдали и средний результат","l"],[0.60,0.87,0.55,1.04,"Результат каждого ученика","t"]]'><img src="../cf11/media/product/v2/quiz-stats.png" alt=""></figure>
+  <div class="abs stack">
+    <h2>Как сделан Meldy</h2>
+    <div class="row">
+      <div><p>Meldy мы сделали сами. Сайт написан на React и TypeScript, сервер на Python и FastAPI, данные хранятся в Supabase.</p>
+        <div class="chips"><span class="a">React</span><span class="b">TypeScript</span><span class="v">Python</span><span class="g">FastAPI</span><span style="background:#fff;box-shadow:inset 0 0 0 .4mm var(--ink)">Supabase</span></div></div>
+      <div><div class="n big-n">10 434</div><p style="margin-top:3mm">автотеста проходят перед каждым выпуском сайта: 7 539 у сайта и 2 895 у сервера. Число на декабрь 2026.</p></div>
+    </div>
+  </div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>Контрольные<b style="margin:0 0 0 3mm">15</b></span></div>
+</section>
+
+<!-- 16 · Задняя обложка -->
+<section class="page back">
+  <div class="art" role="img" aria-label="Арена игры: Дедлайн и игроки"></div>
+  <div class="abs mast h">Meldy<span>.</span></div>
+  <div class="abs panel"><img src="../100ideas/print/qr-try.svg" alt="QR-код примера без регистрации"><div><b>Попробуйте Meldy без регистрации</b>Наведите камеру телефона на код или откройте ludosiel-studyforge.hf.space/try</div></div>
+</section>
+
+<script>
+  // Наклейки-подписи на снимках: [x, y точки на снимке, x, y наклейки (доли снимка), текст, где линия у наклейки].
+  for (const f of document.querySelectorAll('.fig[data-pins]')) {
+    const img = f.querySelector('img');
+    const draw = () => {
+      const W = f.clientWidth, H = img.clientHeight;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      f.appendChild(svg);
+      for (const [ax, ay, px, py, text, side] of JSON.parse(f.dataset.pins)) {
+        const pin = document.createElement('div'); pin.className = 'pin'; pin.textContent = text;
+        pin.style.left = px * W + 'px'; pin.style.top = py * H + 'px'; f.appendChild(pin);
+        const r = { x: pin.offsetLeft, y: pin.offsetTop, w: pin.offsetWidth, h: pin.offsetHeight };
+        const s = side === 'l' ? [r.x, r.y + r.h / 2] : side === 'r' ? [r.x + r.w, r.y + r.h / 2] : side === 't' ? [r.x + Math.min(r.w / 2, 40), r.y] : [r.x + r.w / 2, r.y + r.h];
+        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        Object.entries({ x1: s[0], y1: s[1], x2: ax * W, y2: ay * H, stroke: '#141a24', 'stroke-width': 1.3 }).forEach(([k, v]) => l.setAttribute(k, v));
+        svg.appendChild(l);
+        const d = document.createElement('i'); d.className = 'dot'; d.style.left = ax * W + 'px'; d.style.top = ay * H + 'px'; f.appendChild(d);
+      }
+    };
+    img.complete ? draw() : img.addEventListener('load', draw);
+  }
+</script>
 <script>
   const d = document.querySelector('.oral-l .dots');
   for (let i = 0; i < 42; i++) { const e = document.createElement('i'); if (i === 33) e.className = 'miss'; d.appendChild(e); }
