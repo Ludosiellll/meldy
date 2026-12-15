@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Meldy · журнал · выпуск 1 (пример)</title>
+<style>
+/* Шрифт сайта: Onest (переменная толщина). */
+@font-face { font-family: Onest; src: url(../100ideas/print/fonts/onest-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+@font-face { font-family: Onest; src: url(../100ideas/print/fonts/onest-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+@page { size: 210mm 297mm; margin: 0; }
+:root {
+  --ink: #141a24; --muted: #5b6270; --rule: #dedfd9; --canvas: #f3f3f0; --night: #231f47; --meldy: #2869dd;
+  /* Цвета плиток ответов на арене игры: А, Б, В, Г. Каждой части Meldy своя плитка. */
+  --a: #3aa7ea; --b: #fecd33; --v: #46d488; --g: #f27aa0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #9a9a96; }
+body { font-family: Onest, sans-serif; color: var(--ink); font-size: 9.4pt; line-height: 1.46; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 0; }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: #fff; page-break-after: always; break-after: page; }
+img { display: block; }
+p + p { margin-top: 2.2mm; }
+
+/* Плитка с буквой, как на арене: цветной квадрат с тёмной гранью снизу. */
+.tile { display: inline-grid; place-items: center; width: 7mm; height: 7mm; border-radius: 1.5mm; font-weight: 800; font-size: 10.5pt; line-height: 1; color: var(--ink); box-shadow: inset 0 -0.7mm 0 rgba(20,26,36,.22); flex: none; }
+.tile.a { background: var(--a); } .tile.b { background: var(--b); } .tile.v { background: var(--v); } .tile.g { background: var(--g); }
+.tile.sm { width: 5.4mm; height: 5.4mm; font-size: 8.4pt; border-radius: 1.2mm; }
+
+.folio { position: absolute; bottom: 9mm; left: 16mm; right: 16mm; display: flex; justify-content: space-between; font-size: 7.4pt; color: var(--muted); font-feature-settings: "tnum"; }
+.folio b { color: var(--ink); font-weight: 700; margin-right: 3mm; }
+.kicker { display: flex; align-items: center; gap: 2.6mm; font-size: 9pt; font-weight: 700; }
+h1 { font-size: 40pt; line-height: .98; font-weight: 800; letter-spacing: -.035em; }
+h2 { font-size: 10.5pt; line-height: 1.25; font-weight: 700; margin-bottom: 1.4mm; }
+.lead { font-size: 12.6pt; line-height: 1.38; font-weight: 450; letter-spacing: -.005em; }
+.cap { font-size: 7.6pt; line-height: 1.35; color: var(--muted); }
+.shot { border-radius: 2.4mm; overflow: hidden; background: var(--canvas); }
+.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+
+/* ---------- 1. Обложка ---------- */
+.cover .art { position: absolute; inset: 0; background: url(../100ideas/print/O-arena.jpg) 86% 50% / cover no-repeat; }
+.cover .mast { position: absolute; left: 14mm; top: 11mm; color: #fff; }
+.cover .mast .name { font-size: 112pt; font-weight: 800; letter-spacing: -.055em; line-height: .86; }
+.cover .mast .dot { color: var(--b); }
+.cover .mast .line { margin-top: 3.4mm; font-size: 9.4pt; font-weight: 500; opacity: .86; display: flex; gap: 6mm; }
+.cover .lines { position: absolute; left: 14mm; top: 66mm; width: 92mm; color: #fff; display: grid; gap: 4.2mm; }
+.cover .lines > div { display: grid; grid-template-columns: 7mm 1fr; gap: 3.4mm; align-items: start; }
+.cover .lines b { display: block; font-size: 14pt; line-height: 1.12; font-weight: 700; letter-spacing: -.012em; }
+.cover .lines span { display: block; margin-top: .8mm; font-size: 8.6pt; opacity: .78; }
+.cover .label { position: absolute; right: 12mm; bottom: 11mm; width: 64mm; background: #fff; border-radius: 2mm; padding: 2.6mm 3.2mm; font-size: 7.4pt; line-height: 1.36; }
+
+/* ---------- 2. Содержание ---------- */
+.toc .band { height: 62mm; background: url(../100ideas/print/A-chase.jpg) 50% 50% / cover no-repeat; }
+.toc .head { position: absolute; left: 16mm; top: 72mm; display: flex; align-items: baseline; gap: 6mm; }
+.toc .head h1 { font-size: 30pt; }
+.toc .list { position: absolute; left: 16mm; right: 16mm; top: 92mm; }
+.toc .row { display: grid; grid-template-columns: 13mm 1fr 7mm; gap: 4mm; padding: 4.4mm 0; border-top: .25mm solid var(--rule); align-items: start; }
+.toc .row:last-child { border-bottom: .25mm solid var(--rule); }
+.toc .row .n { font-size: 15pt; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-feature-settings: "tnum"; }
+.toc .row b { display: block; font-size: 11pt; font-weight: 700; line-height: 1.2; }
+.toc .row span { display: block; color: var(--muted); font-size: 8.6pt; margin-top: .6mm; }
+.toc .about { position: absolute; left: 16mm; right: 16mm; bottom: 19mm; display: grid; grid-template-columns: 1fr 31mm; gap: 8mm; align-items: end; }
+.toc .about .qr { background: #fff; }
+.toc .about .qr img { width: 31mm; height: 31mm; }
+
+/* ---------- 3. Четыре раздела ---------- */
+.parts .top { position: absolute; left: 16mm; right: 16mm; top: 16mm; }
+.parts .top h1 { font-size: 30pt; margin-bottom: 3mm; }
+.parts .grid { position: absolute; left: 16mm; right: 16mm; top: 50mm; bottom: 20mm; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 9mm 8mm; }
+.parts .cell { display: grid; grid-template-rows: 1fr auto auto; gap: 3mm; }
+.parts .cell .shot { display: flex; align-items: center; justify-content: center; padding: 4mm; }
+.parts .cell .shot img { width: 100%; height: auto; max-height: 100%; object-fit: initial; border-radius: 2.2mm; box-shadow: 0 .6mm 2.4mm rgba(20,26,36,.10); }
+.parts .cell .t { display: flex; align-items: center; gap: 2.4mm; font-size: 12pt; font-weight: 700; }
+
+/* ---------- 4–5. Разворот «Ответ вслух» ---------- */
+.oral-l .kicker { position: absolute; left: 16mm; top: 16mm; }
+.oral-l h1 { position: absolute; left: 16mm; right: 18mm; top: 27mm; font-size: 42pt; }
+.oral-l .lead { position: absolute; left: 16mm; right: 22mm; top: 76mm; }
+.oral-l .plate { position: absolute; left: 0; top: 110mm; width: 104mm; bottom: 0; background: var(--b); }
+.oral-l .phone { position: absolute; left: 22mm; top: 120mm; width: 72mm; height: 156mm; border-radius: 6mm; overflow: hidden; box-shadow: 0 1.2mm 4mm rgba(20,26,36,.18); background: #fff; }
+.oral-l .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.oral-l .col { position: absolute; left: 114mm; right: 16mm; top: 112mm; }
+.oral-l .col h2:not(:first-child) { margin-top: 5mm; }
+.oral-l .col .cap { margin-top: 6mm; padding-top: 2.4mm; border-top: .25mm solid var(--rule); }
+.oral-l .folio { left: 114mm; }
+
+.oral-r .col { position: absolute; left: 16mm; width: 84mm; top: 16mm; }
+.oral-r .col h2:not(:first-child) { margin-top: 5mm; }
+.oral-r .quote { position: absolute; left: 108mm; right: 16mm; top: 16mm; font-size: 15pt; line-height: 1.22; font-weight: 600; letter-spacing: -.012em; }
+.oral-r .quote .who { display: flex; align-items: center; gap: 2.4mm; font-size: 8.6pt; font-weight: 600; color: var(--meldy); margin-bottom: 3mm; letter-spacing: 0; }
+.oral-r .quote .who i { width: 6mm; height: 6mm; border-radius: 50%; background: #13254f; color: #fff; font-style: normal; display: grid; place-items: center; font-size: 7.6pt; }
+.oral-r .quote .cap { margin-top: 3mm; font-weight: 400; letter-spacing: 0; }
+.oral-r .acc { position: absolute; left: 108mm; right: 16mm; top: 16mm; padding-top: 3mm; border-top: .25mm solid var(--ink); }
+.oral-r .acc .dots { display: grid; grid-template-columns: repeat(14, 4.2mm); gap: 1.2mm; margin: 3.4mm 0 2.6mm; }
+.oral-r .acc .dots i { width: 4.2mm; height: 4.2mm; border-radius: 1mm; background: var(--b); box-shadow: inset 0 -.5mm 0 rgba(20,26,36,.2); }
+.oral-r .acc .dots i.miss { background: #fff; box-shadow: inset 0 0 0 .3mm var(--ink); }
+.oral-r .side { position: absolute; left: 0; right: 0; bottom: 0; height: 118mm; background: var(--canvas); }
+.oral-r .side .txt { position: absolute; left: 16mm; width: 70mm; top: 12mm; }
+.oral-r .side .kicker { margin-bottom: 4mm; }
+.oral-r .side h1 { font-size: 22pt; margin-bottom: 3mm; }
+.oral-r .side .shot { position: absolute; left: 94mm; right: 16mm; top: 12mm; height: 72mm; box-shadow: 0 .8mm 3mm rgba(20,26,36,.10); background: #fff; }
+.oral-r .side .shot img { object-fit: contain; object-position: center; }
+.oral-r .folio { justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Обложка -->
+<section class="page cover">
+  <div class="art" role="img" aria-label="Арена игры «Встань на ответ»: Дедлайн и игроки на плитках"></div>
+  <div class="mast">
+    <div class="name">Meldy<span class="dot">.</span></div>
+    <div class="line"><span>Журнал о сайте для подготовки к экзаменам</span><span>Выпуск 1, декабрь 2026</span></div>
+  </div>
+  <div class="lines">
+    <div><span class="tile b">Б</span><div><b>Как Meldy принимает ответ вслух</b><span>Таймер, уточняющий вопрос и итог по пунктам, с. 4</span></div></div>
+    <div><span class="tile a">А</span><div><b>Пять материалов из одной лекции</b><span>Конспект, карточки, самопроверка, выжимка и подкаст, с. 10</span></div></div>
+    <div><span class="tile g">Г</span><div><b>Игры на паре</b><span>Группа отвечает с телефонов, игра идёт на проекторе, с. 18</span></div></div>
+  </div>
+  <div class="label">На обложке арена игры «Встань на ответ». Игроки бегут на плитку с верным ответом. Когда время выходит, Дедлайн бьёт по полу, и остальные плитки падают.</div>
+</section>
+
+<!-- 2 · Содержание -->
+<section class="page toc">
+  <div class="band" role="img" aria-label="Игра «Убеги от Дедлайна»"></div>
+  <div class="head"><h1>В этом номере</h1></div>
+  <div class="list">
+    <div class="row"><div class="n">3</div><div><b>Четыре раздела</b><span>Что есть в Meldy для студента и что для преподавателя</span></div><div></div></div>
+    <div class="row"><div class="n">4</div><div><b>Ответ вслух</b><span>Как Meldy слушает ответ и что показывает в итоге</span></div><span class="tile sm b">Б</span></div>
+    <div class="row"><div class="n">8</div><div><b>План по дням</b><span>Сколько учить в день, чтобы успеть к дате экзамена</span></div><span class="tile sm b">Б</span></div>
+    <div class="row"><div class="n">10</div><div><b>Пять материалов из одной лекции</b><span>Под каждым разделом конспекта ссылка на место в лекции</span></div><span class="tile sm a">А</span></div>
+    <div class="row"><div class="n">14</div><div><b>Конструктор тестов</b><span>Тест из вопросов, картинок и видео, ссылка и QR-код для группы</span></div><span class="tile sm v">В</span></div>
+    <div class="row"><div class="n">18</div><div><b>Игры на паре</b><span>«Битва с монстром», «Встань на ответ» и «Убеги от Дедлайна»</span></div><span class="tile sm g">Г</span></div>
+    <div class="row"><div class="n">22</div><div><b>Как сделан Meldy</b><span>React, TypeScript, Python, FastAPI, Supabase и 10 434 автотеста</span></div><div></div></div>
+  </div>
+  <div class="about">
+    <div>
+      <h2>Что такое Meldy</h2>
+      <p>Meldy помогает готовиться к экзаменам по своим лекциям и по вопросам преподавателя. Сайт работает в браузере на телефоне и на компьютере, начать можно бесплатно.</p>
+      <p>Пример можно открыть без регистрации: наведите камеру телефона на код.</p>
+    </div>
+    <div class="qr"><img src="../100ideas/print/qr-try.svg" alt="QR-код примера без регистрации"></div>
+  </div>
+  <div class="folio"><span><b>2</b>Содержание</span><span>Meldy, выпуск 1</span></div>
+</section>
+
+<!-- 3 · Четыре раздела -->
+<section class="page parts">
+  <div class="top">
+    <h1>Четыре раздела</h1>
+    <p class="lead">Лекции и экзамены нужны студенту. Конструктор и контрольные нужны преподавателю и группе.</p>
+  </div>
+  <div class="grid">
+    <div class="cell">
+      <div class="shot"><img src="../cf11/media/product/lecture-materials.jpg" alt=""></div>
+      <div class="t"><span class="tile sm a">А</span>Лекции</div>
+      <p>Лекцию загружают файлом, текстом, ссылкой или записью с пары. Meldy делает из неё конспект, карточки, самопроверку, выжимку и подкаст.</p>
+    </div>
+    <div class="cell">
+      <div class="shot"><img src="../cf11/media/product/07-exam-plan.jpg" alt=""></div>
+      <div class="t"><span class="tile sm b">Б</span>Экзамены</div>
+      <p>По списку вопросов кафедры Meldy составляет план по дням до экзамена. Ответы можно проверять вслух, как на самом экзамене.</p>
+    </div>
+    <div class="cell">
+      <div class="shot"><img src="../cf11/media/product/11-studio.jpg" alt=""></div>
+      <div class="t"><span class="tile sm v">В</span>Конструктор</div>
+      <p>Преподаватель собирает тест из вопросов, картинок и видео. Готовый тест открывается по ссылке или QR-коду.</p>
+    </div>
+    <div class="cell">
+      <div class="shot"><img src="../cf11/media/product/v2/game-host.png" alt=""></div>
+      <div class="t"><span class="tile sm g">Г</span>Контрольные</div>
+      <p>Тест проходят по ссылке без аккаунта. На паре его можно запустить как игру: игра идёт на проекторе, группа отвечает с телефонов.</p>
+    </div>
+  </div>
+  <div class="folio"><span><b>3</b>Четыре раздела</span><span>Meldy, выпуск 1</span></div>
+</section>
+
+<!-- 4 · Ответ вслух, левая страница -->
+<section class="page oral-l">
+  <div class="kicker"><span class="tile b">Б</span>Экзамены</div>
+  <h1>Как Meldy принимает ответ вслух</h1>
+  <p class="lead">Студент тянет билет и отвечает голосом, как на экзамене. Meldy записывает его слова текстом и по ходу отмечает, какие главные пункты ответа уже прозвучали.</p>
+  <div class="plate"></div>
+  <div class="phone"><img src="../cf11/media/product/08-oral-answer-ask.jpg" alt="Ответ вслух на телефоне: вопрос 18, ответ студента и вопрос экзаменатора"></div>
+  <div class="col">
+    <h2>Билет и время</h2>
+    <p>Вверху экрана идёт таймер. Отвечать можно голосом или текстом, а если ответа нет, есть кнопка «Не знаю».</p>
+    <h2>Что видно во время ответа</h2>
+    <p>Под вопросом Meldy показывает, сколько ключевых слов уже прозвучало. На снимке это 2 из 4. Засчитанное слово в тексте ответа подчёркнуто.</p>
+    <p>Окончательная оценка появляется после ответа, когда Meldy сверит его с лекциями.</p>
+    <p class="cap">На снимке вопрос 18 по базам данных, ответ живого сайта от 21 октября.</p>
+  </div>
+  <div class="folio"><span><b>4</b>Ответ вслух</span><span></span></div>
+</section>
+
+<!-- 5 · Ответ вслух, правая страница -->
+<section class="page oral-r">
+  <div class="col">
+    <h2>Уточняющий вопрос</h2>
+    <p>Студент на снимке сказал, что у транзакций возникают аномалии и что против них в стандарте SQL есть четыре уровня изоляции. Какие бывают аномалии, он не назвал.</p>
+    <p>Тогда Meldy переспросил, как сделал бы экзаменатор: в чём разница между неповторяющимся и фантомным чтением. Этот вопрос внизу снимка, его можно прослушать ещё раз.</p>
+    <h2>Итог по пунктам</h2>
+    <p>Meldy сверяет ответ с лекциями, которые студент загрузил сам. В итоге видно, какие пункты он назвал, а какие пропустил.</p>
+    <p>К каждому пункту приложена цитата из лекции. Её не пишет нейросеть: программа вырезает цитату из лекции слово в слово.</p>
+  </div>
+  <div class="acc">
+    <h2>Насколько точна проверка</h2>
+    <p>Мы взяли 11 ответов, оценка которых известна заранее. В них 42 пункта. Meldy оценил верно 41.</p>
+    <div class="dots"><!-- 41 верно и 1 неверно --></div>
+    <p class="cap">Каждый квадрат здесь один пункт ответа. Белый квадрат Meldy оценил неверно.</p>
+  </div>
+  <div class="side">
+    <div class="txt">
+      <div class="kicker"><span class="tile sm b">Б</span>Перед экзаменом</div>
+      <h1>План по дням</h1>
+      <p>Студент загружает список вопросов кафедры, ставит дату экзамена и время, которое готов учить в день. Meldy считает, сколько минут нужно в день, чтобы пройти все вопросы.</p>
+      <p>Если день пропущен, его вопросы переходят на следующие дни. Подробнее на с. 8.</p>
+    </div>
+    <div class="shot"><img src="../cf11/media/product/v2/exam-days.png" alt="План по дням до экзамена"></div>
+  </div>
+  <div class="folio"><span>Meldy, выпуск 1</span><span>Ответ вслух<b style="margin:0 0 0 3mm">5</b></span></div>
+</section>
+
+<script>
+  const d = document.querySelector('.acc .dots');
+  for (let i = 0; i < 42; i++) { const e = document.createElement('i'); if (i === 30) e.className = 'miss'; d.appendChild(e); }
+</script>
+</body>
+</html>
