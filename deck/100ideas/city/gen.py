@@ -63,8 +63,11 @@ page('01', 'title', 'Титул', '''
      белое на жёлтой полосе читается плохо. -->
 <img data-pptx="image" data-src="../design/arena-roar.jpg" src="../design/arena-roar.jpg" aria-label="Игра Meldy: будильник Дедлайн и игроки на плитках ответов" alt="" style="left:64px;top:64px;width:567px;height:589px" data-anim="settle" data-anim-trigger="after" data-anim-dur="700" data-anim-order="1">
 
-<!-- Авторы вписывают себя сами: текст живой. -->
-<div class="on" data-pptx="text" style="left:728px;top:140px;font-size:84px;line-height:100px;font-weight:700;letter-spacing:-.02em" data-anim="rise" data-anim-trigger="with" data-anim-delay="200" data-anim-dur="700" data-anim-order="1">Фамилия Имя<br>Фамилия Имя</div>
+<!-- Имена авторов приходят из private/fill.json (в git его нет), см. README. -->
+<div class="on" data-pptx="text" data-fill="author1-surname" style="left:728px;top:140px;font-size:64px;line-height:74px;font-weight:700;letter-spacing:-.02em" data-anim="rise" data-anim-trigger="with" data-anim-delay="200" data-anim-dur="700" data-anim-order="1">Фамилия</div>
+<div class="on" data-pptx="text" data-fill="author1-name" style="left:728px;top:214px;font-size:44px;line-height:54px;font-weight:500;color:rgba(255,255,255,.82)" data-anim="rise" data-anim-trigger="with" data-anim-delay="200" data-anim-dur="700" data-anim-order="1">Имя Отчество</div>
+<div class="on" data-pptx="text" data-fill="author2-surname" style="left:728px;top:296px;font-size:64px;line-height:74px;font-weight:700;letter-spacing:-.02em" data-anim="rise" data-anim-trigger="with" data-anim-delay="300" data-anim-dur="700" data-anim-order="1">Фамилия</div>
+<div class="on" data-pptx="text" data-fill="author2-name" style="left:728px;top:370px;font-size:44px;line-height:54px;font-weight:500;color:rgba(255,255,255,.82)" data-anim="rise" data-anim-trigger="with" data-anim-delay="300" data-anim-dur="700" data-anim-order="1">Имя Отчество</div>
 <div class="on" data-pptx="text" style="left:728px;top:476px;font-size:48px;line-height:58px;font-weight:600;letter-spacing:-.01em" data-anim="fade" data-anim-trigger="with" data-anim-delay="500" data-anim-dur="600" data-anim-order="1">Бобруйский государственный<br>лесотехнический колледж</div>
 <div class="on" data-pptx="title" style="left:233px;top:739px;font-size:68px;line-height:80px;font-weight:700;letter-spacing:-.02em;color:#2b1036">Meldy: подготовка<br>к&nbsp;экзаменам</div>
 ''', '''
@@ -308,8 +311,9 @@ page('13', 'contacts', 'Контакты', f'''
 <img data-pptx="image" data-src="../design/arena-win.jpg" src="../design/arena-win.jpg" aria-label="Игра Meldy: Дедлайн оглушён, игроки радуются" alt="" style="left:64px;top:64px;width:567px;height:589px">
 
 <div class="on" data-pptx="title" style="left:728px;top:96px;font-size:84px;line-height:96px;font-weight:700;letter-spacing:-.02em">Контакты</div>
-<div class="on" data-pptx="text" style="left:728px;top:228px;font-size:52px;line-height:66px;font-weight:600">Фамилия Имя<br>Фамилия Имя</div>
-<div class="on" data-pptx="text" style="left:728px;top:372px;font-size:36px;line-height:46px;color:rgba(255,255,255,.82)">телефон или Telegram</div>
+<div class="on" data-pptx="text" data-fill="author1" style="left:728px;top:228px;font-size:44px;line-height:58px;font-weight:600">Фамилия Имя Отчество</div>
+<div class="on" data-pptx="text" data-fill="author2" style="left:728px;top:286px;font-size:44px;line-height:58px;font-weight:600">Фамилия Имя Отчество</div>
+<div class="on" data-pptx="text" data-fill="contact" style="left:728px;top:372px;font-size:36px;line-height:46px;color:rgba(255,255,255,.82)">телефон или Telegram</div>
 <div class="on" data-pptx="text" style="left:728px;top:476px;font-size:30px;line-height:40px;color:rgba(255,255,255,.82)">Сайт проекта</div>
 <div class="on" data-pptx="text" data-href="https://ludosiel-studyforge.hf.space" style="left:728px;top:518px;font-size:40px;line-height:52px;font-weight:600">ludosiel-studyforge.hf.space</div>
 

@@ -14,7 +14,7 @@ export PYTHON="${PYTHON:-$T/.venv/bin/python}"
 export DECK_BUDGET_MB="${DECK_BUDGET_MB:-80}"
 OUT="$HERE/out"; PPTX="$OUT/meldy-100ideas.pptx"
 fail=0
-node "$T/extract.mjs" --slides "$HERE/slides" --out "$OUT/build" --fill "$HERE/private/none.json" || exit 1
+node "$T/extract.mjs" --slides "$HERE/slides" --out "$OUT/build" --fill "$HERE/private/fill.json" || exit 1
 "$PYTHON" "$T/build.py" --build "$OUT/build" --out "$PPTX" || exit 1
 "$PYTHON" "$T/clean.py" pptx "$PPTX" || fail=1
 "$PYTHON" "$T/check_pptx.py" "$PPTX" "$OUT/build/slides.json" || fail=1
