@@ -2,7 +2,7 @@
  * «Экзамены» (pages/Exams.tsx): «Новый экзамен» and «Новый тест» side by side, two white pills, each with one quiet
  * line under it of what it makes (release 47, M11). On a computer the pills stand on the heading's line at the right
  * and the lines hang under them, two short balanced lines each; on a tablet and a phone the pair goes under the
- * heading from the left (on a phone one door under the other). Only drawn for an account with exams in the new form:
+ * heading from the left (on a phone they share the width). Only drawn for an account with exams in the new form:
  * the page of an account without them stays as it was.
  */
 .sf-page .ex-head:has(> .ex-draw[data-pair]) { align-items: flex-start; }
@@ -15,7 +15,12 @@
 .sf-page[data-frame='m'] .ex-head:has(> .ex-draw[data-pair]) > :first-child { flex-basis: 100%; }
 .sf-page[data-frame='s'] .ex-draw[data-pair],
 .sf-page[data-frame='m'] .ex-draw[data-pair] { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-start; }
-/* A phone: one door under the other. Both lines get one measure, as on a computer, so they break alike — two short
-   balanced lines each; as wide as the screen the exam's broke and the test's did not (release 47.1). */
+/* A phone, «Тесты» (.tv-doors): one door under the other. Both lines get one measure, as on a computer, so they break
+   alike (release 47.1). */
 .sf-page[data-frame='s'] .ex-draw[data-pair] .tb-door { flex: 1 1 100%; width: auto; max-width: none; }
 .sf-page[data-frame='s'] .ex-draw[data-pair] .tb-door-note { max-width: 260px; }
+/* A phone, «Экзамены»: two equal columns, a caption under each; one under the other the doors took 230 px over the
+   first exam (22.12). The words alone fit the pill at 360 px, so its plus is left out here. */
+.sf-page[data-frame='s'] .ex-draw[data-pair]:not(.tv-doors) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sf-page[data-frame='s'] .ex-draw[data-pair]:not(.tv-doors) .ex-new { justify-content: center; width: 100%; padding: 0 8px; }
+.sf-page[data-frame='s'] .ex-draw[data-pair]:not(.tv-doors) .ex-new-dot { display: none; }

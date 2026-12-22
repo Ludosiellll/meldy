@@ -118,15 +118,22 @@ describe('Exams', () => {
     const list = await screen.findByRole('list', { name: 'Ваши экзамены' });
     expect(document.title).toBe('Экзамены — Meldy');
     const links = within(list).getAllByRole('link').filter((link) => link.classList.contains('ex-row'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1', '/exams/exam-2', '/exams/exam-3']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1', '/exams/exam-2']);
     // A ticket is drawn right from the card once some question is in the lectures; not before the mapping.
     const draws = within(list).getAllByRole('link', { name: /^Тянуть билет/ });
-    expect(draws.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1/draw', '/exams/exam-3/draw']);
+    expect(draws.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1/draw']);
     expect(draws[0]).toHaveAccessibleName('Тянуть билет: Микроэкономика');
     await waitFor(() => expect(plain(links[0].textContent)).toContain('24 из 40 вопросов есть в лекциях · выучено 6'));
-    expect(plain(links[0].textContent)).toMatch(/экзамен · \d+ [а-я]+, через 12 дней/);
+    expect(plain(links[0].textContent)).toMatch(/экзамен · \d+ [а-я]+( \d{4})?, через 12 дней/);
     expect(plain(links[1].textContent)).toContain('зачёт, дата не указана · 25 вопросов, со своими лекциями ещё не сверены');
-    expect(plain(links[2].textContent)).toMatch(/коллоквиум · прошёл \d+ [а-я]+ · 8 из 12 вопросов есть в лекциях/);
+    // The passed one is folded under them; it opens with the same card, its draw a white pill.
+    fireEvent.click(screen.getByRole('button', { name: 'Прошедшие 1' }));
+    const past = screen.getByRole('list', { name: 'Прошедшие экзамены' });
+    expect(plain(within(past).getByRole('link', { name: /^История/ }).textContent)).toMatch(/Коллоквиум прошёл \d+ [а-я]+( \d{4})? · 8 из 12 вопросов есть в лекциях/);
+    const draw = within(past).getByRole('link', { name: 'Тянуть билет: История экономических учений' });
+    expect(draw).toHaveAttribute('href', '/exams/exam-3/draw');
+    expect(draw).toHaveClass('ex-secondary');
+    expect(document.querySelectorAll('.sf-primary')).toHaveLength(1);
     expect(mocks.fetchQuestionEvents).toHaveBeenCalledWith(expect.arrayContaining([hash(1)]), ['exam_answer']);
     expect(screen.getByRole('link', { name: 'Новый экзамен' })).toHaveAttribute('href', '/exams/new');
     // An account without exams in the new form keeps today's page: no «Новый тест» at the top (Exams.containers.test.tsx).
@@ -246,7 +253,7 @@ describe('Exams on a phone (Phone_Declutter_2026-10-08)', () => {
     const cards = within(list).getAllByRole('listitem');
     const meta = (card: HTMLElement) => plain(card.querySelector('.ex-row-meta')?.textContent);
     const counts = (card: HTMLElement) => plain(card.querySelector('.ex-row-counts')?.textContent);
-    expect(meta(cards[0])).toMatch(/^\d+ [а-я]+, через 12 дней$/);
+    expect(meta(cards[0])).toMatch(/^\d+ [а-я]+( \d{4})?, через 12 дней$/);
     await waitFor(() => expect(counts(cards[0])).toBe('В лекциях: есть 24 · частично 7 · нет 9 · выучено 6'));
     expect(cards[0].querySelector('.ex-pill')).toBeNull();
     // The card still draws a ticket and still opens the exam.
@@ -259,13 +266,73 @@ describe('Exams on a phone (Phone_Declutter_2026-10-08)', () => {
     const now = new Date(2026, 9, 3, 12, 0, 0);
     expect(examPhoneDateLine({ kind: 'exam', exam_date: '2026-10-15' }, now)).toBe('15 октября, через 12 дней');
     expect(examPhoneDateLine({ kind: 'credit', exam_date: '2026-10-04' }, now)).toBe('зачёт · 4 октября, завтра');
-    expect(examPhoneDateLine({ kind: 'exam', exam_date: '2026-09-01' }, now)).toBe('экзамен · прошёл 1 сентября');
+    expect(examPhoneDateLine({ kind: 'exam', exam_date: '2026-09-01' }, now)).toBe('Экзамен прошёл 1 сентября');
     expect(examPhoneDateLine({ kind: 'exam', exam_date: null }, now)).toBe('экзамен, дата не указана');
     expect(examPhoneCountsLine(item(), 0, false)).toBe('В лекциях: есть 24 · частично 7 · нет 9');
     expect(examPhoneCountsLine(item({ coverage: { full: 20, partial: 7, none: 9, unverified: 4, unmapped: 0 } }), null, false)).toBe(
       'В лекциях: есть 20 · частично 7 · нет 9 · только по словам 4',
     );
     expect(examPhoneCountsLine(item(), null, true)).toBe('40 вопросов · идёт сверка с лекциями');
+    // No zeros; nothing in the lectures at all is said whole.
+    expect(examPhoneCountsLine(item({ coverage: { full: 40, partial: 0, none: 0, unverified: 0, unmapped: 0 } }), null, false)).toBe('В лекциях: есть 40');
+    expect(examPhoneCountsLine(item({ coverage: { full: 0, partial: 0, none: 40, unverified: 0, unmapped: 0 } }), null, false)).toBe('0 из 40 вопросов есть в лекциях');
+    expect(examPhoneCountsLine(item({ coverage: { full: 0, partial: 0, none: 0, unverified: 0, unmapped: 0 } }), null, false)).toBe('0 из 40 вопросов есть в лекциях');
+  });
+});
+
+describe('passed exams (22.12)', () => {
+  const past = (id: string, days: number) => item({ id, title: `Предмет ${id}`, exam_date: dayKey(days) });
+  const toggle = (n: number) => screen.findByRole('button', { name: `Прошедшие ${n}` });
+
+  it('are folded under the current ones; an exam today and one without a date are current', async () => {
+    mocks.listExams.mockResolvedValue([past('today', 0), item({ id: 'none', exam_date: null }), past('gone', -1), past('old', -40)]);
+    renderList();
+    const button = await toggle(2);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(within(screen.getByRole('list', { name: 'Ваши экзамены' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('list', { name: 'Прошедшие экзамены' })).toBeNull();
+    expect(screen.queryByText('Предстоящих экзаменов нет.')).toBeNull();
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Прошедшие экзамены' })).getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(button);
+    expect(screen.queryByRole('list', { name: 'Прошедшие экзамены' })).toBeNull();
+  });
+
+  it('with none ahead: one line says so and the section stands open, no blue pill', async () => {
+    mocks.listExams.mockResolvedValue([past('gone', -1)]);
+    renderList();
+    expect(await toggle(1)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Предстоящих экзаменов нет.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Ваши экзамены' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^Предмет gone/ })).toHaveAttribute('href', '/exams/gone');
+    expect(document.querySelector('.sf-primary')).toBeNull();
+  });
+
+  it('no passed exam, no section', async () => {
+    mocks.listExams.mockResolvedValue([item()]);
+    renderList();
+    await screen.findByRole('list', { name: 'Ваши экзамены' });
+    expect(screen.queryByRole('button', { name: /^Прошедшие/ })).toBeNull();
+  });
+
+  it('opened stays open after a reload or «Назад» (?past=1)', async () => {
+    mocks.listExams.mockResolvedValue([item(), past('gone', -1)]);
+    render(
+      <MemoryRouter initialEntries={['/exams?past=1']}>
+        <Exams />
+      </MemoryRouter>,
+    );
+    expect(await toggle(1)).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('the status pills', () => {
+  it('leave the zeros out', async () => {
+    mocks.listExams.mockResolvedValue([item({ total: 40, coverage: { full: 38, partial: 0, none: 2, unverified: 0, unmapped: 0 } })]);
+    renderList();
+    const list = await screen.findByRole('list', { name: 'Ваши экзамены' });
+    expect(Array.from(list.querySelectorAll('.ex-pill')).map((pill) => plain(pill.textContent))).toEqual(['есть 38', 'нет 2']);
   });
 });
 
@@ -274,7 +341,7 @@ describe('row texts', () => {
   it('words the date', () => {
     expect(examDateLine({ kind: 'exam', exam_date: '2026-10-15' }, now)).toBe('экзамен · 15 октября, через 12 дней');
     expect(examDateLine({ kind: 'credit', exam_date: '2026-10-04' }, now)).toBe('зачёт · 4 октября, завтра');
-    expect(examDateLine({ kind: 'colloquium', exam_date: '2026-09-01' }, now)).toBe('коллоквиум · прошёл 1 сентября');
+    expect(examDateLine({ kind: 'colloquium', exam_date: '2026-09-01' }, now)).toBe('Коллоквиум прошёл 1 сентября');
     expect(examDateLine({ kind: 'exam', exam_date: null }, now)).toBe('экзамен, дата не указана');
   });
 

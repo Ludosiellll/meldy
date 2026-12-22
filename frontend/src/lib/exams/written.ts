@@ -115,15 +115,19 @@ export function writtenItems(
     });
 }
 
-/** Whole days from today to the exam's day ('yyyy-MM-dd'); 0 — the exam is today or has passed; null — no date. */
+/** Whole days from today to the exam's day ('yyyy-MM-dd'); 0 — the exam is today; below 0 — it has passed; null — no date. */
 export function daysToExam(examDate: string | null | undefined, now: number = Date.now()): number | null {
   if (!examDate || !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) return null;
   const exam = Date.parse(`${examDate}T00:00:00`);
   const today = Date.parse(`${localDayOf(now)}T00:00:00`);
   if (!Number.isFinite(exam) || !Number.isFinite(today)) return null;
-  return Math.max(0, Math.round((exam - today) / DAY_MS));
+  return Math.round((exam - today) / DAY_MS);
 }
 
+/**
+ * What today holds. By the date while the exam is ahead (or today). Once it has passed (`daysLeft` below 0) no day has a
+ * share: every start brings the next ten new questions, however many were started today.
+ */
 export interface TodayPlan {
   /** Answered before today and not learned: the oldest answer first, a missed one before the rest. */
   reviews: WrittenItem[];
@@ -150,9 +154,10 @@ export function planToday(items: readonly WrittenItem[], now: number = Date.now(
   const startedToday = withPoints.filter((item) => item.firstAt !== null && localDayOf(item.firstAt) === today).length;
   const daysLeft = daysToExam(examDate, now);
   const toStart = fresh.length + startedToday; // what was new this morning
-  const learnDays = daysLeft === null ? null : Math.max(1, daysLeft - TICKET_DAYS);
+  const passed = daysLeft !== null && daysLeft < 0;
+  const learnDays = daysLeft === null || passed ? null : Math.max(1, daysLeft - TICKET_DAYS);
   const perDay = Math.min(NEW_PER_DAY_MAX, learnDays === null ? NEW_PER_DAY : Math.ceil(toStart / learnDays));
-  const take = Math.max(0, Math.min(fresh.length, perDay - startedToday));
+  const take = Math.max(0, Math.min(fresh.length, passed ? perDay : perDay - startedToday));
   const reviews = withPoints
     .filter((item) => item.status === 'review')
     .sort((a, b) => Number(b.facts.missed) - Number(a.facts.missed) || (a.lastAt ?? 0) - (b.lastAt ?? 0) || a.question.position - b.question.position);

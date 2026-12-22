@@ -1,0 +1,45 @@
+/* «Экзамены» (pages/Exams.tsx): the passed exams, folded under the current ones. The cards are exams.css's own, quieter:
+ * a smaller name and a pale arrow, so an exam ahead stays the first thing on the page. */
+.sf-page .ex-none { margin: 36px 0 0; font-size: 19px; line-height: 1.5; color: var(--sf-muted); text-wrap: pretty; }
+.sf-page .ex-past { margin-top: 32px; }
+.sf-page .ex-none + .ex-past { margin-top: 16px; }
+.sf-page .ex-past-h { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; }
+.sf-page .ex-past-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+.sf-page .ex-past-n { color: var(--sf-muted); font-variant-numeric: tabular-nums; }
+.sf-page .ex-past-b::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 5px;
+  border-right: 2px solid var(--sf-muted);
+  border-bottom: 2px solid var(--sf-muted);
+  transform: rotate(45deg);
+}
+.sf-page .ex-past-b[aria-expanded='true']::after { margin-bottom: -5px; transform: rotate(225deg); }
+.sf-page .ex-past-b:focus-visible { outline: 2px solid var(--ph-focus, var(--sf-accent)); outline-offset: 4px; }
+.sf-page .ex-past .ex-list { margin-top: 12px; }
+.sf-page .ex-past .ex-list > li { gap: 18px; padding: 26px 30px 24px; border-radius: 32px; }
+.sf-page .ex-past .ex-row-title { font-size: 24px; line-height: 1.2; }
+.sf-page .ex-past .ex-row-go { top: 20px; right: 22px; width: 44px; height: 44px; background: var(--sf-surface-soft); color: var(--sf-ink); }
+
+.sf-page[data-frame='s'] .ex-none { margin-top: 24px; font-size: 17px; }
+.sf-page[data-frame='s'] .ex-past { margin-top: 24px; }
+.sf-page[data-frame='s'] .ex-none + .ex-past { margin-top: 8px; }
+.sf-page[data-frame='s'] .ex-past .ex-list > li { gap: 14px; padding: 20px 22px; }
+.sf-page[data-frame='s'] .ex-past .ex-row-title { font-size: 22px; }
+.sf-page[data-frame='s'] .ex-past .ex-row-go { top: 16px; right: 16px; }
+.sf-page[data-frame='s'] .ex-past .ex-row-draw { justify-content: center; }

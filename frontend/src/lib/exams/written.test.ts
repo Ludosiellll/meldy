@@ -135,10 +135,22 @@ describe('today’s plan', () => {
     expect(planToday(items(Array.from({ length: 80 }, (_, n) => question(n + 1))), NOW, null).fresh).toHaveLength(10);
   });
 
+  it('has no day’s share once the exam has passed: every start brings the next ten', () => {
+    const qs = Array.from({ length: 30 }, (_, n) => question(n + 1));
+    const events = [...answered(qs[0], at('2026-12-04', 8), ['covered']), ...answered(qs[1], at('2026-12-02'), ['covered'])];
+    const plan = planToday(items(qs, events), NOW, '2026-12-03');
+    expect(plan.daysLeft).toBe(-1);
+    expect(plan.startedToday).toBe(1);
+    expect(plan.fresh).toHaveLength(10);
+    expect(plan.reviews.map((item) => item.question.position)).toEqual([2]);
+    // on the day itself the plan is still by the date
+    expect(planToday(items(qs, events), NOW, '2026-12-04')).toMatchObject({ daysLeft: 0, perDay: 24 });
+  });
+
   it('counts the days to the exam by the calendar', () => {
     expect(daysToExam('2026-12-21', NOW)).toBe(17);
     expect(daysToExam('2026-12-04', NOW)).toBe(0);
-    expect(daysToExam('2026-11-30', NOW)).toBe(0);
+    expect(daysToExam('2026-11-30', NOW)).toBe(-4);
     expect(daysToExam(null, NOW)).toBeNull();
     expect(daysToExam('скоро', NOW)).toBeNull();
   });

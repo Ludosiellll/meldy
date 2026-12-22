@@ -7,6 +7,7 @@ import { WRITE } from '../components/exams/copyWrite';
 import { useFrame } from '../components/exams/useFrame';
 import { useAuth } from '../hooks/useAuth';
 import { buildSheet, sheetHashes } from '../lib/exams/cheatSheet';
+import { phoneExamDay } from '../lib/exams/format';
 import {
   bySubject,
   countMarks,
@@ -577,7 +578,7 @@ export default function ExamWrite() {
           )}
           <div className="wr-bar">
             <button type="button" className="sf-primary" onClick={() => setDone(null)}>
-              {WRITE.doneBack}
+              {(view.plan.daysLeft ?? 0) < 0 ? WRITE.practiceBack : WRITE.doneBack}
             </button>
           </div>
         </section>
@@ -587,6 +588,8 @@ export default function ExamWrite() {
 
   // ── the home: today, a ticket, the subjects
   const { plan, tickets, perTicket, subjects } = view;
+  // The day after the exam: its day is named, and the plan by days gives way to training.
+  const passed = plan.daysLeft !== null && plan.daysLeft < 0;
   const sheet = load.sheet;
   const preparing = write.phase === 'running';
   const unmapped = sheet.questions.length > 0 && plan.total === 0 && sheet.toWrite === 0 && !preparing;
@@ -629,19 +632,19 @@ export default function ExamWrite() {
       {plan.total > 0 ? (
         <>
           <p className="wr-facts">
-            {plan.daysLeft !== null ? <span>{WRITE.days(plan.daysLeft)}</span> : null}
+            {plan.daysLeft === null ? null : <span>{passed ? phoneExamDay(load.exam.kind, load.exam.exam_date) : WRITE.days(plan.daysLeft)}</span>}
             <span>{WRITE.learned(plan.learned, plan.total)}</span>
           </p>
 
           <div className="wr-grid">
             <section className="wr-card" aria-labelledby="wr-today">
               <h2 className="wr-card-t" id="wr-today">
-                {WRITE.todayTitle}
+                {passed ? WRITE.practiceTitle : WRITE.todayTitle}
               </h2>
               {todayCount > 0 ? (
                 <>
                   <p className="wr-big">{WRITE.today(plan.fresh.length, plan.reviews.length)}</p>
-                  {plan.newLater > 0 ? <p className="wr-note">{WRITE.later(plan.newLater)}</p> : null}
+                  {passed ? <p className="wr-note">{WRITE.practiceNote}</p> : plan.newLater > 0 ? <p className="wr-note">{WRITE.later(plan.newLater)}</p> : null}
                   <div className="wr-bar">
                     <button type="button" className="sf-primary" onClick={() => startToday()}>
                       {WRITE.start}
@@ -651,7 +654,7 @@ export default function ExamWrite() {
               ) : (
                 <>
                   <p className="wr-note">
-                    {plan.learned === plan.total ? WRITE.allLearned : plan.newLater > 0 ? WRITE.todayNoneNew(plan.newLater) : WRITE.todayNone}
+                    {plan.learned === plan.total ? (passed ? WRITE.practiceAllLearned : WRITE.allLearned) : plan.newLater > 0 ? WRITE.todayNoneNew(plan.newLater) : WRITE.todayNone}
                   </p>
                   {plan.newLater > 0 ? (
                     <div className="wr-bar">

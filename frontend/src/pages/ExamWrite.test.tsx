@@ -302,6 +302,42 @@ describe('«Письменная подготовка»', () => {
   });
 });
 
+describe('the exam’s day has come and gone (22.12)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 9, 0, 0) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the day after: names the day, plans nothing by the date, and training starts as before', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle({ exam_date: '2026-12-21' }));
+    renderPage();
+    expect(await screen.findByText('Экзамен прошёл 21 декабря')).toBeInTheDocument();
+    expect(screen.queryByText(/сегодня/i)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Тренировка' })).toBeInTheDocument();
+    expect(screen.getByText('4 новых вопроса')).toBeInTheDocument();
+    expect(screen.getByText('Плана по дням больше нет, но заниматься можно дальше.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Случайный билет' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: 'По предметам' })).toBeInTheDocument();
+    press('Начать');
+    expect(await screen.findByText('Вопрос 1 из 4')).toBeInTheDocument();
+  });
+
+  it('names a credit by its kind', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle({ kind: 'credit', exam_date: '2026-12-20' }));
+    renderPage();
+    expect(await screen.findByText('Зачёт прошёл 20 декабря')).toBeInTheDocument();
+  });
+
+  it('on the day itself: «Экзамен сегодня» and the day’s plan', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle({ exam_date: '2026-12-22' }));
+    renderPage();
+    expect(await screen.findByText('Экзамен сегодня')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Сегодня' })).toBeInTheDocument();
+  });
+});
+
 describe('a point’s text under its heading', () => {
   it('does not say the heading twice', () => {
     expect(pointBody('Парадигмы', 'Парадигмы: объектная и процедурная.')).toBe('Объектная и процедурная.');

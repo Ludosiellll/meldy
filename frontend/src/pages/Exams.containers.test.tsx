@@ -315,7 +315,10 @@ describe('«Экзамены» with exam containers', () => {
     mixedAccount();
     const list = await renderMixed();
     const links = within(list).getAllByRole('link').filter((link) => link.classList.contains('ex-row'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1', '/exams/c/c-1', '/exams/c/c-2', '/exams/exam-2', '/exams/exam-3']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/exams/exam-1', '/exams/c/c-1', '/exams/c/c-2', '/exams/exam-2']);
+    // The passed one is under them, in «Прошедшие».
+    fireEvent.click(screen.getByRole('button', { name: 'Прошедшие 1' }));
+    expect(within(screen.getByRole('list', { name: 'Прошедшие экзамены' })).getAllByRole('link')[0]).toHaveAttribute('href', '/exams/exam-3');
     expect(within(list).queryByRole('link', { name: /^История\b/ })).toBeNull();
     // «Новый экзамен» leads straight to the one door.
     expect(screen.getByRole('link', { name: 'Новый экзамен' })).toHaveAttribute('href', '/exams/import');
@@ -367,6 +370,28 @@ describe('«Экзамены» with exam containers', () => {
     const oral = within(list).getByRole('link', { name: /^Микроэкономика/ }).closest('li')!;
     expect(plain(oral.querySelector('.ex-row-meta')?.textContent)).toBe('15 октября, через 12 дней');
     await waitFor(() => expect(plain(oral.querySelector('.ex-row-counts')?.textContent)).toBe('В лекциях: есть 24 · частично 7 · нет 9 · выучено 6'));
+  });
+
+  it('a container is past once its last day has passed; without network nothing is claimed about the rest', async () => {
+    const gone = accreditation({ id: 'c-old', title: 'Летняя', subjects: [subject(1, { exam_date: '2026-09-28' }), subject(2, { exam_date: '2026-10-02' })] });
+    const half = accreditation({ id: 'c-half', title: 'Осенняя', subjects: [subject(1, { exam_date: '2026-09-28' }), subject(2, { exam_date: '2026-10-03' })] });
+    mocks.listExams.mockResolvedValue([]);
+    layer.overview = loadable({ data: { v: 1, day: '2026-10-03', containers: [gone, half], attached_exam_ids: [] } });
+    const list = await renderMixed();
+    expect(within(list).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/exams/c/c-half']);
+    expect(screen.getByRole('button', { name: 'Прошедшие 1' })).toHaveAttribute('aria-expanded', 'false');
+    cleanup();
+
+    mocks.listExams.mockRejectedValue(new Error('Failed to fetch'));
+    layer.overview = loadable({ data: { v: 1, day: '2026-10-03', containers: [gone], attached_exam_ids: [] }, offline: true });
+    render(
+      <MemoryRouter initialEntries={['/exams']}>
+        <Exams />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/^Остальные экзамены не загрузились\./);
+    expect(screen.getByRole('list', { name: 'Прошедшие экзамены' })).toBeInTheDocument();
+    expect(screen.queryByText('Предстоящих экзаменов нет.')).toBeNull();
   });
 
   it('an account with containers only: «Новый экзамен» is there, no empty page', async () => {
