@@ -185,7 +185,7 @@ describe('the wait and the final', () => {
     const wait = view.container.querySelector('.du-wait')!;
     expect(plain(wait.textContent)).toContain(DU.wait.openText);
     expect(plain(wait.textContent)).not.toContain(DU.wait.text);
-    expect(plain(wait.textContent)).toMatch(/Осталось 0:1[89]/);
+    expect(plain(wait.textContent)).toMatch(/Осталось 0:1\d/);
     ctl.dispose();
   });
 

@@ -4,6 +4,30 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-22 — Release 61: long pages fold, a passed exam is passed, a lecture of bare text is of use (from the commit of this entry)
+
+- **Why**: the owner, 22.12: «просмотри весь проект и улучши как считаешь нужным (удобство, функционал, перегруженность
+  и тд)». Every page was opened on the live site as a test account at 390×844 and 1532×734 and measured (screens,
+  controls, words). Nothing a person can do was taken away: what is folded opens in one press.
+- **What**:
+  - **After the exam.** «Письменная подготовка» said «Экзамен сегодня» for ever, because the days were cut at zero; now
+    «Экзамен прошёл 21 декабря» and a training of ten questions instead of a plan by days. On «Экзамены» the passed ones
+    are under «Прошедшие N»; in «Лекции» their groups stand last. Figures of zero are not shown.
+  - **An oral exam** (`/exams/:id`): a list of more than 25 questions folds by the department's sections or by twenties.
+    With 120 questions the page is 2.9 screens of a phone instead of 45.7. One main button, the other two as links.
+  - **The teacher's report**: «Кратко» (a line per question, the default over 25 questions) and «С цитатами» (as
+    before). 120 questions print on 10 pages instead of 123.
+  - **«Контрольная»**: the settings in view are the name, how many questions, the time, «Открыта до» and what is seen
+    after; the rest is under «Ещё настройки» with a line that says how it is set. Defaults and what is sent are the same.
+    The results of a closed quiz no longer ask to send its link; before the first attempt there are no empty tabs.
+  - **A lecture saved as text only**: its text can be read, and «Сделать конспект и карточки» makes them inside this
+    lecture (14 units of the day's limit, said before the press). «Поговорить о лекции» comes once there are cards.
+  - **«Дневник ошибок»**: long questions are three lines with «Вопрос целиком», ten mistakes at a time. **«Прогресс»**:
+    long-passed exams and the tail of the lectures are folded. 4.7 → 2.7 and 4.6 → 3.1 screens of a phone.
+  - **«Сегодня»** no longer moves while it loads (layout shift 0.17 → 0.03 on a phone, 0.01 on a laptop).
+- **Checks**: the full Vitest run, the type check, the build, the CSS smoothness lint and the bot's copy of the plan
+  here; the changed pages looked at in both sizes. The making of a summary was tried with a mocked answer, not a live one.
+
 ## 2026-12-11 — Release 60.5: «Что сделает Meldy» is beside the card of «Новый экзамен» again (from the commit of this entry)
 
 - **Why**: the owner, 11.12, after seeing 60.4: «ладно верни справа что сделает мелди как было раньше».
