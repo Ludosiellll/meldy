@@ -22,7 +22,6 @@ import toast from 'react-hot-toast';
 import { notifyAIUsageChanged } from '../api/limits';
 import { updateMaterialTitle } from '../api/materials';
 import { syncFlashcards } from '../api/flashcards';
-import { httpErrorFromResponse, StreamError, STREAM_MESSAGES } from '../api/sseStream';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import { useKeepInView } from '../hooks/useKeepInView';
@@ -31,16 +30,17 @@ import {
   PARTIAL_NOTICE,
   SECTION_LABELS,
   flashcardsOf,
-  parseGrounding,
   sectionFailureSentence,
-  sectionHasContent,
 } from '../utils/analysisSections';
 import { openingResultTab, resultSectionFailed, resultTabs, type ResultExportItem, type ResultTab } from './resultSections';
 import { pluralRu } from './conversation/visuals';
+import { AI_COSTS } from '../lib/plans';
 import { repairMathEscapes } from '../lib/mathEscapes';
 import type { RecognizedSource } from '../lib/lectureFormats';
 import ConversationPlayer, { warmConversationVoice } from './conversation/ConversationPlayer';
-import { ConversationError, NOT_OWNER_MESSAGE, patchSummaryJson } from './conversation/persistence';
+import { NOT_OWNER_MESSAGE, patchSummaryJson } from './conversation/persistence';
+import { requestSection, sectionErrorMessage } from './ResultsPanelRequest';
+import ResultsPanelTextOnly from './ResultsPanelTextOnly';
 import LectureToTest from './port/LectureToTest';
 import './ResultsPanel.css';
 
@@ -360,29 +360,8 @@ const RECREATE_RUNNING: Record<CoreSection, string> = {
   quiz: 'Создаём самопроверку…',
 };
 
-/** Сервер принимает до 300 000 символов: столько же видел и сам анализ. */
-const SECTION_TEXT_LIMIT = 300_000;
 const SECTION_SAVE_ERROR = 'Раздел создан, но сохранить его не удалось. Попробуйте ещё раз.';
-const TEXT_ONLY_NOTICE = 'Только текст, конспекта нет. Материал участвует в сверке экзаменов с лекциями.';
 const CARDS_SYNC_FAILED = 'Карточки не добавлены в повторение.';
-
-/** Ответы ИИ-сервиса с кодом (AIError): 5xx-тексты сервера не показываются, но код говорит, что случилось. */
-const AI_ERROR_MESSAGES: Record<string, string> = {
-  ai_busy: 'Сервис ИИ сейчас занят. Подождите минуту и попробуйте ещё раз.',
-  ai_failed: 'ИИ-сервис сейчас не ответил. Попробуйте ещё раз.',
-  ai_timeout: 'ИИ-сервис не ответил вовремя. Попробуйте ещё раз.',
-  ai_unconfigured: 'ИИ-сервис временно недоступен.',
-};
-
-function sectionErrorMessage(error: unknown): string {
-  if (error instanceof StreamError && error.code && AI_ERROR_MESSAGES[error.code]) return AI_ERROR_MESSAGES[error.code];
-  if (error instanceof StreamError || error instanceof ConversationError || error instanceof Error) return error.message;
-  return 'Не удалось создать раздел. Попробуйте ещё раз.';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * The line under a result's title: «около 4 мин чтения · 11 заданий» — what a student can do with it, not how it was
@@ -393,59 +372,6 @@ export function resultMeta(readingMinutes: number | null, exercises: number): st
   if (readingMinutes) parts.push(`около\u00a0${readingMinutes}\u00a0мин чтения`);
   if (exercises > 0) parts.push(`${exercises}\u00a0${pluralRu(exercises, ['задание', 'задания', 'заданий'])}`);
   return parts.join(' · ');
-}
-
-function settingsBody(settings?: AnalysisSettings) {
-  if (!settings) return undefined;
-  return {
-    summary_detail: settings.summaryDetail,
-    flashcard_count: settings.flashcardCount,
-    quiz_count: settings.quizCount,
-    quiz_difficulty: settings.quizDifficulty,
-    quiz_type: settings.quizType,
-  };
-}
-
-/**
- * POST /api/analyze/section: один раздел по исходному тексту. Раздел, который не получился в анализе
- * своего материала, сервер создаёт бесплатно по сохранённому тексту (по material_id); иначе — по цене
- * AI_COSTS.analysisSection (lib/plans.ts). recognized — как получен текст (summary_json.recognized): раздел
- * лекции из записи сервер просит у модели, как её анализ.
- */
-async function requestSection(
-  section: CoreSection,
-  text: string,
-  materialId: string,
-  settings?: AnalysisSettings,
-  recognized?: RecognizedSource,
-) {
-  let response: Response;
-  try {
-    response = await fetch('/api/analyze/section', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        section,
-        text: text.slice(0, SECTION_TEXT_LIMIT),
-        material_id: materialId,
-        settings: settingsBody(settings),
-        recognized,
-      }),
-    });
-  } catch {
-    throw new Error(STREAM_MESSAGES.network);
-  }
-  if (!response.ok) throw await httpErrorFromResponse(response);
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error('Сервер вернул непонятный ответ. Попробуйте ещё раз.');
-  }
-  if (!isRecord(data) || !sectionHasContent(section, data.result)) {
-    throw new Error('ИИ вернул пустой ответ. Попробуйте ещё раз.');
-  }
-  return { result: data.result as Record<string, unknown>, grounding: parseGrounding(data.grounding) };
 }
 
 /** Запись раздела в materials: сначала содержимое, затем статус в summary_json.sections. */
@@ -483,6 +409,36 @@ async function persistSection(
   }
 }
 
+/** «Расходует 7 единиц дневного лимита ИИ.»: a section is free only as the repair of an analysis (backend receipts.py). */
+const SECTION_PRICE = `Расходует ${AI_COSTS.analysisSection}\u00a0${pluralRu(AI_COSTS.analysisSection, ['единицу', 'единицы', 'единиц'])} дневного лимита ИИ.`;
+
+const MISSING_LINE = { flashcards: 'Карточек у этой лекции нет.', quiz: 'Самопроверки у этой лекции нет.' } as const;
+const MISSING_ACTION = { flashcards: 'Сделать карточки', quiz: 'Сделать самопроверку' } as const;
+
+/**
+ * A section the lecture was made without (its box was off in the analysis, or the lecture began as plain text): one
+ * line that makes it, with its price. The cards stand above the sections, since the review and «Поговорить о лекции»
+ * need them; the test waits below.
+ */
+function MissingSection({ section, running, busy, error, onMake }: {
+  section: keyof typeof MISSING_LINE;
+  running: boolean;
+  busy: boolean;
+  error?: string;
+  onMake: () => void;
+}) {
+  return (
+    <div className="no-print rp-missing">
+      <p>{MISSING_LINE[section]}</p>
+      <button type="button" className="sf-link" onClick={onMake} disabled={busy}>
+        {running ? RECREATE_RUNNING[section] : MISSING_ACTION[section]}
+      </button>
+      <p>{SECTION_PRICE}</p>
+      {error ? <p role="alert">{error}</p> : null}
+    </div>
+  );
+}
+
 function SectionFailure({
   section,
   state,
@@ -492,6 +448,7 @@ function SectionFailure({
   running,
   busy,
   error,
+  priced,
   onRecreate,
 }: {
   section: SectionName;
@@ -502,6 +459,8 @@ function SectionFailure({
   running: boolean;
   busy: boolean;
   error?: string;
+  /** No analysis receipt in the lecture: the server charges for the section, so the price is said first. */
+  priced?: boolean;
   onRecreate?: () => void;
 }) {
   const core = section === 'summarizer' || section === 'flashcards' || section === 'quiz';
@@ -514,6 +473,7 @@ function SectionFailure({
           <button type="button" onClick={onRecreate} disabled={!materialId || !hasText || busy} className="sf-link">
             {running ? RECREATE_RUNNING[section as CoreSection] : RECREATE_LABEL[section as CoreSection]}
           </button>
+          {priced && materialId && hasText && !running && <p>{SECTION_PRICE}</p>}
           {!materialId && <p>Станет доступно, когда лекция сохранится в «Лекциях».</p>}
           {materialId && !hasText && <p>У материала нет исходного текста.</p>}
           {error && <p role="alert">{error}</p>}
@@ -886,6 +846,19 @@ export default function ResultsPanel({
     surface: embedded ? 'material' : 'analysis',
   };
 
+  // The receipt of the analysis (backend/receipts.py) makes a failed section free; without one it is charged.
+  const receipt = view.receipt ?? (view.summarizer as { receipt?: unknown } | undefined)?.receipt;
+  const priced = embedded && !(typeof receipt === 'string' && receipt);
+  const missing = (section: 'flashcards' | 'quiz') =>
+    embedded && canEdit && Boolean(materialId) && hasText && !textOnly && !isFailed(section) && (section === 'flashcards' ? flashcardCount : quizCount) === 0;
+  const missingProps = (section: 'flashcards' | 'quiz') => ({
+    section,
+    running: running === section,
+    busy: running !== null,
+    error: sectionErrors[section],
+    onMake: () => void recreateSection(section),
+  });
+
   const failureProps = (section: CoreSection) => ({
     section,
     state: sections?.[section],
@@ -895,6 +868,7 @@ export default function ResultsPanel({
     running: running === section,
     busy: running !== null,
     error: sectionErrors[section],
+    priced,
     onRecreate: () => void recreateSection(section),
   });
 
@@ -1061,7 +1035,17 @@ export default function ResultsPanel({
       )}
 
       {textOnly ? (
-        <p className="rp-text-only">{TEXT_ONLY_NOTICE}</p>
+        <ResultsPanelTextOnly
+          key={materialId}
+          materialId={materialId}
+          text={originalText ?? ''}
+          canEdit={canEdit}
+          recognized={recognized}
+          onMade={(made, changed) => {
+            if (mountedRef.current && materialIdRef.current === materialId) setOverride(made);
+            changed.forEach(section => onResultsChange?.(made, section));
+          }}
+        />
       ) : (
         <>
           {tabs.length > 1 && !pageTabs && (
@@ -1085,6 +1069,8 @@ export default function ResultsPanel({
               {exportInTabs && exportControl}
             </div>
           )}
+
+          {missing('flashcards') && <MissingSection {...missingProps('flashcards')} />}
 
           <motion.div
             key={tab}
@@ -1165,6 +1151,7 @@ export default function ResultsPanel({
               </>
             )}
           </motion.div>
+          {!missing('flashcards') && missing('quiz') && !isFailed(tab === 'summary' ? 'summarizer' : 'flashcards') && <MissingSection {...missingProps('quiz')} />}
         </>
       )}
     </div>

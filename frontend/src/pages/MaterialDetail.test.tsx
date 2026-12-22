@@ -99,6 +99,7 @@ import MaterialDetail, { materialMeta } from './MaterialDetail';
 import { toEntry } from './Library';
 import { PHONE_QUERY } from '../lib/usePhone';
 import ResultsPanel from '../components/ResultsPanel';
+import { foldAt, lectureParagraphs, resetTextOnlyForTests } from '../components/ResultsPanelTextOnly';
 import { resetJobsForTests } from '../components/conversation/jobs';
 import { stopTTS } from '../utils/tts';
 
@@ -979,7 +980,7 @@ describe('text-only materials and review link', () => {
       quiz_json: { quiz: [] },
     };
     renderPage('/library/m1');
-    expect(await screen.findByText('Только текст, конспекта нет. Материал участвует в сверке экзаменов с лекциями.')).toBeInTheDocument();
+    expect(await screen.findByText('У этой лекции пока только текст, конспекта и карточек нет.')).toBeInTheDocument();
     expect(screen.queryByText('Нет данных для отображения')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Повторить карточки' })).not.toBeInTheDocument();
   });
@@ -1057,10 +1058,15 @@ describe('«Поговорить о лекции»', () => {
     expect(talk.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('is there for a lecture with text but no cards yet: the room says to analyse it first', async () => {
+  it('is not offered until there are cards: the talk would only refuse', async () => {
     renderPage('/library/m1');
-    expect(await screen.findByRole('link', { name: 'Поговорить о лекции' })).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'Энтропия' });
+    expect(screen.queryByRole('link', { name: 'Поговорить о лекции' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Повторить карточки' })).not.toBeInTheDocument();
+    // The lecture itself makes them, with the price said first.
+    expect(screen.getByText('Карточек у этой лекции нет.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Сделать карточки' })).toBeInTheDocument();
+    expect(screen.getByText(/^Расходует 7\s+единиц дневного лимита ИИ\.$/)).toBeInTheDocument();
   });
 
   it('is not offered without the lecture’s text, nor on someone else’s lecture', async () => {
@@ -1074,6 +1080,144 @@ describe('«Поговорить о лекции»', () => {
     renderPage('/library/m1');
     await screen.findByRole('heading', { level: 1, name: 'Энтропия' });
     expect(screen.queryByRole('link', { name: 'Поговорить о лекции' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a lecture saved as text: reading it and making its notes', () => {
+  const TEXT = Array.from({ length: 40 }, (_, i) => `Абзац ${i + 1}. Энтропия изолированной системы не убывает, и это второе начало термодинамики.`).join('\n');
+  const notes = { content: 'Конспект про энтропию', terms: [{ term: 'Энтропия', definition: 'Мера беспорядка' }], source_ids: ['S01'] };
+  const cards = { flashcards: [{ id: 1, question: 'Что такое энтропия?', answer: 'Мера беспорядка' }] };
+  const grounding = { source_count: 1, sources: [{ id: 'S01', text: 'Энтропия изолированной системы не убывает.' }] };
+  const ok = (section: string, result: unknown) => jsonResponse({ section, status: 'ok', result, grounding });
+  const refused = (status: number, body: unknown) =>
+    ({ ok: false, status, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(body), json: async () => body }) as unknown as Response;
+  const make = () => screen.getByRole('button', { name: 'Сделать конспект и карточки' });
+  const calls = () => pending['/api/analyze/section'] ?? [];
+  const bodies = () =>
+    (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(call => call[0] === '/api/analyze/section').map(call => JSON.parse(String(call[1]?.body)));
+
+  beforeEach(() => {
+    resetTextOnlyForTests();
+    state.material = {
+      ...makeMaterial(),
+      original_text: TEXT,
+      summary_json: { text_only: true },
+      flashcards_json: { flashcards: [] },
+      quiz_json: { quiz: [] },
+    };
+  });
+
+  it('shows the lecture’s own text, folded, and the price before the press; no «Поговорить о лекции»', async () => {
+    renderPage('/library/m1');
+    expect(await screen.findByRole('heading', { name: 'Текст лекции' })).toBeInTheDocument();
+    expect(screen.getByText(/^Абзац 1\. /)).toBeInTheDocument();
+    expect(screen.queryByText(/^Абзац 40\. /)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Показать весь текст' }));
+    expect(screen.getByText(/^Абзац 40\. /)).toBeInTheDocument();
+    expect(make()).toHaveAccessibleDescription(/Расходует 14\s+единиц дневного лимита ИИ\./);
+    expect(screen.queryByRole('link', { name: 'Поговорить о лекции' })).toBeNull();
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('makes both sections in the same lecture with one write, and its text stays as it was', async () => {
+    renderPage('/library/m1');
+    await screen.findByRole('heading', { name: 'Текст лекции' });
+    fireEvent.click(make());
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect(screen.getByRole('button', { name: 'Делаем конспект и карточки…' })).toBeDisabled();
+    expect(bodies()).toEqual([
+      { section: 'summarizer', text: TEXT, material_id: 'm1' },
+      { section: 'flashcards', text: TEXT, material_id: 'm1' },
+    ]);
+    // Nothing is written until the answers are here.
+    expect(state.writes).toHaveLength(0);
+    await act(async () => {
+      calls()[0].resolve(ok('summarizer', notes));
+      calls()[1].resolve(ok('flashcards', cards));
+    });
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(Object.keys(state.writes[0]).sort()).toEqual(['flashcards_json', 'summary_json']);
+    expect(state.writes[0].flashcards_json).toEqual(cards);
+    expect(state.writes[0].summary_json).toMatchObject({
+      text_only: false,
+      content: notes.content,
+      terms: notes.terms,
+      sections: { summarizer: { status: 'ok' }, flashcards: { status: 'ok' } },
+      grounding: { sources: grounding.sources },
+    });
+    expect(state.material.original_text).toBe(TEXT);
+    expect(await screen.findByText('Конспект про энтропию')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Поговорить о лекции' })).toBeInTheDocument();
+    // The test was not asked for: the lecture offers it.
+    expect(screen.getByRole('button', { name: 'Сделать самопроверку' })).toBeInTheDocument();
+  });
+
+  it('a failure of both leaves the lecture as it was and says so', async () => {
+    renderPage('/library/m1');
+    await screen.findByRole('heading', { name: 'Текст лекции' });
+    fireEvent.click(make());
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    await act(async () => calls().forEach(call => call.resolve(refused(502, { code: 'ai_failed', detail: 'x' }))));
+    expect(await screen.findByRole('alert')).toHaveTextContent('ИИ-сервис сейчас не ответил. Попробуйте ещё раз. Лекция осталась прежней.');
+    expect(state.writes).toHaveLength(0);
+    expect(state.material.summary_json).toEqual({ text_only: true });
+    expect(make()).toBeEnabled();
+    expect(screen.getByRole('heading', { name: 'Текст лекции' })).toBeInTheDocument();
+  });
+
+  it('one section of two: it is saved, the other says what happened, with the price of another try', async () => {
+    renderPage('/library/m1');
+    await screen.findByRole('heading', { name: 'Текст лекции' });
+    fireEvent.click(make());
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    await act(async () => {
+      calls()[0].resolve(ok('summarizer', notes));
+      calls()[1].resolve(refused(429, { code: 'ai_busy', detail: 'x' }));
+    });
+    expect(await screen.findByText('Конспект про энтропию')).toBeInTheDocument();
+    expect(state.writes).toHaveLength(1);
+    expect(state.writes[0]).not.toHaveProperty('flashcards_json');
+    expect(state.material.summary_json).toMatchObject({ text_only: false, sections: { summarizer: { status: 'ok' }, flashcards: { status: 'busy' } } });
+    fireEvent.click(screen.getByRole('button', { name: /^Карточки/ }));
+    expect(screen.getByRole('button', { name: 'Создать карточки заново' })).toBeInTheDocument();
+    expect(screen.getByText(/^Расходует 7\s+единиц дневного лимита ИИ\.$/)).toBeInTheDocument();
+  });
+
+  it('a save that fails keeps what was made: the second press saves it without asking the server again', async () => {
+    renderPage('/library/m1');
+    await screen.findByRole('heading', { name: 'Текст лекции' });
+    state.updateError = true;
+    fireEvent.click(make());
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    await act(async () => {
+      calls()[0].resolve(ok('summarizer', notes));
+      calls()[1].resolve(ok('flashcards', cards));
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Конспект и карточки готовы, но сохранить их не удалось.');
+    expect(state.material.summary_json).toEqual({ text_only: true });
+    state.updateError = false;
+    fireEvent.click(make());
+    expect(await screen.findByText('Конспект про энтропию')).toBeInTheDocument();
+    expect(calls()).toHaveLength(2);
+  });
+
+  it('someone else’s lecture says only that there are no notes: its text is not shown', async () => {
+    state.material.user_id = 'teacher-1';
+    renderPage('/library/m1');
+    expect(await screen.findByText('У этой лекции пока только текст, конспекта и карточек нет.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Абзац 1\. /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Сделать конспект и карточки' })).toBeNull();
+  });
+
+  it('joins the lines a PDF broke in the middle of a sentence and keeps the rest apart', () => {
+    expect(lectureParagraphs('Спрос и\nпредложение встречаются на рынке.\nЦена\r\n\r\nравновесия')).toEqual([
+      'Спрос и предложение встречаются на рынке.',
+      'Цена',
+      'равновесия',
+    ]);
+    expect(foldAt(['а'.repeat(900), 'б'.repeat(900), 'в'.repeat(2000)])).toBe(1);
+    // Little would be hidden: the text is shown whole.
+    expect(foldAt(['а'.repeat(1500), 'б'.repeat(300)])).toBe(2);
   });
 });
 
@@ -1538,7 +1682,7 @@ describe('the lecture on a phone', () => {
   it('shows «Материал» for a lecture loaded only as text', async () => {
     state.material = { ...makeMaterial({ content: '', terms: [], text_only: true }), flashcards_json: { flashcards: [] }, quiz_json: { quiz: [] } };
     renderPage('/library/m1');
-    expect(await screen.findByText('Только текст, конспекта нет. Материал участвует в сверке экзаменов с лекциями.')).toBeInTheDocument();
+    expect(await screen.findByText('У этой лекции пока только текст, конспекта и карточек нет.')).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Материал', 'Выжимка', 'Подкаст']);
     // Nothing to export from a text: no «⋯» items for it.
     fireEvent.click(screen.getByRole('button', { name: 'Действия с лекцией' }));

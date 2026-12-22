@@ -281,13 +281,13 @@ describe('the start card', () => {
     expect(telemetry.events).toContainEqual(['tutor_started', { cards: 4, mode: 'voice' }]);
   });
 
-  it('a lecture without cards: the server’s words and the way back', async () => {
+  it('a lecture without cards: says why and leads to the lecture’s page, where they are made', async () => {
     api.sessionError = new TutorApiError('http', 'Сначала разберите лекцию: репетитор спрашивает по её карточкам.', { status: 409 });
     renderRoom();
-    expect(await screen.findByText('Сначала разберите лекцию: репетитор спрашивает по её карточкам.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Сначала нужны карточки' })).toBeInTheDocument();
+    expect(screen.queryByText('Разговор не начался')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Попробовать ещё раз' })).not.toBeInTheDocument();
-    const back = screen.getAllByRole('link', { name: 'К лекции' });
-    expect(back.every((link) => link.getAttribute('href') === `/library/${MATERIAL}`)).toBe(true);
+    expect(screen.getByRole('link', { name: 'Сделать карточки' })).toHaveAttribute('href', `/library/${MATERIAL}`);
   });
 
   it('a busy server can be asked again', async () => {

@@ -656,7 +656,7 @@ describe('the test on a screen for an audience (finding LIB-17)', () => {
 describe('text-only materials', () => {
   it('shows the text-only notice instead of empty tabs and offers no export', () => {
     renderPanel({ results: { summarizer: { content: '' }, flashcards: { flashcards: [] }, quiz: { quiz: [] }, text_only: true }, embedded: true });
-    expect(screen.getByText('Только текст, конспекта нет. Материал участвует в сверке экзаменов с лекциями.')).toBeInTheDocument();
+    expect(screen.getByText('У этой лекции пока только текст, конспекта и карточек нет.')).toBeInTheDocument();
     expect(screen.queryByText('Нет данных для отображения')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Экспорт' })).not.toBeInTheDocument();
   });
@@ -733,7 +733,7 @@ describe('the lecture page’s own row on a phone (pageTabs, Phone_Declutter_202
 
   it('offers no export for a text-only material', () => {
     render(panel('summary', { summarizer: { content: '' }, flashcards: { flashcards: [] }, quiz: { quiz: [] }, text_only: true } as AnalysisResults));
-    expect(screen.getByText('Только текст, конспекта нет. Материал участвует в сверке экзаменов с лекциями.')).toBeInTheDocument();
+    expect(screen.getByText('У этой лекции пока только текст, конспекта и карточек нет.')).toBeInTheDocument();
     expect(exportItems.current).toEqual([]);
   });
 

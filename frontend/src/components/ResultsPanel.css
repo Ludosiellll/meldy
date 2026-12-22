@@ -104,6 +104,41 @@
   color: var(--sf-ink);
 }
 .rp-text-only::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--sf-control-edge, #8a8f97); transform: translateY(-1px); }
+
+/* A lecture saved as text (ResultsPanelTextOnly): the way to its notes, then the text to read. */
+.rp-plain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; padding-top: 28px; }
+.rp-make { padding: 28px 32px 30px; border-radius: 36px; background: var(--sf-surface); box-shadow: 0 0 0 1px var(--sf-line), var(--m-card-shadow); }
+.rp-make-t { max-width: 32em; margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; letter-spacing: -.014em; color: var(--sf-ink); text-wrap: pretty; }
+.rp-make .sf-primary { margin-top: 20px; }
+.rp-make .sf-primary:disabled { opacity: .7; cursor: wait; }
+.rp-make .sf-primary[aria-busy='true'] { padding-right: 26px; }
+.rp-make .sf-primary[aria-busy='true']::after { display: none; }
+.rp-make-cost { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: var(--sf-muted); }
+.rp-make-err { max-width: 40em; margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--sf-ink); }
+.rp-source { min-width: 0; }
+.rp-source h2 { margin: 0 0 16px; font-size: 26px; line-height: 1.2; font-weight: 500; letter-spacing: -.022em; color: var(--sf-ink); }
+.rp-source-text { max-width: 68ch; font-size: 17px; line-height: 1.65; color: var(--sf-ink); }
+/* A long lecture is hundreds of paragraphs: the ones off the screen are not drawn until they are near it. */
+.rp-source-text p { margin: 0 0 14px; overflow-wrap: anywhere; content-visibility: auto; contain-intrinsic-size: auto 84px; }
+.rp-source-text[data-folded] { -webkit-mask-image: linear-gradient(#000 calc(100% - 72px), transparent); mask-image: linear-gradient(#000 calc(100% - 72px), transparent); }
+.rp-source-more { margin-top: 14px; }
+/* A section the lecture was made without: one line, its link and its price. */
+.rp-missing { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin-top: 20px; font-size: 15px; line-height: 22px; color: var(--sf-muted); }
+.rp-missing p { margin: 0; }
+.rp-missing p[role='alert'] { flex-basis: 100%; color: var(--sf-ink); }
+@media (max-width: 639px) {
+  .rp-plain { gap: 28px; padding-top: 16px; }
+  .rp-make { padding: 22px 20px 24px; border-radius: 32px; }
+  .rp-make-t { font-size: 18px; line-height: 26px; }
+  .rp-make .sf-primary { width: 100%; padding-left: 20px; font-size: 16px; }
+  .rp-source h2 { font-size: 22px; margin-bottom: 12px; }
+  .rp-source-text { font-size: 16px; line-height: 1.6; }
+  .rp-source-more { width: 100%; }
+}
+@media (max-width: 374px) {
+  .rp-make { padding-left: 14px; padding-right: 14px; }
+  .rp-make .sf-primary { gap: 8px; padding-left: 16px; font-size: 15px; }
+}
 .rp-podcast-failed { margin: 0 0 16px; font-size: 16px; line-height: 24px; color: var(--sf-ink); }
 
 /* ---------------------------------------------------------------- the analysis page header */

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import MistakeDiary, { mistakeOriginLabel, practiceNote } from './MistakeDiary';
+import MistakeDiary, { DIARY_STEP, entriesFor, mistakeOriginLabel, practiceNote } from './MistakeDiary';
 import { PHONE_QUERY } from '../lib/usePhone';
 
 const api = vi.hoisted(() => ({
@@ -692,5 +692,70 @@ describe('the diary reads itself again when the app comes back to the screen', (
     await table.answerRead([first, added]);
     expect(screen.queryByText('Что такое ВВП?')).toBeNull();
     expect(screen.getByText('Что такое дефляция?')).toBeInTheDocument();
+  });
+});
+
+describe('a long diary', () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ ...mistakes[0], id: `long-${i + 1}`, question: `Ошибка номер ${i + 1}`, is_resolved: i >= 20 }));
+  const rows = () => screen.queryAllByRole('button', { name: /^Ошибка номер/ });
+
+  beforeEach(() => {
+    const query = createQuery();
+    query.order = vi.fn().mockResolvedValue({ data: many, error: null });
+    api.from.mockReturnValue(query);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the first part and the rest by «Показать ещё»; another filter starts over', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><MistakeDiary /></MemoryRouter>);
+    await waitFor(() => expect(rows()).toHaveLength(DIARY_STEP));
+    expect(screen.getByText('Показано 10 из 25')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Показать ещё' }));
+    expect(rows()).toHaveLength(20);
+    await waitFor(() => expect(rows()[10]).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Показать ещё' }));
+    expect(rows()).toHaveLength(25);
+    expect(screen.queryByRole('button', { name: 'Показать ещё' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Открытые' }));
+    expect(rows()).toHaveLength(DIARY_STEP);
+    expect(screen.getByText('Показано 10 из 20')).toBeInTheDocument();
+  });
+
+  it('keeps a ticket’s points together and does not hide a mistake or two', () => {
+    expect(entriesFor([4, 4, 4, 4], 10)).toBe(3);
+    expect(entriesFor([4, 4, 4, 2], 10)).toBe(4);
+    expect(entriesFor([1, 1], 10)).toBe(2);
+    expect(entriesFor([], 10)).toBe(0);
+  });
+
+  it('a question longer than three lines opens whole; a short one has no button', async () => {
+    const question = 'Назовите стандарты и опишите модель зрелости процессов. '.repeat(6).trim();
+    const query = createQuery();
+    query.order = vi.fn().mockResolvedValue({
+      data: [
+        { ...mistakes[0], id: 'o1', origin: 'oral_ticket', question },
+        { ...mistakes[0], id: 'o2', origin: 'oral_ticket', question: 'Короткий вопрос' },
+      ],
+      error: null,
+    });
+    api.from.mockReturnValue(query);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return (this.textContent ?? '').length > 100 ? 168 : 48;
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><MistakeDiary /></MemoryRouter>);
+    const text = await screen.findByText(question);
+    expect(text).toHaveAttribute('data-clamp');
+    const [open, ...others] = screen.getAllByRole('button', { name: 'Вопрос целиком' });
+    expect(others).toHaveLength(0);
+    await user.click(open);
+    expect(text).not.toHaveAttribute('data-clamp');
+    await user.click(screen.getByRole('button', { name: 'Свернуть вопрос' }));
+    expect(text).toHaveAttribute('data-clamp');
   });
 });
