@@ -86,9 +86,9 @@ export function tourClipFits(width: number, height: number): boolean {
  * A block just added is brought to the middle of the screen: `nearest` left it under a phone's bottom bar (live check
  * of 19.10: «Заголовок» from «Блоки» typed in under «Отправить по ссылке»).
  */
-export function revealBlock(root: ParentNode | null | undefined, blockId: string): boolean {
+export function revealBlock(root: ParentNode | null | undefined, blockId: string, far = false): boolean {
   const node = root?.querySelector<HTMLElement>(`[data-block="${blockId}"]`);
   if (!node) return false;
-  node.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  node.scrollIntoView?.({ block: 'center', behavior: far ? ('instant' as ScrollBehavior) : reducedMotion() ? 'auto' : 'smooth' });
   return true;
 }

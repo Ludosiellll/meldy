@@ -3,6 +3,7 @@ import themeInitSource from '../../public/theme-init.js?raw';
 import indexHtml from '../../index.html?raw';
 import offlineHtml from '../../public/offline.html?raw';
 import viteConfigSource from '../../vite.config.ts?raw';
+import { routeFiles, type BuiltChunk } from '../../routeFiles';
 
 let osDark = false;
 let matchMediaThrows = false;
@@ -218,6 +219,50 @@ describe('public/theme-init.js inside Telegram (the Mini App)', () => {
     });
     expect(runThemeInit).not.toThrow();
     expect(html().contains('dark')).toBe(true);
+  });
+});
+
+describe('the files of the first page', () => {
+  const links = () => Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"], link[rel="preload"]'));
+  const page = (path: string, content: string) => {
+    window.history.replaceState(null, '', path);
+    document.querySelector('meta[name="route-files"]')?.remove();
+    const meta = document.createElement('meta');
+    meta.name = 'route-files';
+    meta.content = content;
+    document.head.appendChild(meta);
+    runThemeInit();
+  };
+  afterEach(() => {
+    links().forEach((link) => link.remove());
+    document.querySelector('meta[name="route-files"]')?.remove();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('a page named in the build’s list: its scripts and styles are asked for at once', () => {
+    page('/k/abc?x=1', JSON.stringify({ k: ['assets/Quiz-1.js', 'assets/Quiz-1.css'], login: ['assets/Login-1.js'] }));
+    expect(links().map((link) => [link.rel, link.getAttribute('href'), link.getAttribute('as')])).toEqual([
+      ['modulepreload', '/assets/Quiz-1.js', null],
+      ['preload', '/assets/Quiz-1.css', 'style'],
+    ]);
+  });
+
+  it('any other page, or a broken list: nothing is asked for and nothing breaks', () => {
+    page('/constructor', JSON.stringify({ login: ['assets/Login-1.js'] }));
+    expect(links()).toEqual([]);
+    expect(() => page('/login', '{')).not.toThrow();
+    expect(links()).toEqual([]);
+  });
+
+  it('the list: the page’s file and what it imports, without the main file; a page gone from the build stops it', () => {
+    const chunk = (over: Partial<BuiltChunk>): BuiltChunk => ({ type: 'chunk', imports: [], moduleIds: [], ...over });
+    const bundle = {
+      'assets/index.js': chunk({ isEntry: true, viteMetadata: { importedCss: new Set(['assets/index.css']) } }),
+      'assets/Login.js': chunk({ moduleIds: ['/x/src/pages/Login.tsx'], imports: ['assets/index.js', 'assets/kit.js'], viteMetadata: { importedCss: new Set(['assets/Login.css']) } }),
+      'assets/kit.js': chunk({ imports: ['assets/index.js', 'assets/Login.js'] }),
+    };
+    expect(routeFiles(bundle, { login: '/src/pages/Login.tsx' })).toEqual({ login: ['assets/Login.js', 'assets/Login.css', 'assets/kit.js'] });
+    expect(() => routeFiles(bundle, { login: '/src/pages/Gone.tsx' })).toThrow('Gone.tsx');
   });
 });
 

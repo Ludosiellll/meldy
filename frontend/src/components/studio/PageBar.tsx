@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { STUDIO } from './copyStudio';
 import { UiIcon } from './icons';
 
@@ -20,8 +20,64 @@ export interface PageInfo {
 
 const optionOf = (page: PageInfo, at: number) => STUDIO.pageOption(at + 1, page.title, STUDIO.pageQuestions(page.first, page.count));
 
-export const PageBar = memo(function PageBar({ pages, shown, onPage }: { pages: readonly PageInfo[]; shown: number; onPage: (page: number) => void }) {
+/** From how many questions the bar has «№ вопроса»: a shorter test is looked through. */
+export const JUMP_FROM = 20;
+
+/** «№ вопроса»: a number past the last question goes to the last one, and the field says which. */
+function QuestionJump({ total, onQuestion }: { total: number; onQuestion: (number: number) => void }) {
+  const [value, setValue] = useState('');
+  return (
+    <form
+      className="st-jump"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const typed = Number.parseInt(value, 10);
+        if (!Number.isFinite(typed)) return;
+        const number = Math.min(total, Math.max(1, typed));
+        setValue(String(number));
+        onQuestion(number);
+      }}
+    >
+      <input
+        className="st-jump-in"
+        aria-label={STUDIO.jumpField(total)}
+        placeholder={STUDIO.jumpTo}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        value={value}
+        onChange={(event) => setValue(event.target.value.replace(/\D/g, ''))}
+        onFocus={(event) => event.target.select()}
+      />
+      {/* A phone's number pad has no Enter. */}
+      {value ? (
+        <button type="submit" className="st-jump-go" aria-label={STUDIO.jumpGo} title={STUDIO.jumpGo}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      ) : null}
+    </form>
+  );
+}
+
+export const PageBar = memo(function PageBar({
+  pages,
+  shown,
+  onPage,
+  total = 0,
+  onQuestion,
+}: {
+  pages: readonly PageInfo[];
+  shown: number;
+  onPage: (page: number) => void;
+  /** The questions of the whole test, and the way to one of them. */
+  total?: number;
+  onQuestion?: (number: number) => void;
+}) {
   const last = pages.length - 1;
+  const jump = onQuestion && total >= JUMP_FROM ? <QuestionJump total={total} onQuestion={onQuestion} /> : null;
+  if (pages.length < 2) return jump ? <div className="st-pages">{jump}</div> : null;
   return (
     <nav className="st-pages" aria-label={STUDIO.pagesNav}>
       <button type="button" className="st-icon-btn st-pages-step" aria-label={STUDIO.pagePrev} title={STUDIO.pagePrev} disabled={shown <= 0} onClick={() => onPage(shown - 1)}>
@@ -46,6 +102,7 @@ export const PageBar = memo(function PageBar({ pages, shown, onPage }: { pages: 
       <button type="button" className="st-icon-btn st-pages-step" data-next="" aria-label={STUDIO.pageNext} title={STUDIO.pageNext} disabled={shown >= last} onClick={() => onPage(shown + 1)}>
         <UiIcon name="back" />
       </button>
+      {jump}
     </nav>
   );
 });

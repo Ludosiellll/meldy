@@ -352,7 +352,8 @@
 }
 .sf-help[aria-expanded='true'] { border-color: var(--sf-ink); background: var(--sf-ink); color: var(--sf-canvas); }
 .sf-help:focus-visible { outline: 2px solid var(--sf-accent-fg); outline-offset: 2px; }
-.sf-bar-right .sf-help + .sf-me-hit { margin-left: -6px; }
+.sf-bar-right .sf-help + .sf-me-hit,
+.sf-bar-right .sf-help + .sf-theme + .sf-me-hit { margin-left: -6px; }
 
 /* The section the guide talks about: a yellow ring around its item in the menu (every section is in
    the top line on a computer and in the tabs on a phone), around «Добавить лекцию», or around the

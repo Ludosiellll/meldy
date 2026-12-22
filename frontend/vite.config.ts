@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { routeFilesPlugin } from './routeFiles'
 
 /**
  * The build's version in error reports (src/lib/telemetry.ts): VITE_APP_VERSION when the build sets it,
@@ -24,6 +25,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    routeFilesPlugin(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

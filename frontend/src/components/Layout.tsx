@@ -628,6 +628,10 @@ function Shell({ profile, setProfile }: { profile: UserProfile | null; setProfil
                 ?
               </button>
             ) : null}
+            {/* The theme in one press (the owner asked for it in the line: the menu hid it): left of the account on a
+                computer, where the account closes the line and the keyboard goes in the same order; right of it on a
+                phone (layout.css, `order`). Inside Telegram the theme is Telegram's. */}
+            {inTelegram ? null : <ThemeToggle />}
             <button
               ref={menuButtonRef}
               type="button"
@@ -641,10 +645,6 @@ function Shell({ profile, setProfile }: { profile: UserProfile | null; setProfil
                 {avatarUrl ? <img src={avatarUrl} alt="" /> : initial}
               </span>
             </button>
-            {/* The theme in one press (the owner asked for it in the line: the menu hid it): right of the account on a
-                phone, left of it on a computer, where the account closes the line (layout.css, `order`). Inside
-                Telegram the theme is Telegram's. */}
-            {inTelegram ? null : <ThemeToggle />}
           </div>
           {accountMenu}
         </div>

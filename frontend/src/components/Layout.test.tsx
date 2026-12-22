@@ -589,13 +589,13 @@ describe('account menu', () => {
 describe('the theme button in the top line (the owner, 2026-10-10)', () => {
   const themeButton = () => within(bar()).getByRole('button', { name: /^Включить (тёмную|светлую) тему$/ });
 
-  it('is the last thing in the line, right of the account button, and switches to the other theme', async () => {
+  it('is left of the account button, which ends the line (the keyboard goes as a computer shows it), and switches to the other theme', async () => {
     renderAt('/dashboard');
     await waitFor(() => expect(mocks.getProfile).toHaveBeenCalled());
     const right = bar().querySelector('.sf-bar-right') as HTMLElement;
     const buttons = Array.from(right.children);
-    expect(buttons[buttons.length - 1]).toBe(themeButton());
-    expect(buttons[buttons.length - 2]).toBe(screen.getByRole('button', { name: /Алина: профиль, справка, выход/ }));
+    expect(buttons[buttons.length - 2]).toBe(themeButton());
+    expect(buttons[buttons.length - 1]).toBe(screen.getByRole('button', { name: /Алина: профиль, справка, выход/ }));
     // On the light page: the sun on screen, the name says what a press does.
     expect(themeButton()).toHaveAccessibleName('Включить тёмную тему');
     expect(themeButton()).toHaveAttribute('title', 'Включить тёмную тему');

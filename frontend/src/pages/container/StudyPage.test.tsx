@@ -539,6 +539,22 @@ describe('keys in doubt (decisions 14, 37)', () => {
   });
 });
 
+describe('no questions to give', () => {
+  const empty = (state: 'after' | 'done') => containerData({ plan: dayPlan({ state, sessions: [], lines: [] }) });
+
+  it('after the exam: «Экзамен прошёл.», not «На сегодня всё.»', () => {
+    renderStudy(empty('after'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Экзамен прошёл.');
+    expect(screen.getByRole('link', { name: 'Проверить себя на время' })).toHaveAttribute('href', `/exams/c/${CONTAINER}/mock?s=${SUBJECT_DB}`);
+  });
+
+  it('a day that is done: «На сегодня всё.»', () => {
+    renderStudy(empty('done'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('На сегодня всё.');
+    expect(screen.queryByRole('link', { name: 'Проверить себя на время' })).toBeNull();
+  });
+});
+
 describe('the end of a session (decision 49)', () => {
   it('leads with the figure’s change, one muted paragraph, what is left today, and the next session', async () => {
     serverSays((input) => (input.item_id === 'q-plain' ? 'two_days' : 'miss'));

@@ -4,6 +4,23 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-22 — Release 61.1: to a question by its number in the studio, quicker first pages (from the commit of this entry)
+
+- **Why**: the owner, 22.12, after release 61: «продолжай дальше». The screens the first pass had not reached were opened
+  at 390×844 and 1532×734: the studio, an exam's settings, its keys, the study session, the timed check, sign-in.
+- **What**:
+  - **The studio, «Холст»**: a page of a large exam holds 240 questions, 170 screens of a phone. The line of pages has a
+    field «№ вопроса» (from 20 questions up): a number opens the question's page and shows the question at once. On a
+    phone the line stays under the app's bar. Another page also opens at once, without a scroll through all of the old one.
+  - **A study session of a passed exam** said «На сегодня всё.»; now «Экзамен прошёл.» and a link to the timed check.
+  - **Sign-in, registration, a quiz by link, a group's exam by link**: their files are asked for together with the main
+    file, not after it (`frontend/routeFiles.ts` names them in the built page, `public/theme-init.js` asks for them).
+    Local build, a slowed phone: the sign-in form at 1.19 s instead of 1.45, the quiz page at 1.7 s instead of 2.2.
+  - **The top line on a computer**: Tab goes in the order seen, the theme and then the account. «Прогресс»: one clumsy
+    sentence about cards rewritten.
+- **Checks**: the full Vitest run, the type check, the build and the CSS smoothness lint here; the studio tried on a test
+  of 960 questions at 360, 390 and 1532 px, light and dark.
+
 ## 2026-12-22 — Release 61: long pages fold, a passed exam is passed, a lecture of bare text is of use (from the commit of this entry)
 
 - **Why**: the owner, 22.12: «просмотри весь проект и улучши как считаешь нужным (удобство, функционал, перегруженность

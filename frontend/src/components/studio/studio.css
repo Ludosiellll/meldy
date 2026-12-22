@@ -375,6 +375,25 @@
 .st-pages-title::before { content: '·'; margin-right: 8px; }
 .st-pages-caret { flex: none; width: 12px; height: 12px; color: var(--sf-muted); }
 .st-pages-pick select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.st-jump { position: relative; flex: 0 1 116px; min-width: 88px; margin-left: 12px; }
+.st-jump-in {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sf-surface);
+  box-shadow: inset 0 0 0 1px var(--sf-line);
+  color: var(--sf-ink);
+  font: 500 16px/1.2 var(--ph-sans);
+  font-variant-numeric: tabular-nums;
+}
+.st-jump-in::placeholder { color: var(--sf-muted); font-size: 15px; opacity: 1; }
+.st-jump-in:focus-visible { outline: 2px solid var(--st-sel); outline-offset: 1px; }
+.st-jump-go { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 40px; border: 0; border-radius: 999px; background: none; color: var(--sf-ink); cursor: pointer; }
+.st-jump-go:focus-visible { outline: 2px solid var(--st-sel); outline-offset: -2px; }
+.st-canvas[data-device='phone'] .st-jump { margin-left: 4px; }
 .st-pagefoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 36px; scroll-margin-bottom: calc(var(--st-bottom-bar, 0px) + 8px); }
 .st-pagefoot-btn {
   display: inline-flex;
@@ -1613,6 +1632,19 @@
 .st-page[data-frame='s'] .st-tool .st-tool-word.st-preview-short,
 .st-page[data-frame='s'] .st-tool .st-tool-word.st-preview-long { display: none; }
 .st-page[data-frame='s'] .st-tool[data-tour='preview'] { width: 40px; padding: 0; justify-content: center; }
+/* The pages and «№ вопроса» stay under the app's bar: a page of an exam is a hundred screens long. */
+.st-page[data-frame='s'] .st-pages {
+  position: sticky;
+  top: var(--sf-bar-h);
+  z-index: 19;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 12px;
+  background: var(--sf-canvas);
+}
+/* No room for a stub of the page's title («Ба…»): it stands whole at the page's top. */
+.st-page[data-frame='s'] .st-pages-title { display: none; }
+.st-page[data-frame='s'] .st-canvas:has(> .st-pages) :is(.st-block, .st-field, .st-block .dv-pic-note) { scroll-margin-top: calc(var(--sf-bar-h) + 64px); }
 /* The phone's bar: the blue button takes the rest of it («Отправить» below 400 px, phone.ts sendWords). */
 .st-page[data-frame='s'] .st-phonebar { gap: 6px; padding-inline: 10px; }
 .st-page[data-frame='s'] .st-phonebar .st-send { flex: 1 1 auto; justify-content: space-between; min-width: 0; gap: 6px; padding-left: 14px; overflow: hidden; text-overflow: ellipsis; }

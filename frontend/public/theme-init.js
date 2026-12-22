@@ -164,3 +164,28 @@
     root.classList.add('sh-off');
   }
 })();
+
+/*
+ * Файлы страницы, открытой по ссылке (вход, регистрация, контрольная, экзамен группы): браузер берёт их сразу, вместе с
+ * основным файлом, а не после него. Список кладёт в <meta name="route-files"> сборка (routeFiles.ts); в разработке его нет.
+ */
+(function () {
+  try {
+    var meta = document.querySelector('meta[name="route-files"]');
+    if (!meta) return;
+    var routes = JSON.parse(meta.getAttribute('content') || '{}');
+    var route = window.location.pathname.split('/')[1];
+    var files = Object.prototype.hasOwnProperty.call(routes, route) ? routes[route] : [];
+    for (var i = 0; i < files.length; i++) {
+      var css = /\.css$/.test(files[i]);
+      var link = document.createElement('link');
+      link.rel = css ? 'preload' : 'modulepreload';
+      if (css) link.setAttribute('as', 'style');
+      link.crossOrigin = '';
+      link.href = '/' + files[i];
+      document.head.appendChild(link);
+    }
+  } catch (e) {
+    // Без подсказки файлы придут, как раньше: вслед за основным.
+  }
+})();

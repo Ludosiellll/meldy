@@ -97,7 +97,9 @@ function StudyRoom({ containerId, data, plan, offline, reload }: { containerId: 
   }
 
   if (setup.queue.length === 0) {
-    const empty = setup.only === 'errors' ? copy.ERRORS_EMPTY : setup.topic ? copy.TOPIC_EMPTY : copy.SESSION_EMPTY;
+    // The exam is over: there is no «сегодня» in its plan any more.
+    const passed = plan?.state === 'after';
+    const empty = passed && setup.only !== 'errors' && !setup.topic ? copy.AFTER_EXAM : setup.only === 'errors' ? copy.ERRORS_EMPTY : setup.topic ? copy.TOPIC_EMPTY : copy.SESSION_EMPTY;
     const title = subjectTitle(summary, setup.subjectId);
     return (
       <>
@@ -105,6 +107,11 @@ function StudyRoom({ containerId, data, plan, offline, reload }: { containerId: 
         <main className="sf-page ct-study ct-end">
           <h1 className="ct-end-h">{empty}</h1>
           <div className="ct-end-links">
+            {passed && (summary.subjects.find((entry) => entry.id === setup.subjectId)?.keyed ?? 0) > 0 ? (
+              <Link className="sf-link" to={`/exams/c/${containerId}/mock?s=${setup.subjectId}`}>
+                {copy.MOCK_LINK}
+              </Link>
+            ) : null}
             <Link className="sf-link" to={back}>
               {copy.BACK_TO_EXAM}
             </Link>

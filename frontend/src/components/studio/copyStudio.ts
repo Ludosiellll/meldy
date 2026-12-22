@@ -156,6 +156,10 @@ export const STUDIO = {
   pagePrev: 'Предыдущая страница',
   pageNext: 'Следующая страница',
   pageJump: 'Перейти на страницу',
+  /** To a question by its number, in the same bar (a page of an exam may hold 240 of them). */
+  jumpTo: '№\u00a0вопроса',
+  jumpField: (total: number) => `Номер вопроса, от 1 до ${total}`,
+  jumpGo: 'Перейти к вопросу',
   /** A page in the list of «Перейти на страницу»: its number, its title, its questions. */
   pageOption: (n: number, title: string, questions: string) => [`${n}. ${title || `Страница ${n}`}`, questions].filter(Boolean).join(' · '),
   pageQuestions: (first: number, n: number) => (n === 0 ? 'без вопросов' : n === 1 ? `вопрос ${first}` : `вопросы ${first}–${first + n - 1}`),

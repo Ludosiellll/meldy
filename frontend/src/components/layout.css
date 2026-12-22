@@ -225,7 +225,8 @@
 @media (max-width: 639px) {
   .sf-shell .sf-bar .sf-bar-right .sf-nav-cta,
   .sf-shell .sf-bar .sf-bar-right .sf-help { display: none; }
-  .sf-shell .sf-bar-right .sf-help + .sf-me-hit { margin-left: 0; }
+  .sf-shell .sf-bar-right .sf-help + .sf-me-hit,
+  .sf-shell .sf-bar-right .sf-help + .sf-theme + .sf-me-hit { margin-left: 0; }
   /* The gauge and the avatar apart: two rounds side by side read as two avatars. */
   .sf-shell .sf-bar-right { gap: 12px; }
   /* The theme button keeps its press area 2 px clear of the avatar's in the tighter line (paper.css, .sf-theme). */
@@ -255,6 +256,10 @@
    sections are grey words, the limit is the ring with its number (the words are in its tip and its name), «?» has
    no circle, and the account button closes the line, the theme left of it. The line's height is --sf-bar-h in
    paper.css: 64 px, not 76. */
+/* On a phone and a tablet the theme stands right of the account (the markup has it left, as a computer shows it). */
+@media (max-width: 1023.98px) {
+  .sf-shell .sf-bar .sf-bar-right .sf-theme { order: 1; }
+}
 @media (min-width: 1024px) {
   .sf-shell .sf-bar .sf-bar-link { height: 40px; color: var(--sf-muted); }
   .sf-shell .sf-bar .sf-bar-link[aria-current='page'] { color: var(--sf-canvas); }
@@ -264,7 +269,7 @@
   .sf-shell .sf-bar .sf-help { border-color: transparent; background: none; }
   .sf-shell .sf-bar .sf-help[aria-expanded='true'] { background: var(--sf-ink); }
   /* The avatar's circle ends on the page's edge (its press area is 4 px wider), and the menu drops under it. */
-  .sf-shell .sf-bar .sf-bar-right .sf-me-hit { order: 1; margin: 0 -4px 0 0; }
+  .sf-shell .sf-bar .sf-bar-right .sf-me-hit { margin: 0 -4px 0 0; }
   .sf-shell .sf-bar .sf-acct { right: var(--sf-g); }
   .sf-shell .sf-bar .sf-bar-right .sf-theme { margin: 0; }
   @media (hover: hover) {

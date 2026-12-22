@@ -140,6 +140,46 @@ afterEach(() => {
   }
 });
 
+describe('«№ вопроса»', () => {
+  const long = () => {
+    const items = SUBJECTS.flatMap((entry, s) =>
+      Array.from({ length: 8 }, (_, at) => item({ id: uid(s + 1, at + 1), container_id: EXAM, subject_id: entry.id, topic: null, key_source: 'manual', images: null, position: at + 1, file_no: String(at + 1), stem: `${entry.title}, вопрос ${at + 1}?`, options: ['Азот', 'Кислород'], correct: [0] })),
+    );
+    api.state.items = new Map(items.map((entry) => [entry.id, entry]));
+    const eight = [1, 2, 3, 4, 5, 6, 7, 8];
+    return { ...pagedDoc(), blocks: [...eight.map((n) => q(1, n)), pageBlock(2, 'Физиология'), ...eight.map((n) => q(2, n)), pageBlock(3, 'Гигиена'), ...eight.map((n) => q(3, n))] };
+  };
+  const go = (text: string) => {
+    const field = within(nav()).getByLabelText(STUDIO.jumpField(24));
+    fireEvent.change(field, { target: { value: text } });
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    return field as HTMLInputElement;
+  };
+
+  it('opens the page of the question and shows it at once, not by a long scroll', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    await open(long());
+    go('19');
+    await waitFor(() => expect(nav()).toHaveTextContent(STUDIO.pageOf(3, 3)));
+    expect(order()).toContain(q(3, 3).id);
+    await waitFor(() => expect(scroll.mock.contexts).toContain(frame(q(3, 3).id)));
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'instant' });
+    scroll.mockRestore();
+  });
+
+  it('a number past the last question goes to the last one and says so in the field; letters are not typed', async () => {
+    await open(long());
+    expect(go('9999').value).toBe('24');
+    await waitFor(() => expect(nav()).toHaveTextContent(STUDIO.pageOf(3, 3)));
+    expect(go('а').value).toBe('');
+  });
+
+  it('is not there for a short test', async () => {
+    await open();
+    expect(within(nav()).queryByRole('button', { name: STUDIO.jumpGo })).toBeNull();
+  });
+});
+
 describe('«Холст»: one page at a time', () => {
   it('the bar: «Страница 1 из 3», forward, back, and a jump by the list of pages (titles and questions)', async () => {
     await open();

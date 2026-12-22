@@ -31,7 +31,7 @@ import type { DocItem } from './docRun';
 import BlockMenu from './BlockMenu';
 import { STUDIO, type Panel } from './copyStudio';
 import { uiIcon } from './icons';
-import { PageBar, PageFoot, PageFull, type PageInfo } from './PageBar';
+import { JUMP_FROM, PageBar, PageFoot, PageFull, type PageInfo } from './PageBar';
 import Palette, { EntryIcon, entryLabel, paletteEntry, type PaletteEntry } from './Palette';
 import { canHover, revealBlock } from './phone';
 import Sheet from './Sheet';
@@ -390,6 +390,8 @@ const CanvasEndGap = memo(function CanvasEndGap({ index, empty }: { index: numbe
 interface FocusPlan {
   focus: string | null;
   reveal: string | null;
+  /** The block may be a hundred screens away («№ вопроса»): shown at once, not scrolled to. */
+  far?: boolean;
   late: boolean;
   /** Renders the focus may still wait for its block (a block of another page comes with the page's render). */
   tries: number;
@@ -414,7 +416,10 @@ function runPlan(plan: FocusPlan, scrollRef: RefObject<HTMLDivElement>) {
       }
     }
     // A block not on the page yet (a question still being made) is tried again at the next render.
-    if (reveal && revealBlock(root, reveal) && plan.reveal === reveal) plan.reveal = null;
+    if (reveal && revealBlock(root, reveal, plan.far) && plan.reveal === reveal) {
+      plan.reveal = null;
+      plan.far = false;
+    }
   };
   if (late) window.requestAnimationFrame(run);
   else run();
@@ -544,6 +549,9 @@ interface CanvasData {
   pages: readonly PageInfo[];
   shown: number;
   toPage: (page: number) => void;
+  /** The questions of the test, and the way to one by its number. */
+  total: number;
+  toQuestion: (number: number) => void;
   /** A block was refused on a full page (the offer of a new one), or a move or a removal (why): the line's words. */
   full: { text: string; offer: boolean } | null;
   newPage: () => void;
@@ -569,8 +577,8 @@ function CanvasBody() {
           </aside>
         )}
 
-        <section className="st-canvas" data-device={phone ? 'phone' : device} data-top={d.pages.length > 1 || (d.full !== null && !phone) ? '' : undefined} aria-label={STUDIO.canvas}>
-          {d.pages.length > 1 ? <PageBar pages={d.pages} shown={d.shown} onPage={d.toPage} /> : null}
+        <section className="st-canvas" data-device={phone ? 'phone' : device} data-top={d.pages.length > 1 || d.total >= JUMP_FROM || (d.full !== null && !phone) ? '' : undefined} aria-label={STUDIO.canvas}>
+          <PageBar pages={d.pages} shown={d.shown} onPage={d.toPage} total={d.total} onQuestion={d.toQuestion} />
           {d.full && !phone ? <PageFull text={d.full.text} toast={false} onNew={d.full.offer ? d.newPage : undefined} onClose={d.closeFull} /> : null}
           <div className="st-frame" data-device={phone ? 'fluid' : device}>
             <div
@@ -783,8 +791,10 @@ export default function Workspace({
     const root = scrollRef.current;
     if (!root) return;
     if (phone) {
-      const top = root.getBoundingClientRect().top + window.scrollY - 80;
-      if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top) });
+      // Under the app's bar and the pages' own, which stays in view on a phone.
+      const bar = root.closest('.st-canvas')?.querySelector<HTMLElement>('.st-pages')?.offsetHeight ?? 0;
+      const top = root.getBoundingClientRect().top + window.scrollY - (bar ? 60 + bar : 80);
+      if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' as ScrollBehavior });
     } else root.scrollTop = 0;
   }, [shown, phone, store]);
 
@@ -1391,7 +1401,18 @@ export default function Workspace({
     [onGenerate, onPaletteOpen, phone],
   );
   const toPage = useEvent((next: number) => {
+    agent.current.reveal = null;
     if (next !== shown && next >= 0 && next < ranges.length) onPage?.(next);
+  });
+  /** «№ вопроса»: the question is chosen (its page comes with it, StudioPage may ask about an open editor first). */
+  const toQuestion = useEvent((number: number) => {
+    for (const [id, n] of numbers) {
+      if (n !== number) continue;
+      agent.current.far = true;
+      onSelect(id);
+      revealNew(id);
+      return;
+    }
   });
   /** «Начать новую страницу»: after the full page; the new page is shown, its «Новая страница» chosen. */
   const takeNewPage = useEvent(() => {
@@ -1440,6 +1461,8 @@ export default function Workspace({
     pages,
     shown,
     toPage,
+    total: numbers.size,
+    toQuestion,
     full: studio.fullAt !== null ? { text: STUDIO.pageFull, offer: true } : studio.pageNote ? { text: studio.pageNote, offer: false } : null,
     newPage: takeNewPage,
     closeFull: studio.clearFull,
