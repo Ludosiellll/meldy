@@ -9,7 +9,7 @@ import LiveTranscript from '../components/oral/LiveTranscript';
 import MicLevel from '../components/oral/MicLevel';
 import { seedFrom } from '../components/marks';
 import { forgetTTSFailures, isTTSReady, playTTS, prefetchTTS, prefetchTTSInOrder, stopTTS, type VoiceRole } from '../utils/tts';
-import { TUTOR_BUSY_MESSAGE, TUTOR_LOAD_FAILED_MESSAGE, isTutorApiError, startTutor, tutorTurn, type TutorTurnBody } from '../api/tutor';
+import { TUTOR_BUSY_MESSAGE, TUTOR_LOAD_FAILED_MESSAGE, TUTOR_NO_CARDS_MESSAGE, isTutorApiError, startTutor, tutorTurn, type TutorTurnBody } from '../api/tutor';
 import {
   BACK_LINE,
   FILLER_LINE,
@@ -950,6 +950,21 @@ function TalkRoom({ materialId }: { materialId: string }) {
         <p className="or-message or-message-muted" role="status">
           Загружаем лекцию…
         </p>
+      );
+    } else if (state.phase === 'load_error' && state.loadError === TUTOR_NO_CARDS_MESSAGE) {
+      // A lecture without cards (saved as text, or analysed without them): the lecture's page makes them.
+      body = (
+        <div className="or-state">
+          <h1 className="or-state-title">Сначала нужны карточки</h1>
+          <p className="or-state-text" role="alert">
+            {glue('Meldy спрашивает по карточкам лекции, а у этой их пока нет. Сделать их можно на странице лекции.')}
+          </p>
+          <div className="or-acts">
+            <Link className="sf-primary" to={back} data-anchor="">
+              Сделать карточки
+            </Link>
+          </div>
+        </div>
       );
     } else if (state.phase === 'load_error') {
       body = (

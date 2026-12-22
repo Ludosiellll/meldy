@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import Analytics, { ledgerFoot, ledgerFootParts, mappingDateText, SETTLE_WAIT } from './Analytics';
+import Analytics, { ledgerFoot, ledgerFootParts, mappingDateText, splitExams, SETTLE_WAIT } from './Analytics';
 import { danglingControls } from '../test/a11y';
 import { PHONE_QUERY } from '../lib/usePhone';
 import { ContainerApiError } from '../api/containers';
@@ -179,7 +179,6 @@ describe('Progress page', () => {
       'Повторения на неделю',
       'Что подтянуть',
       'Экзамены',
-      'Карта знаний',
       'Лекции',
       'Занятия по дням',
     ]);
@@ -187,14 +186,10 @@ describe('Progress page', () => {
     expect(screen.queryByRole('link', { name: 'Оценки из зачётки' })).toBeNull();
   });
 
-  it('opens the knowledge map from its own card: what the map shows, and one button', async () => {
+  it('opens the knowledge map from one row that says what the map shows', async () => {
     renderProgress();
-    const section = (await screen.findByRole('heading', { level: 2, name: 'Карта знаний' })).closest('section') as HTMLElement;
-    expect(within(section).getByText(/понятия, которые встречаются в нескольких лекциях/)).toBeInTheDocument();
-    expect(within(section).getByText(/какие вопросы экзамена в ней есть/)).toBeInTheDocument();
-    expect(within(section).getByRole('link', { name: 'Открыть карту знаний' })).toHaveAttribute('href', '/knowledge-map');
-    // The picture says nothing a screen reader needs.
-    expect(section.querySelector('.pg-map-art')).toHaveAttribute('aria-hidden', 'true');
+    await screen.findByRole('heading', { level: 2, name: 'Лекции' });
+    expect(screen.getByRole('link', { name: /^Карта знаний:\s*ваши лекции, общие для них понятия и вопросы экзамена$/ })).toHaveAttribute('href', '/knowledge-map');
   });
 
   it('calls the lectures section by the menu’s word: «Все лекции», not «Библиотека»', async () => {
@@ -483,14 +478,14 @@ describe('Progress sources', () => {
 
   it('sums the activity of a day and labels the chart', async () => {
     const key = todayKey();
-    setTable('study_sessions', () => ({ data: [{ date: key, cards_reviewed: 3 }, { date: key, cards_reviewed: 4 }] }));
+    setTable('study_sessions', () => ({ data: [{ date: key, cards_reviewed: 3 }, { date: key, cards_reviewed: 4 }, { date: '2026-10-02', cards_reviewed: 1 }] }));
     renderProgress();
 
     expect(await screen.findByRole('heading', { name: 'Занятия по дням' })).toBeInTheDocument();
     expect(screen.getByText(/^Ответы на карточки по дням; больше всего 7 — /)).toBeInTheDocument();
     // Today's cards (3 October) and the two demo tests (2 and 3 October): two days of study, both in a row
     // (a day with a test is a day of study for the streak too).
-    expect(screen.getByText('За 30 дней: 7 ответов на карточки, 2 самопроверки, занятия в 2 из 30 дней, сейчас 2 дня подряд.')).toBeInTheDocument();
+    expect(screen.getByText('За 30 дней: 8 ответов на карточки, 2 самопроверки, занятия в 2 из 30 дней, сейчас 2 дня подряд.')).toBeInTheDocument();
     expect(screen.getByText('сегодня')).toBeInTheDocument();
   });
 
@@ -506,10 +501,10 @@ describe('Progress sources', () => {
   });
 
   it('stacks the answers to cards and to tickets of a day and names both', async () => {
-    setTable('study_sessions', () => ({ data: [{ date: todayKey(), cards_reviewed: 5 }] }));
+    setTable('study_sessions', () => ({ data: [{ date: todayKey(), cards_reviewed: 5 }, { date: '2026-10-02', cards_reviewed: 1 }] }));
     setJournal([...demoJournal, examAnswer('a'.repeat(32), '2026-10-03', true, 't1')], []);
     renderProgress();
-    expect(await screen.findByText('За 30 дней: 5 ответов на карточки, 1 ответ на билеты, занятия в 1 из 30 дней, сейчас 1 день подряд.')).toBeInTheDocument();
+    expect(await screen.findByText('За 30 дней: 6 ответов на карточки, 1 ответ на билеты, занятия в 2 из 30 дней, сейчас 2 дня подряд.')).toBeInTheDocument();
     expect(screen.getByText(/^Ответы на карточки и билеты по дням; больше всего 6 — /)).toBeInTheDocument();
     const today = document.querySelectorAll('.sf-bars-day')[29];
     expect(today.querySelector('.sf-bars-val')?.textContent).toBe('6');
@@ -568,7 +563,7 @@ describe('Progress sources', () => {
     const todo = await screen.findByRole('heading', { name: 'Что подтянуть' });
     expect(screen.getByRole('region', { name: 'Сводка' })).toBeInTheDocument();
     expect(todo.compareDocumentPosition(screen.getByRole('heading', { name: 'Экзамены' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Карта знаний' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Карта знаний/ })).toBeInTheDocument();
   });
 
   it('names only what happened in 30 days and draws no empty axis', async () => {
@@ -709,7 +704,7 @@ describe('Progress sources', () => {
 
     const row = (await screen.findByRole('link', { name: 'Макроэкономика' })).closest('li')!;
     expect(
-      within(row).getByText(/^Есть в ваших лекциях 1 из 3 · частично 0 · нет 0 · только по словам 1 · не сверено 1\. Сверка с лекциями от 30 сентября, \d{1,2}:\d{2}\.$/),
+      within(row).getByText(/^Есть в ваших лекциях 1 из 3 · только по словам 1 · не сверено 1\. Сверка с лекциями от 30 сентября, \d{1,2}:\d{2}\.$/),
     ).toBeInTheDocument();
   });
 
@@ -748,7 +743,7 @@ describe('Progress sources', () => {
     expect(row.querySelectorAll('.sf-ledger-fig')).toHaveLength(1);
     expect(within(row).queryByText('билетов, где подтверждены оба вопроса')).toBeNull();
     expect((row.querySelector('.sf-ledger-foot')?.textContent ?? '').replace(/ /g, ' ')).toBe(
-      'Ответ полный, ещё не выучено — 0, ответ неполный — 1. В 0 % билетов выучены оба вопроса. Пока мало ответов, чтобы сравнить их с вашими отметками «знаю».',
+      'Ответ полный, ещё не выучено — 0, ответ неполный — 1. В 0 % билетов выучены оба вопроса.',
     );
     expect(row.textContent).not.toMatch(/зачт[её]н|засчит|вслух/i);
     expect(db.fetchQuestionEvents).toHaveBeenCalledWith([a, b, c]);
@@ -964,8 +959,9 @@ describe('what a phone leaves out of an exam card (marked, on every size)', () =
     expect(row.querySelector('.pg-exam-since')?.textContent).toBe(' · ответы на билеты с 1 октября');
     expect(within(row).getByText(/^Есть в ваших лекциях 2 из 3/)).toHaveAttribute('data-mapped');
     const foot = row.querySelector('.sf-ledger-foot') as HTMLElement;
-    expect(foot.querySelector('[data-empty]')?.textContent).toBe(' Пока мало ответов, чтобы сравнить их с вашими отметками «знаю».');
-    expect(foot.textContent).toBe(ledgerFoot({ ...ledgerInput(), confirmedTickets: null, perTicket: 2 }));
+    // «Пока мало ответов…» under every exam repeated itself: the line comes when there is something to compare.
+    expect(foot.textContent).not.toMatch(/Пока мало ответов/);
+    expect(ledgerFoot({ ...ledgerInput(), confirmedTickets: null, perTicket: 2 }).startsWith(foot.textContent ?? '-')).toBe(true);
   });
 
   it('keeps a list that was never mapped in sight', async () => {
@@ -1013,7 +1009,7 @@ describe('the days of study', () => {
   });
 
   it('keeps the screen readers’ table in a box that takes no room (it stretched the page by its 30 rows)', async () => {
-    setTable('study_sessions', () => ({ data: [{ date: todayKey(), cards_reviewed: 3 }] }));
+    setTable('study_sessions', () => ({ data: [{ date: todayKey(), cards_reviewed: 3 }, { date: '2026-10-02', cards_reviewed: 1 }] }));
     renderProgress();
     await screen.findByText(/^Ответы на карточки по дням/);
     const table = screen.getByRole('table', { name: 'Ответов по дням' });
@@ -1173,5 +1169,61 @@ describe('the exam container’s answers in the week and in the days of study (u
     answerDays.fetch.mockResolvedValue(['2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03'].map((local_date) => ({ local_date, answers: 10 })));
     renderProgress();
     expect(await screen.findByText(/^За 30 дней: 40 ответов на вопросы экзаменов, занятия в 4 из 30 дней, сейчас 4 дня подряд\.$/)).toBeInTheDocument();
+  });
+});
+
+describe('what only takes room is one tap away', () => {
+  const day = (date: string | null, answered = false) => ({ date, answered });
+
+  it('folds the exams that passed more than a week ago and the ones nobody has answered', () => {
+    const rows = [day('2026-10-15'), day('2026-09-30', true), day(null, true), day('2026-09-10', true), day(null), day(null)];
+    const split = splitExams(rows, (row) => row, '2026-10-03');
+    expect(split.shown).toEqual(rows.slice(0, 3));
+    expect(split.folded).toEqual(rows.slice(3));
+    expect([split.past, split.untouched]).toEqual([1, 2]);
+  });
+
+  it('keeps one new exam in sight, and one exam when all of them passed', () => {
+    expect(splitExams([day(null), day('2026-10-15')], (row) => row, '2026-10-03').folded).toEqual([]);
+    const past = [day('2026-06-01', true), day('2026-01-10', true)];
+    expect(splitExams(past, (row) => row, '2026-10-03').shown).toEqual([past[0]]);
+    expect(splitExams([], (row: { date: null; answered: boolean }) => row, '2026-10-03').shown).toEqual([]);
+  });
+
+  it('puts them under one line that says why, with their cards inside', async () => {
+    setTable('exams', () => ({
+      data: [
+        { id: 'e1', title: 'Макроэкономика', kind: 'exam', exam_date: '2026-10-15' },
+        { id: 'e2', title: 'История', kind: 'exam', exam_date: '2026-06-01' },
+        { id: 'e3', title: 'Физика', kind: 'exam', exam_date: null },
+        { id: 'e4', title: 'Химия', kind: 'exam', exam_date: null },
+      ],
+    }));
+    renderProgress();
+    const summary = await screen.findByText(/^Ещё 3 экзамена/);
+    expect(plain(summary.textContent)).toBe('Ещё 3 экзамена: 1 прошёл, 2 без ответов');
+    const fold = summary.closest('details') as HTMLElement;
+    expect(fold).not.toHaveAttribute('open');
+    expect(within(fold).getAllByRole('link', { hidden: true }).map((link) => link.textContent)).toEqual(expect.arrayContaining(['История', 'Физика', 'Химия']));
+    expect(fold.contains(screen.getByRole('link', { name: 'Макроэкономика' }))).toBe(false);
+  });
+
+  it('shows the first five lectures and folds the rest', async () => {
+    setTable('materials', () => ({
+      data: Array.from({ length: 9 }, (_, i) => ({
+        id: `m${i + 1}`,
+        title: `Лекция ${i + 1}`,
+        subject: null,
+        created_at: '2026-09-01T10:00:00Z',
+        text_only: null,
+        flashcards_json: [{ question: `В ${i}?`, answer: 'О' }],
+        quiz: null,
+      })),
+    }));
+    renderProgress();
+    const summary = await screen.findByText(/^Ещё 4 лекции$/);
+    const section = summary.closest('section') as HTMLElement;
+    expect(section.querySelectorAll('.pg-lectures')[0].children).toHaveLength(5);
+    expect((summary.closest('details') as HTMLElement).querySelectorAll('.pg-lec')).toHaveLength(4);
   });
 });

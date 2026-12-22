@@ -93,7 +93,7 @@
 .dark .pg-keys i[data-s='learning'],
 .dark .pg-state i[data-s='hit'],
 .dark .pg-keys i[data-s='hit'] { background: var(--sf-accent-fg); }
-.pg-keys { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 21px; color: var(--sf-ink); font-variant-numeric: tabular-nums; }
+.pg-keys { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 21px; color: var(--sf-ink); font-variant-numeric: tabular-nums; }
 .pg-keys li { display: flex; align-items: center; gap: 10px; }
 .pg-keys i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 
@@ -190,6 +190,11 @@
 .pg .sf-ledger-cap { max-width: 12em; margin-top: 8px; font-size: 15px; line-height: 21px; }
 .pg .sf-ledger-foot { font-size: 15px; line-height: 22px; text-wrap: pretty; }
 
+@media (min-width: 640px) {
+  .pg-foot-counts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pg .sf-ledger-foot:has(> .pg-foot-counts:only-child) { position: absolute; }
+}
+
 .pg-ready {
   grid-column: 1 / -1;
   display: grid;
@@ -200,7 +205,7 @@
   background: var(--sf-accent-soft);
 }
 .pg-dots { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 8px; max-width: 640px; }
-.pg-dots[data-many] { grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 6px; max-width: none; }
+.pg-dots[data-many] { grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 6px; max-width: none; }
 .pg-dots i,
 .pg-legend i { display: block; aspect-ratio: 1; border-radius: 50%; }
 .pg-dots i[data-r='confirmed'],
@@ -225,8 +230,8 @@
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .8fr) 10rem;
   align-items: center;
   gap: 12px 28px;
-  min-height: 84px;
-  padding: 14px 16px;
+  min-height: 72px;
+  padding: 12px 16px;
   border-radius: 24px;
 }
 .pg-lec + .pg-lec { box-shadow: 0 -1px 0 var(--sf-line); }
@@ -238,6 +243,8 @@
 .pg-lec-meta { font-size: 14px; line-height: 20px; color: var(--sf-muted); }
 .pg-lec-cards { display: grid; gap: 6px; min-width: 0; }
 .pg-lec-cards .pg-state { margin-top: 0; height: 8px; }
+/* All the cards are new: a grey bar says nothing its line does not. */
+.pg-lec-cards .pg-state[data-fresh] { display: none; }
 .pg-lec-cap { font-size: 14px; line-height: 20px; color: var(--sf-muted); font-variant-numeric: tabular-nums; }
 .pg-lec-origin { margin-top: -4px; }
 .pg-lec-recall { display: grid; gap: 2px; min-width: 0; }
@@ -259,8 +266,10 @@
 }
 .pg-done::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--m-green); }
 
-.pg-textonly { margin-top: 14px; }
-.pg-textonly summary {
+.pg-fold { margin-top: 14px; }
+.pg-fold > .sf-ledger,
+.pg-fold > .pg-lectures { margin-top: 10px; }
+.pg-fold summary {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -274,9 +283,9 @@
   cursor: pointer;
   list-style: none;
 }
-.pg-textonly summary::-webkit-details-marker { display: none; }
-.pg-textonly summary:focus-visible { outline: 2px solid var(--ph-focus, var(--sf-accent-fg)); outline-offset: 3px; }
-.pg-textonly[open] summary { margin-bottom: 10px; }
+.pg-fold summary::-webkit-details-marker { display: none; }
+.pg-fold summary:focus-visible { outline: 2px solid var(--ph-focus, var(--sf-accent-fg)); outline-offset: 3px; }
+.pg-fold[open] summary { margin-bottom: 10px; }
 .pg-textonly ul { display: grid; gap: 4px; margin: 10px 0 0; padding: 0 0 0 4px; list-style: none; font-size: 15px; line-height: 22px; }
 
 /* ---------------------------------------------------------------- days of study */
@@ -337,46 +346,6 @@
 .pg-how-text { max-width: 48em; margin: 8px 0 0; font-size: 15px; line-height: 23px; color: var(--sf-muted); }
 .pg-how-text p { margin: 0 0 10px; text-wrap: pretty; }
 
-/* ---------------------------------------------------------------- the knowledge map */
-/* The way into the map: a small sky panel with two concepts over three lectures, the words, one pill. */
-.pg-map { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px 36px; align-items: center; padding: 14px 32px 14px 14px; }
-.pg-map-art {
-  position: relative;
-  height: 172px;
-  overflow: hidden;
-  border-radius: 26px;
-  background: linear-gradient(160deg, #c9dcfa 0%, #a9c8f7 100%);
-}
-.dark .pg-map-art { background: linear-gradient(160deg, #22355a 0%, #1a2a47 100%); }
-/* The lines are drawn on the art's own box (172 px high everywhere), so they meet the pills and cards. */
-.pg-map-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pg-map-lines path { fill: none; stroke: #10295a; stroke-width: 1.6; stroke-linecap: round; opacity: .45; vector-effect: non-scaling-stroke; }
-.dark .pg-map-lines path { stroke: #a9c8f7; }
-.pg-map-pill {
-  position: absolute;
-  top: 30px;
-  width: 64px;
-  height: 22px;
-  margin-left: -32px;
-  border-radius: 999px;
-  background: #10295a;
-}
-.pg-map-lec {
-  position: absolute;
-  top: 100px;
-  width: 64px;
-  height: 46px;
-  margin-left: -32px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 10px 22px -14px rgba(16, 41, 90, .6);
-}
-.dark .pg-map-pill { background: #a9c8f7; }
-.dark .pg-map-lec { background: #e8effc; }
-.pg-map-body { padding: 18px 0; }
-.pg-map-text { max-width: 40em; margin: 0; font-size: 17px; line-height: 1.5; color: var(--sf-ink); text-wrap: pretty; }
-.pg-map-go { margin-top: 20px; }
-
 /* ---------------------------------------------------------------- narrower screens */
 @media (max-width: 1279px) {
   /* Three tiles stay in one row down to 880 px (they used to fall into 2 + 1 at 1024). */
@@ -425,9 +394,6 @@
   .pg-todo-row { grid-template-columns: 10px minmax(0, 1fr); padding: 14px 14px 14px 16px; gap: 8px 12px; }
   .pg-todo-row .pg-act { grid-column: 2; justify-self: start; }
   .pg-todo-t { font-size: 16px; }
-  .pg-map { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 10px 24px; }
-  .pg-map-body { padding: 14px 12px 0; }
-  .pg-map-text { font-size: 16px; }
 }
 @media (max-width: 639px) {
   .pg-sec { margin-top: 44px; }
@@ -517,15 +483,13 @@
   .pg .sf-ledger-name { font-size: 21px; }
   .pg-exam-since,
   .pg .sf-ledger-meta[data-mapped],
-  .pg-ready,
-  .pg .sf-ledger-foot [data-empty] { display: none; }
+  .pg-ready { display: none; }
   .pg .sf-ledger-figs > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
   .pg .sf-ledger-fig { font-size: 30px; line-height: 38px; }
   .pg .sf-ledger-fig .sf-of { font-size: 19px; }
   .pg .sf-ledger-cap { max-width: none; margin-top: 0; }
-  /* A lecture: the bar only when it shows more than «all new»; where its cards came from is on the lecture's page. */
+  /* A lecture: where its cards came from is on the lecture's page. */
   .pg-lec { gap: 6px; padding: 14px 10px 10px; border-radius: 0; }
-  .pg-lec-cards .pg-state[data-fresh],
   .pg-lec-origin { display: none; }
 }
 

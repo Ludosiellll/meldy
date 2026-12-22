@@ -161,6 +161,11 @@
 }
 .md-group-head { display: grid; gap: 4px; padding: 20px 26px 8px 26px; }
 .md-group-q { margin: 0; font-size: 18px; line-height: 26px; font-weight: 500; letter-spacing: -.012em; color: var(--sf-ink); overflow-wrap: anywhere; text-wrap: pretty; }
+/* A long exam question stands in three lines until «Вопрос целиком» (MistakeDiary.tsx GroupQuestion). */
+.md-group-q[data-clamp] { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.md-whole { justify-self: start; }
+.md-more .md-text { margin: 0; }
+.md-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 20px; }
 .md-group .md-meta { margin: 0; }
 .md-nowrap { white-space: nowrap; }
 .md-points { margin: 0; padding: 0 0 6px; list-style: none; }
@@ -317,6 +322,8 @@
   .md-group { border-radius: 24px; }
   .md-group-head { padding: 16px 16px 6px 18px; }
   .md-group-q { font-size: 17px; line-height: 24px; }
+  .md-more .sf-secondary { flex: 1 1 100%; }
+  .md-more .md-text { flex: 1 1 100%; text-align: center; }
   .md-group .md-row { padding-top: 12px; padding-bottom: 12px; }
   .md-group .md-q { font-size: 16px; line-height: 24px; }
   :where(.md) .md-row > .md-dot[data-tone='open'] { display: none; }

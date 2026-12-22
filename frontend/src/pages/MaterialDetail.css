@@ -423,6 +423,10 @@ html[data-stage] .md-crumb { display: none; }
   .md-toolbar { gap: 12px; margin-top: 16px; }
   :where(.md-page) .md-acts { order: -1; width: 100%; flex-wrap: nowrap; gap: 8px; }
   :where(.md-page) .md-acts:not(:has(.md-talk)) { justify-content: flex-end; }
+  /* «⋯» alone (a lecture without cards has no «Поговорить о лекции»): it stands at the end of the meta line, not on an
+     empty row of its own. */
+  .md-page[data-lone] .md-toolbar { margin-top: -34px; }
+  .md-page[data-lone] .md-meta { padding-right: 60px; }
   /* The panel under the one row: the results' notes and the white sheet come closer. */
   .md-panel .rp-head { padding-top: 14px; }
   .md-panel .rp-body { padding-top: 16px; }

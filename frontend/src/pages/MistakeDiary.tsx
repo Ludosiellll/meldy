@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useUrlState } from '../lib/urlState';
 import { CheckCircle2, RefreshCw, Trash2, ChevronDown } from 'lucide-react';
@@ -158,6 +158,53 @@ function MistakeItem({ mistake, point, withDate, expanded, onToggle, onResolve, 
   );
 }
 
+/** How many mistakes a long diary shows at a time (whole questions: a ticket's points stay together). */
+export const DIARY_STEP = 10;
+
+/** How many entries hold the first `limit` mistakes; all of them when only a mistake or two would be left. */
+export function entriesFor(sizes: readonly number[], limit: number): number {
+  let rows = 0;
+  let shown = 0;
+  while (shown < sizes.length && rows < limit) {
+    rows += sizes[shown];
+    shown += 1;
+  }
+  const left = sizes.slice(shown).reduce((sum, size) => sum + size, 0);
+  return left <= 2 ? sizes.length : shown;
+}
+
+/**
+ * A ticket's question over its points. An exam's question can be a paragraph (seven lines on a phone), so it stands in
+ * three lines and opens whole; one that fits has no button.
+ */
+function GroupQuestion({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [whole, setWhole] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || whole) return undefined;
+    const measure = () => setLong(element.scrollHeight > element.clientHeight + 2);
+    measure();
+    window.addEventListener('resize', measure);
+    // The question's own font can come after the first draw and change where the lines break.
+    void document.fonts?.ready.then(measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [text, whole]);
+  return (
+    <>
+      <p ref={ref} className="md-group-q" data-clamp={whole ? undefined : ''}>
+        {text}
+      </p>
+      {long ? (
+        <button type="button" className="sf-link md-whole" data-muted="" aria-expanded={whole} onClick={() => setWhole((open) => !open)}>
+          {whole ? 'Свернуть вопрос' : 'Вопрос целиком'}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 const RESOLVE_FAILED = 'Не удалось отметить ошибку. Проверьте соединение и попробуйте ещё раз.';
 const DELETE_FAILED = 'Не удалось удалить ошибку. Проверьте соединение и попробуйте ещё раз.';
 const MISTAKE_FILTERS = ['all', 'open', 'resolved'] as const;
@@ -186,6 +233,10 @@ export default function MistakeDiary() {
   // The filter lives in the address (?filter=open | resolved; lib/urlState.ts): a reload and «Назад» keep it.
   const [filter, setFilter] = useUrlState<'all' | 'open' | 'resolved'>('filter', 'all', MISTAKE_FILTERS);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  /** How many mistakes the list shows; «Показать ещё» adds DIARY_STEP, another filter starts over. */
+  const [limit, setLimit] = useState(DIARY_STEP);
+  useEffect(() => setLimit(DIARY_STEP), [filter]);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const { playFlipSound, playSuccessSound, playErrorSound } = useSound();
 
@@ -468,6 +519,17 @@ export default function MistakeDiary() {
     return true;
   });
 
+  const entries = groupMistakes(filtered);
+  const sizes = entries.map((entry) => (entry.kind === 'single' ? 1 : entry.items.length));
+  const shownEntries = entriesFor(sizes, limit);
+  const shownRows = sizes.slice(0, shownEntries).reduce((sum, size) => sum + size, 0);
+  const showMore = () => {
+    const from = shownEntries;
+    setLimit(shownRows + DIARY_STEP);
+    // The button moves down or goes: the focus goes to the first of the new rows.
+    requestAnimationFrame(() => listRef.current?.children[from]?.querySelector<HTMLElement>('.md-row')?.focus({ preventScroll: true }));
+  };
+
   const openCount = mistakes.filter(m => !m.is_resolved).length;
   const resolvedCount = mistakes.filter(m => m.is_resolved).length;
 
@@ -720,8 +782,9 @@ export default function MistakeDiary() {
               </div>
             )
           ) : (
-            <ul className="md-list">
-              {groupMistakes(filtered).map((entry) => {
+            <>
+            <ul className="md-list" ref={listRef}>
+              {entries.slice(0, shownEntries).map((entry) => {
                 const itemProps = (mistake: Mistake) => ({
                   mistake,
                   expanded: expandedId === mistake.id,
@@ -751,7 +814,7 @@ export default function MistakeDiary() {
                 return (
                   <li key={entry.key} className="md-group">
                     <div className="md-group-head">
-                      <p className="md-group-q">{entry.question}</p>
+                      <GroupQuestion text={entry.question} />
                       <p className="md-meta">
                         {lead}
                         {lead && tail ? ' · ' : ''}
@@ -767,6 +830,17 @@ export default function MistakeDiary() {
                 );
               })}
             </ul>
+            {shownEntries < entries.length ? (
+              <div className="md-more">
+                <button type="button" className="sf-secondary" onClick={showMore}>
+                  Показать ещё
+                </button>
+                <p className="md-text">
+                  Показано {shownRows} из {filtered.length}
+                </p>
+              </div>
+            ) : null}
+            </>
           )}
         </>
       )}

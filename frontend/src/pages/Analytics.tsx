@@ -73,8 +73,12 @@ const PAGE_SIZE = 1000;
 const ACTIVITY_DAYS = 30;
 /** The days of study are read 60 days back: a run of days in a row can be longer than the 30 days drawn. */
 const studySince = (): string => shiftDateKey(localDateKey(), -(2 * ACTIVITY_DAYS));
-/** A phone draws «Занятия по дням» as columns from this many days with answers; fewer, the sentence says it all. */
+/**
+ * «Занятия по дням» are drawn as columns from this many days with answers (a phone and a computer); fewer, the sentence
+ * says it all.
+ */
 export const PHONE_BAR_DAYS = 5;
+const BAR_DAYS = 2;
 /** Card answers of the journal: the 30 days of the share, with a margin for the time zone. */
 const JOURNAL_DAYS = 32;
 const LOADING_LINE_MS = 300;
@@ -372,7 +376,9 @@ export function ledgerFoot(exam: Pick<ExamBlock, 'summary' | 'confidence' | 'con
 function coverageLine(exam: ExamBlock): string {
   if (exam.total === 0) return 'Вопросов в списке пока нет.';
   if (exam.coverage.unmapped >= exam.total) return 'Сверки с лекциями ещё не было.';
-  const parts = [`Есть в ваших лекциях ${exam.coverage.full} из ${exam.total}`, `частично ${exam.coverage.partial}`, `нет ${exam.coverage.none}`];
+  const parts = [`Есть в ваших лекциях ${exam.coverage.full} из ${exam.total}`];
+  if (exam.coverage.partial > 0) parts.push(`частично ${exam.coverage.partial}`);
+  if (exam.coverage.none > 0) parts.push(`нет ${exam.coverage.none}`);
   if (exam.coverage.unverified > 0) parts.push(`только по словам ${exam.coverage.unverified}`);
   if (exam.coverage.unmapped > 0) parts.push(`не сверено ${exam.coverage.unmapped}`);
   const date = mappingDateText(exam.mappedAt);
@@ -408,6 +414,8 @@ function Quiet({ children }: { children: ReactNode }) {
   return <p className="pg-quiet">{children}</p>;
 }
 
+const hasAnswers = (exam: Pick<ExamBlock, 'summary'>) => exam.summary.confirmed + exam.summary.once + exam.summary.notPassed > 0;
+
 const NO_CONTAINERS: OverviewContainer[] = [];
 const NO_EXAMS: ExamBlock[] = [];
 
@@ -431,6 +439,37 @@ function examOrder(oral: ExamBlock[], containers: OverviewContainer[], today: st
     return a.index - b.index;
   });
   return keyed.map((entry) => entry.row);
+}
+
+/** An exam that passed longer ago than this goes under the folded line; last week's result is still looked at. */
+const PAST_SHOWN_DAYS = 7;
+
+/**
+ * The exams with something to show now, and those that only take room (4.6 screens of a phone, 22.12): passed more than
+ * a week ago, or without a date and without a single answer. The second kind folds from two of them: one new exam is
+ * what its owner came to see. Whatever happens, one exam stays on the page.
+ */
+export function splitExams<T>(rows: readonly T[], of: (row: T) => { date: string | null; answered: boolean }, today: string) {
+  const longAgo = shiftDateKey(today, -PAST_SHOWN_DAYS);
+  const isPast = (row: T) => {
+    const { date } = of(row);
+    return date !== null && date < longAgo;
+  };
+  const isUntouched = (row: T) => {
+    const { date, answered } = of(row);
+    return date === null && !answered;
+  };
+  const foldUntouched = rows.filter(isUntouched).length > 1;
+  let shown = rows.filter((row) => !isPast(row) && !(foldUntouched && isUntouched(row)));
+  if (shown.length === 0) shown = rows.slice(0, 1);
+  const folded = rows.filter((row) => !shown.includes(row));
+  return { shown, folded, past: folded.filter(isPast).length, untouched: folded.filter(isUntouched).length };
+}
+
+/** «Ещё 7 экзаменов: 3 прошли, 4 без ответов». */
+function foldedExamsLine({ folded, past, untouched }: { folded: readonly unknown[]; past: number; untouched: number }): string {
+  const why = [past > 0 ? `${past} ${pluralRu(past, ['прошёл', 'прошли', 'прошли'])}` : '', untouched > 0 ? `${untouched} без ответов` : ''].filter(Boolean);
+  return typeset(`Ещё ${count(folded.length, ['экзамен', 'экзамена', 'экзаменов'])}: ${why.join(', ')}`);
 }
 
 /**
@@ -466,45 +505,16 @@ function ContainerLedgerRow({ container, questions, phone }: { container: Overvi
 }
 
 /**
- * The way into the knowledge map, which lives in «Прогресс» (the exam sheet links to it too): what
- * the map shows, in words, and one button. The picture is decoration: two concepts over three lectures.
+ * The way into the knowledge map, which lives in «Прогресс» (the exam sheet links to it too): one link row with its name,
+ * what it shows in a few words and the arrow. A computer had a card with a picture and a paragraph (260 px); the map
+ * itself shows both.
  */
-function KnowledgeMapCard() {
-  return (
-    <div className="pg-card pg-map">
-      <div className="pg-map-art" aria-hidden="true">
-        <svg className="pg-map-lines" viewBox="0 0 240 172" preserveAspectRatio="none">
-          <path d="M80 52 C 80 78, 40 74, 40 100" />
-          <path d="M80 52 C 80 78, 120 74, 120 100" />
-          <path d="M160 52 C 160 78, 120 74, 120 100" />
-          <path d="M160 52 C 160 78, 200 74, 200 100" />
-        </svg>
-        <i className="pg-map-pill" style={{ left: '33.3%' }} />
-        <i className="pg-map-pill" style={{ left: '66.7%' }} />
-        <b className="pg-map-lec" style={{ left: '16.7%' }} />
-        <b className="pg-map-lec" style={{ left: '50%' }} />
-        <b className="pg-map-lec" style={{ left: '83.3%' }} />
-      </div>
-      <div className="pg-map-body">
-        <p className="pg-map-text">
-          Ваши лекции по порядку, а между ними — понятия, которые встречаются в нескольких лекциях. На каждой лекции видно, какие
-          вопросы экзамена в ней есть и как вы на них отвечали.
-        </p>
-        <Link className="sf-secondary pg-map-go" to="/knowledge-map">
-          Открыть карту знаний
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-/** On a phone the way into the map is one link row: its name, what it shows in a few words, the arrow. */
-function KnowledgeMapRow() {
+function KnowledgeMapRow({ phone }: { phone: boolean }) {
   return (
     <Link className="pg-maprow" to="/knowledge-map">
       <span className="pg-maprow-t">Карта знаний</span>
       <span className="sr-only">: </span>
-      <span className="pg-maprow-d">лекции и понятия</span>
+      <span className="pg-maprow-d">{phone ? 'лекции и понятия' : 'ваши лекции, общие для них понятия и вопросы экзамена'}</span>
       <span className="pg-maprow-go" aria-hidden="true">
         →
       </span>
@@ -516,6 +526,7 @@ function KnowledgeMapRow() {
 function ReadinessDots({ exam }: { exam: ExamBlock }) {
   const { confirmed, once, notPassed } = exam.summary;
   const untested = Math.max(0, exam.total - confirmed - once - notPassed);
+  const counts = { confirmed, once, not_passed: notPassed, untested };
   const dots: Array<'confirmed' | 'once' | 'not_passed' | 'untested'> = [
     ...Array.from({ length: confirmed }, () => 'confirmed' as const),
     ...Array.from({ length: once }, () => 'once' as const),
@@ -530,12 +541,15 @@ function ReadinessDots({ exam }: { exam: ExamBlock }) {
         ))}
       </span>
       <span className="pg-legend">
-        {(['confirmed', 'once', 'not_passed', 'untested'] as const).map((kind) => (
-          <span key={kind}>
-            <i data-r={kind} />
-            {READINESS_LABELS[kind]}
-          </span>
-        ))}
+        {/* The key carries the numbers, so the foot does not say them again; a colour that is not there has no key. */}
+        {(['confirmed', 'once', 'not_passed', 'untested'] as const)
+          .filter((kind) => counts[kind] > 0)
+          .map((kind) => (
+            <span key={kind}>
+              <i data-r={kind} />
+              {READINESS_LABELS[kind]} {counts[kind]}
+            </span>
+          ))}
       </span>
     </span>
   );
@@ -762,6 +776,9 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
     const line = examLineParts(exam);
     // A phone keeps the date and the figure: the counts of a finished mapping are on the exam sheet, one tap away.
     const mapped = exam.total > 0 && exam.coverage.unmapped === 0;
+    const answered = exam.total > 0 && hasAnswers(exam);
+    // «Пока мало ответов, чтобы сравнить…» is said once, in «Как считается».
+    const foot = ledgerFootParts(exam).filter((part) => !part.empty);
     return (
       <li key={exam.id}>
         <div className="sf-ledger-row">
@@ -789,12 +806,14 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
               </span>
             </span>
           ) : null}
-          {exam.total > 0 ? <ReadinessDots exam={exam} /> : null}
+          {/* Without a single answer the dots would be a field of empty circles: the foot says it in words. */}
+          {answered ? <ReadinessDots exam={exam} /> : null}
           {/* The share of tickets is a small line of the foot, never a big «0 %» (Jury_Check 4). */}
           {exam.total > 0 ? (
             <span className="sf-ledger-foot">
-              {ledgerFootParts(exam).map((part, index) => (
-                <span key={part.key} data-empty={part.empty ? '' : undefined}>
+              {foot.map((part, index) => (
+                // Beside the dots their key has these numbers; the words stay for a phone and for a screen reader.
+                <span key={part.key} className={part.key === 'answers' && answered ? 'pg-foot-counts' : undefined}>
                   {index > 0 ? ' ' : ''}
                   {part.text}
                 </span>
@@ -805,6 +824,21 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
       </li>
     );
   };
+
+  const examEntry = (row: ExamEntry) =>
+    row.kind === 'container' ? (
+      <ContainerLedgerRow key={`c:${row.container.id}`} container={row.container} questions={containerQuestions(row.container, oralTotals)} phone={phone} />
+    ) : (
+      examRow(row.exam)
+    );
+  const examSplit = splitExams(
+    examRows,
+    (row) =>
+      row.kind === 'container'
+        ? { date: containerDays(row.container, today).day ?? null, answered: containerFigure(row.container) !== null }
+        : { date: row.exam.examDate ?? null, answered: hasAnswers(row.exam) },
+    today,
+  );
 
   // An account without lectures and cards — a group student who studies only an exam (UX audit of 06.11): no lecture
   // tiles and no «Что подтянуть» that only offers «Разобрать лекцию»; its exams and «Занятия по дням» come first. An
@@ -877,15 +911,15 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
   const examsSection = (
     <Section title="Экзамены" id="pg-exams" aside={<Link to="/exams" className="sf-link" data-muted={phone ? undefined : ''}>Все экзамены</Link>}>
       {examRows.length > 0 ? (
-        <ul className="sf-ledger">
-          {examRows.map((row) =>
-            row.kind === 'container' ? (
-              <ContainerLedgerRow key={`c:${row.container.id}`} container={row.container} questions={containerQuestions(row.container, oralTotals)} phone={phone} />
-            ) : (
-              examRow(row.exam)
-            ),
-          )}
-        </ul>
+        <>
+          <ul className="sf-ledger">{examSplit.shown.map(examEntry)}</ul>
+          {examSplit.folded.length > 0 ? (
+            <details className="pg-fold">
+              <summary>{foldedExamsLine(examSplit)}</summary>
+              <ul className="sf-ledger">{examSplit.folded.map(examEntry)}</ul>
+            </details>
+          ) : null}
+        </>
       ) : null}
       {exams.status === 'error' ? (
         <ErrorLine text={hasContainers ? 'Остальные экзамены не загрузились.' : 'Экзамены не загрузились.'} onRetry={() => reload('exams')} />
@@ -902,12 +936,24 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
     </Section>
   );
   // The map lays out the lectures: without one it has nothing to show.
-  const mapSection = noLectures ? null : phone ? (
-    <KnowledgeMapRow />
-  ) : (
-    <Section title="Карта знаний" id="pg-map">
-      <KnowledgeMapCard />
-    </Section>
+  const mapSection = noLectures ? null : <KnowledgeMapRow phone={phone} />;
+  // The lectures with something to do come first (lectureRows): the first of them stand open, the rest are one tap away.
+  const openLectures = phone ? 3 : 5;
+  const lecturesShown = active.length > openLectures + 1 ? active.slice(0, openLectures) : active;
+  const lecturesFolded = active.slice(lecturesShown.length);
+  const lectureLine = (row: LectureRow) => (
+    <LectureLine
+      key={row.id}
+      row={row}
+      span={span}
+      now={now}
+      cardsKnown={cards.status === 'ok'}
+      quizKnown={quiz.status === 'ok'}
+      fromAnswers={answersByLecture.get(row.id) ?? 0}
+      syncing={syncing}
+      failed={syncFailed}
+      onAdd={(lecture) => void addToReview(lecture)}
+    />
   );
   const lecturesSection = (
     <Section title="Лекции" id="pg-lectures" aside={<Link to="/library" className="sf-link" data-muted={phone ? undefined : ''}>Все лекции</Link>}>
@@ -927,29 +973,20 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
           {cards.status === 'error' && <ErrorLine text="Карточки не загрузились, их счётчики не показаны." onRetry={() => reload('cards')} />}
           {quiz.status === 'error' && <ErrorLine text="Результаты самопроверок не загрузились." onRetry={() => reload('quiz')} />}
           {active.length > 0 ? (
-            <ul className="pg-card pg-lectures">
-              {active.map((row) => (
-                <LectureLine
-                  key={row.id}
-                  row={row}
-                  span={span}
-                  now={now}
-                  cardsKnown={cards.status === 'ok'}
-                  quizKnown={quiz.status === 'ok'}
-                  fromAnswers={answersByLecture.get(row.id) ?? 0}
-                  syncing={syncing}
-                  failed={syncFailed}
-                  onAdd={(lecture) => void addToReview(lecture)}
-                />
-              ))}
-            </ul>
+            <ul className="pg-card pg-lectures">{lecturesShown.map(lectureLine)}</ul>
+          ) : null}
+          {lecturesFolded.length > 0 ? (
+            <details className="pg-fold">
+              <summary>Ещё {count(lecturesFolded.length, ['лекция', 'лекции', 'лекций'])}</summary>
+              <ul className="pg-card pg-lectures">{lecturesFolded.map(lectureLine)}</ul>
+            </details>
           ) : null}
           {textOnly.length > 0 ? (
-            <details className="pg-textonly">
+            <details className="pg-fold pg-textonly">
               <summary>
                 Только текст — {count(textOnly.length, ['лекция', 'лекции', 'лекций'])}
               </summary>
-              <p className="pg-quiet">Загружены для сверки с вопросами экзаменов. Конспекта, карточек и самопроверки у них нет.</p>
+              <p className="pg-quiet">Конспекта и карточек у них пока нет. Их можно сделать на странице лекции.</p>
               <ul>
                 {textOnly.map((row) => (
                   <li key={row.id}>
@@ -1051,6 +1088,11 @@ function ProgressBody({ sources, reload, userId, layer }: { sources: Sources; re
               занятий.
             </p>
           )}
+          {oralExams.length > 0 ? (
+            <p>
+              Под экзаменом билетов сравниваются ваши отметки «знаю» и ответы. Пока ответов мало, этой строки нет.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </>
@@ -1099,19 +1141,26 @@ function KnowledgeTile({ cards, states, origins, onRetry }: { cards: Source<Card
           </p>
           <p className="pg-cap">{pluralRu(states.solid, ['закреплена', 'закреплены', 'закреплены'])}</p>
           <StateBar states={states} />
+          {/* The number above says how many are закреплены; the key names the rest, and no state with 0. */}
           <ul className="pg-keys">
-            <li>
-              <i data-s="solid" />
-              закреплены {states.solid}
-            </li>
-            <li>
-              <i data-s="learning" />
-              учатся {states.learning}
-            </li>
-            <li>
-              <i data-s="fresh" />
-              новые {states.fresh}
-            </li>
+            {states.solid > 0 ? (
+              <li>
+                <i data-s="solid" />
+                закреплены {states.solid}
+              </li>
+            ) : null}
+            {states.learning > 0 ? (
+              <li>
+                <i data-s="learning" />
+                учатся {states.learning}
+              </li>
+            ) : null}
+            {states.fresh > 0 ? (
+              <li>
+                <i data-s="fresh" />
+                новые {states.fresh}
+              </li>
+            ) : null}
           </ul>
           {/* «Лекции» counts a lecture's own cards; here the cards from ticket answers are in the total too. */}
           {fromWhere ? <p className="pg-note pg-note--small">{`Всего ${states.total}: ${fromWhere}.`}</p> : null}
@@ -1278,22 +1327,16 @@ function MemoryTile({
           </ul>
         </>
       ) : (
-        <>
-          <p className="pg-note">
-            {typeset(
-              recall.answers === 0
+        // Nothing to show yet: one sentence. What the share counts is in «Как считается».
+        <p className="pg-note">
+          {typeset(
+            recall.answers > 0
+              ? `Пока ${count(recall.answers, ANSWER_FORMS)} на карточки. Долю покажем после ${RECALL_MIN_ANSWERS}, осталось ${RECALL_MIN_ANSWERS - recall.answers}.`
+              : hasCards
                 ? `Ответов на карточки ${periodText(span)} пока нет.`
-                : `Пока ${count(recall.answers, ANSWER_FORMS)} на карточки. Долю покажем после ${RECALL_MIN_ANSWERS}, осталось ${RECALL_MIN_ANSWERS - recall.answers}.`,
-            )}
-          </p>
-          <p className="pg-note pg-note--small">
-            {typeset(
-              hasCards
-                ? 'Здесь будет доля карточек, которые вы вспомнили при повторении: ответы «Помню» и «С трудом».'
-                : 'Карточки появятся после разбора лекции, а здесь — доля тех, что вы вспомнили при повторении.',
-            )}
-          </p>
-        </>
+                : 'Карточки появятся после разбора лекции, а здесь — доля тех, что вы вспомнили.',
+          )}
+        </p>
       )}
     </article>
   );
@@ -1342,7 +1385,8 @@ function AheadTile({
           {/* Decision 4: what waits now, then what comes later today («ещё 2 — позже сегодня»). */}
           <p className="pg-cap">{waitingNowWords(due)}</p>
           {rest ? <p className="pg-cap pg-cap-later">{rest}</p> : null}
-          {week.some((day) => day.count > 0) ? <ForecastBars days={week} /> : null}
+          {/* One column of today beside six empty days is the number above drawn again. */}
+          {week.slice(1).some((day) => day.count > 0) ? <ForecastBars days={week} /> : null}
           <p className="pg-note pg-note--small">{weekSentence(week)}</p>
         </>
       )}
@@ -1598,8 +1642,9 @@ function LectureLine({
           <>
             <StateBar states={row.states} />
             <span className="pg-lec-cap">
-              закреплено {row.states.solid} из {row.states.total}
-              {row.states.fresh > 0 ? ` · новых ${row.states.fresh}` : ''}
+              {row.states.fresh === row.states.total
+                ? count(row.states.total, ['новая карточка', 'новые карточки', 'новых карточек'])
+                : `закреплено ${row.states.solid} из ${row.states.total}${row.states.fresh > 0 ? ` · новых ${row.states.fresh}` : ''}`}
             </span>
             {/* «Лекции» shows the lecture's own cards; the rest came from answers to its tickets. */}
             {fromWhere ? <span className="pg-lec-cap pg-lec-origin">{fromWhere}</span> : null}
@@ -1675,10 +1720,10 @@ function ActivitySection({
   const cardAnswers = days.reduce((sum, day) => sum + day.cards, 0);
   const ticketAnswers = days.reduce((sum, day) => sum + day.tickets, 0);
   const questionAnswers = days.reduce((sum, day) => sum + day.questions, 0);
-  // The days that have a column. A phone draws the columns from PHONE_BAR_DAYS of them: one or two columns at the
+  // The days that have a column. The columns are drawn from BAR_DAYS of them: one or two columns at the
   // right edge of an empty month say no more than the sentence above them.
   const barDays = days.filter((day) => day.cards + day.tickets + day.questions > 0).length;
-  const drawBars = cardAnswers + ticketAnswers + questionAnswers > 0 && (!phone || barDays >= PHONE_BAR_DAYS);
+  const drawBars = cardAnswers + ticketAnswers + questionAnswers > 0 && barDays >= (phone ? PHONE_BAR_DAYS : BAR_DAYS);
   const summaryParts: string[] = [];
   if (activity.status === 'ok') {
     const recentQuiz = quiz.status === 'ok' ? quiz.data.filter((e) => e.local_date >= firstDay && e.local_date <= today) : [];

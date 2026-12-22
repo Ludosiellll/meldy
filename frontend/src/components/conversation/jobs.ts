@@ -12,7 +12,8 @@ import { errorMessage } from './persistence';
  * запустить), а готовые реплики доходят до того плеера, который сейчас на экране.
  */
 
-export type JobKind = 'create' | 'visuals' | 'cheatsheet';
+/** 'sections': «Сделать конспект и карточки» of a lecture saved as text (ResultsPanelTextOnly). */
+export type JobKind = 'create' | 'visuals' | 'cheatsheet' | 'sections';
 
 export type JobStatus = { state: 'idle' } | { state: 'working' } | { state: 'error'; message: string };
 

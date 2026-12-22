@@ -143,10 +143,11 @@ function cardCountOf(material: any): number {
 
 /**
  * «Поговорить о лекции»: репетитор спрашивает по тексту лекции и её карточкам. Разговаривать можно только
- * о своей лекции (сервер отвечает 404 на чужую); без карточек комната сама скажет «сначала разберите лекцию».
+ * о своей лекции (сервер отвечает 404 на чужую) и только с карточками: без них разговор кончался отказом
+ * «Разговор не начался», поэтому кнопки нет, а карточки предлагает сделать сам материал (ResultsPanel).
  */
 function canTalkAbout(material: any, userId: string | undefined): boolean {
-  return Boolean(userId) && material?.user_id === userId && typeof material?.original_text === 'string' && material.original_text.trim() !== '';
+  return Boolean(userId) && material?.user_id === userId && cardCountOf(material) > 0 && typeof material?.original_text === 'string' && material.original_text.trim() !== '';
 }
 
 function hasSavedCheatsheet(summary: Record<string, unknown>): boolean {
@@ -174,6 +175,8 @@ function panelSections(summary: Record<string, unknown>): SectionStates | undefi
  */
 function recreatedFields(materialId: string, next: AnalysisResults, section: CoreSectionName) {
   const summaryJson: Record<string, unknown> = { sections: next.sections };
+  // A lecture saved as text got its first section (ResultsPanelTextOnly): it is an analysed one from now on.
+  if (next.text_only === false) summaryJson.text_only = false;
   if (next.grounding) summaryJson.grounding = next.grounding;
   if (section === 'summarizer') {
     const summary = (next.summarizer ?? {}) as unknown as Record<string, unknown>;
@@ -407,7 +410,6 @@ export default function MaterialDetail() {
       !loading &&
       Boolean(material) &&
       canTalkAbout(material, user?.id) &&
-      cardCountOf(material) > 0 &&
       mode === 'full' &&
       !menuOpen &&
       !editingTitle &&
@@ -641,7 +643,7 @@ export default function MaterialDetail() {
     const tabs = loadingTabs(listed);
     const notice = recognizedNotice(listed?.recognized);
     return (
-      <div key="loading" className="sf-page md-page md-loading" aria-busy="true" data-show={loadingLine ? '' : undefined}>
+      <div key="loading" className="sf-page md-page md-loading" aria-busy="true" data-lone={listed && (listed.textOnly || listed.cards === 0) ? '' : undefined} data-show={loadingLine ? '' : undefined}>
         <header className="md-head">
           <Link to="/library" className="sf-crumb md-crumb">
             <ArrowLeft aria-hidden="true" strokeWidth={2} />
@@ -659,8 +661,8 @@ export default function MaterialDetail() {
           {phone ? null : <i className="md-skel md-skel-tabs" />}
           <p className="md-toolbar-meta">{words}</p>
           <div className="sf-head-actions md-acts md-skel-acts">
-            <i className="md-skel md-skel-pill" />
-            {phone ? null : <i className="md-skel md-skel-pill" />}
+            {listed && (listed.textOnly || listed.cards === 0) ? null : <i className="md-skel md-skel-pill" />}
+            {phone || (listed && (listed.textOnly || listed.cards === 0)) ? null : <i className="md-skel md-skel-pill" />}
             <i className="md-skel md-skel-round" />
           </div>
         </div>
@@ -848,7 +850,7 @@ export default function MaterialDetail() {
   const bottomAction = cardCount > 0 && mode !== 'podcast' && !offersCheatsheet;
 
   return (
-    <div className="sf-page md-page" data-tab={mode === 'podcast' ? 'talk' : undefined} data-bottom={bottomAction ? '' : undefined}>
+    <div className="sf-page md-page" data-tab={mode === 'podcast' ? 'talk' : undefined} data-bottom={bottomAction ? '' : undefined} data-lone={!canTalk && !editingTitle && !editingSubject ? '' : undefined}>
       {/* One header for every tab (finding LIB-3): the crumb (a desktop with room to spare), the title on a row of its
           own across the whole column at a size for long lecture titles, one meta line; then the tabs with the
           lecture's actions on their row. Nothing moves when a tab changes. */}
