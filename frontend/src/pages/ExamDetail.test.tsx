@@ -975,7 +975,7 @@ describe('ExamDetail: the day of the exam is behind (22.12)', () => {
     renderDetail();
     await statusSays('Экзамен уже прошёл');
     expect(statusText()).toBe('Тренироваться можно и дальше. Сегодня можно выучить 1 вопрос: ответьте ещё раз.');
-    expect(within(statusCard()).getByRole('link', { name: 'Тянуть билет из 1 вопроса' })).toHaveClass('sf-primary');
+    expect(within(statusCard()).getByRole('link', { name: 'Ответить на 1 вопрос' })).toHaveClass('sf-primary');
     const more = statusCard().querySelector('.ex-draw-more') as HTMLElement;
     expect(within(more).getAllByRole('link').map((item) => plain(item.textContent))).toEqual(['Тянуть билет', 'Письменная подготовка']);
   });

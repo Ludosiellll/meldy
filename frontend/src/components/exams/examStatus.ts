@@ -148,10 +148,11 @@ function ofQuestions(count: number): string {
 /**
  * The draw from the questions whose lines an answer erases today, as the button says it: «Тянуть билет из 4 вопросов»
  * (the bar at the bottom of a phone stands far from the headline that names them: «из них» said nothing there); one
- * question per ticket: «Тянуть один из 4 вопросов».
+ * question per ticket: «Тянуть один из 4 вопросов». From one question there is nothing to draw: «Ответить на 1 вопрос».
  */
 export function awaitingDrawLabel(drawLabel: string, count: number): string {
-  if (drawLabel === 'Тянуть вопрос' && count > 1) return `Тянуть один из ${ofQuestions(count)}`;
+  if (count === 1) return 'Ответить на 1 вопрос';
+  if (drawLabel === 'Тянуть вопрос') return `Тянуть один из ${ofQuestions(count)}`;
   return `${drawLabel} из ${ofQuestions(count)}`;
 }
 

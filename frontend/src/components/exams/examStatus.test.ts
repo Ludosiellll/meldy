@@ -390,7 +390,7 @@ describe('examStatus: the draw from what an answer makes learned today', () => {
   it('names the questions in the genitive after «из»: 1, 21, 31 — «вопроса», the rest «вопросов»', () => {
     const label = (ready: number, drawLabel = 'Тянуть билет') =>
       examStatus(input({ drawLabel, coverage: MAPPED, learn: { ready }, answers: { answered: 3 } })).action;
-    expect(label(1)).toEqual({ kind: 'awaiting', label: 'Тянуть билет из 1 вопроса' });
+    expect(label(1)).toEqual({ kind: 'awaiting', label: 'Ответить на 1 вопрос' });
     expect(label(2)).toEqual({ kind: 'awaiting', label: 'Тянуть билет из 2 вопросов' });
     expect(label(4)).toEqual({ kind: 'awaiting', label: 'Тянуть билет из 4 вопросов' });
     expect(label(5)).toEqual({ kind: 'awaiting', label: 'Тянуть билет из 5 вопросов' });
@@ -400,7 +400,7 @@ describe('examStatus: the draw from what an answer makes learned today', () => {
     // A ticket of one question: «один из», never «вопрос из 4 вопросов».
     expect(label(4, 'Тянуть вопрос')).toEqual({ kind: 'awaiting', label: 'Тянуть один из 4 вопросов' });
     expect(label(21, 'Тянуть вопрос')).toEqual({ kind: 'awaiting', label: 'Тянуть один из 21 вопроса' });
-    expect(awaitingDrawLabel('Тянуть вопрос', 1)).toBe('Тянуть вопрос из 1 вопроса');
+    expect(awaitingDrawLabel('Тянуть вопрос', 1)).toBe('Ответить на 1 вопрос');
   });
 
   it('the plain draw beside it says it is from every question', () => {
