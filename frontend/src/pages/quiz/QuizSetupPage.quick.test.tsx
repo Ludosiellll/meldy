@@ -12,7 +12,6 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('../../api/quizzes', () => ({ createQuiz: api.createQuiz, updateQuiz: api.updateQuiz, listQuizzes: api.listQuizzes }));
-vi.mock('../../components/test/bringIntoView', () => ({ bringIntoView: vi.fn() }));
 vi.mock('../../api/testDocs', () => ({ fetchTestDoc: api.fetchDoc }));
 vi.mock('../../lib/containers/hooks', () => ({
   useContainerData: () => ({
@@ -65,7 +64,7 @@ describe('QuizSetupPage: the quick test’s «Ещё настройки»', () =
     renderWith({ preset: { time_limit_min: null, closes_at: null, attempts: 2, guests: false, members_only: false }, more: true });
     expect(combo(QA_SETUP.time)).toHaveTextContent(QA_SETUP.timeNone);
     expect(combo(QA_SETUP.closes)).toHaveTextContent(QA_SETUP.closesNever);
-    expect(combo(QA_SETUP.attempts)).toHaveTextContent('2');
+    expect(combo(QA_SETUP.attempts)).toHaveTextContent('2 попытки');
     expect(screen.getByRole('button', { name: /^Ещё настройки/ })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
     await waitFor(() =>
@@ -75,7 +74,7 @@ describe('QuizSetupPage: the quick test’s «Ещё настройки»', () =
 
   it('without the quick test’s state the form is as before', () => {
     renderWith(null);
-    expect(combo(QA_SETUP.time)).toHaveTextContent('30 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('30 минут');
     expect(screen.getByRole('button', { name: /^Ещё настройки/ })).toHaveAttribute('aria-expanded', 'false');
   });
 });

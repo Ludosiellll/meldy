@@ -99,15 +99,13 @@ describe('the quiz pages’ bar and the tab bar (release 47.1)', () => {
 });
 
 describe('«Ещё настройки» on a computer and the one-attempt table (release 47.1)', () => {
-  it('?all=1 from 1024 px: «Ещё настройки» on top of the right column, «Оформление» under it', async () => {
+  it('from 1024 px two columns from the top: «Основное», and «Ещё настройки» with its cards under the button (22.12)', async () => {
     const quiz = rules(await read('components/quiz/quizAuthor.css'));
-    const at = (part: string) => find(quiz, `.sf-page.qa-page .qa-parts[data-side][data-compact] > ${part}`)!.body;
-    expect(declaration(at('.qa-part-m'), 'grid-column')).toBe('1');
-    expect(declaration(at('.qa-part-m'), 'grid-row')).toBe('1 / span 2');
-    expect(declaration(at('.qa-more'), 'grid-column')).toBe('2');
-    expect(declaration(at('.qa-more'), 'grid-row')).toBe('1');
-    expect(declaration(at('.qa-part-l'), 'grid-column')).toBe('2');
-    expect(declaration(at('.qa-part-l'), 'grid-row')).toBe('2');
+    const parts = find(quiz, '.sf-page.qa-page .qa-parts[data-side]')!.body;
+    expect(declaration(parts, 'grid-template-columns')).toBe('minmax(0, 1fr) minmax(0, 1fr)');
+    expect(declaration(parts, 'align-items')).toBe('start');
+    // Folded is gone, not only unseen: a display of its own must not win over `hidden`.
+    expect(declaration(find(quiz, '.sf-page.qa-page .qa-more-parts[hidden]')!.body, 'display')).toBe('none');
   });
 
   it('the table without «Попытки» has as many tracks as cells: four and the arrow', async () => {

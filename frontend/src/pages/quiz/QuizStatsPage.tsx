@@ -31,7 +31,8 @@ import '../../components/quiz/quizAuthor.css';
  * the link /k/<code> with «Скопировать», «Показать QR», «Поделиться», «Открыть как ученик» (QuizShare), «Изменить
  * настройки», «Закрыть сейчас», «Удалить» after asking), the line of
  * totals («Пишут сейчас: 3 · Сдали: 12 · Средний результат: 71 % · Прошли порог: 9 из 12», the author's own tries left
- * out), «Участники» and «Вопросы», and «Скачать таблицу» (CSV for Excel).
+ * out), «Участники» and «Вопросы», and «Скачать таблицу» (CSV for Excel). Before the first attempt there is one line that
+ * is true of its state (open, not open yet, closed) and no tabs.
  *
  * The results are polled (no realtime, spec §2.3): every 5 s while somebody writes, every 30 s otherwise, never on a
  * hidden tab (a tab that comes back reads at once), one request at a time.
@@ -342,6 +343,10 @@ export default function QuizStatsPage() {
 
   const nobody = totals.writing === 0 && totals.done === 0;
   const onlyOwn = nobody && rows.length > 0 && rows.every((row) => row.own);
+  // No attempt at all: one message, no tabs with nothing in them. The author's own try is something to look at.
+  const untouched = results.attempts.length === 0;
+  // A closed quiz nobody wrote says how to open it again in that message, not twice.
+  const reopenBelow = quiz.state === 'closed' && nobody;
   const tabId = (which: Tab) => `${ids}-${which}`;
 
   return (
@@ -405,11 +410,11 @@ export default function QuizStatsPage() {
             {actError}
           </p>
         ) : null}
-        {quiz.state === 'closed' ? <p className="qa-line" data-muted="">{QA_STATS.closedHint}</p> : null}
+        {quiz.state === 'closed' && !reopenBelow ? <p className="qa-line" data-muted="">{QA_STATS.closedHint}</p> : null}
       </section>
 
       <p className="qa-summary" aria-live="polite">
-        {onlyOwn ? QA_STATS.onlyOwn : nobody ? QA_STATS.nobody : nb(QA_STATS.summary(totals.writing, totals.done, totals.avgPercent, totals.passed))}
+        {nobody ? nb(`${(onlyOwn ? QA_STATS.onlyOwn : QA_STATS.nobody)[quiz.state]}${reopenBelow ? ` ${QA_STATS.closedHint}` : ''}`) : nb(QA_STATS.summary(totals.writing, totals.done, totals.avgPercent, totals.passed))}
       </p>
       {staleSince !== null ? (
         <p className="qa-line" data-muted="" role="status">
@@ -417,66 +422,70 @@ export default function QuizStatsPage() {
         </p>
       ) : null}
 
-      <div className="qa-tabbar">
-        <div className="qa-tabs" role="tablist" aria-label={QA_STATS.tabs}>
-          {STATS_TABS.map((which) => (
-            <button
-              key={which}
-              ref={(node) => {
-                tabRefs.current[which] = node;
-              }}
-              id={tabId(which)}
-              type="button"
-              role="tab"
-              className="qa-tab"
-              aria-selected={tab === which}
-              aria-controls={`${tabId(which)}-panel`}
-              tabIndex={tab === which ? 0 : -1}
-              onKeyDown={onTabKey}
-              onClick={() => setTab(which)}
-            >
-              {TAB_WORDS[which]}
+      {untouched ? null : (
+        <>
+          <div className="qa-tabbar">
+            <div className="qa-tabs" role="tablist" aria-label={QA_STATS.tabs}>
+              {STATS_TABS.map((which) => (
+                <button
+                  key={which}
+                  ref={(node) => {
+                    tabRefs.current[which] = node;
+                  }}
+                  id={tabId(which)}
+                  type="button"
+                  role="tab"
+                  className="qa-tab"
+                  aria-selected={tab === which}
+                  aria-controls={`${tabId(which)}-panel`}
+                  tabIndex={tab === which ? 0 : -1}
+                  onKeyDown={onTabKey}
+                  onClick={() => setTab(which)}
+                >
+                  {TAB_WORDS[which]}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="sf-link qa-download" disabled={downloading || results.attempts.length === 0} onClick={() => void download()}>
+              {downloading ? QA_STATS.downloading : QA_STATS.download}
             </button>
-          ))}
-        </div>
-        <button type="button" className="sf-link qa-download" disabled={downloading || results.attempts.length === 0} onClick={() => void download()}>
-          {downloading ? QA_STATS.downloading : QA_STATS.download}
-        </button>
-      </div>
-      {downloadError ? (
-        <p className="qa-line" role="alert">
-          {downloadError}
-        </p>
-      ) : null}
+          </div>
+          {downloadError ? (
+            <p className="qa-line" role="alert">
+              {downloadError}
+            </p>
+          ) : null}
 
-      <div className="qa-panel" role="tabpanel" id={`${tabId(tab)}-panel`} aria-labelledby={tabId(tab)}>
-        {tab === 'people' ? (
-          <QuizPeople quiz={quiz} attempts={results.attempts} items={items} subjects={subjects} offsetMs={offsetMs} wide={frame.side} onChanged={() => void load(true)} fast={fast} />
-        ) : tab === 'questions' ? (
-          <QuizQuestions
-            containerId={containerId}
-            stats={results.items}
-            items={items}
-            subjects={subjects}
-            analysis={analysisState.analysis}
-            attempts={results.attempts}
-            analysisFailed={analysisState.failed}
-            onAnalysisRetry={analysisState.reload}
-          />
-        ) : (
-          <QuizRepeat
-            quizId={quizId}
-            analysis={analysisState.analysis}
-            analysisFailed={analysisState.failed}
-            attempts={results.attempts}
-            items={items}
-            ofTest={ofTest}
-            practice={quiz.offer_practice === true}
-            onSent={analysisState.reload}
-            onRetry={analysisState.reload}
-          />
-        )}
-      </div>
+          <div className="qa-panel" role="tabpanel" id={`${tabId(tab)}-panel`} aria-labelledby={tabId(tab)}>
+            {tab === 'people' ? (
+              <QuizPeople quiz={quiz} attempts={results.attempts} items={items} subjects={subjects} offsetMs={offsetMs} wide={frame.side} onChanged={() => void load(true)} fast={fast} />
+            ) : tab === 'questions' ? (
+              <QuizQuestions
+                containerId={containerId}
+                stats={results.items}
+                items={items}
+                subjects={subjects}
+                analysis={analysisState.analysis}
+                attempts={results.attempts}
+                analysisFailed={analysisState.failed}
+                onAnalysisRetry={analysisState.reload}
+              />
+            ) : (
+              <QuizRepeat
+                quizId={quizId}
+                analysis={analysisState.analysis}
+                analysisFailed={analysisState.failed}
+                attempts={results.attempts}
+                items={items}
+                ofTest={ofTest}
+                practice={quiz.offer_practice === true}
+                onSent={analysisState.reload}
+                onRetry={analysisState.reload}
+              />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -43,7 +43,9 @@
 .sf-page.qa-page[data-frame='s'] > .ex-cta { margin-top: auto; }
 .sf-page.qa-page[data-frame='s']:has(> .ex-cta) > :nth-last-child(2) { margin-bottom: 24px; }
 
-/* ── the list: rows of one card ── */
+/* ── the list: rows of one card; with none, the words and the button right under them ── */
+.sf-page.qa-page .qa-none .qa-lede { margin-top: 0; }
+.sf-page.qa-page .qa-none .sf-primary { margin-top: 22px; }
 .sf-page.qa-page .qa-rows {
   margin: 0;
   padding: 0;
@@ -83,7 +85,7 @@
 }
 .sf-page.qa-page:is([data-frame='l'], [data-frame='xl']) .qa-row-counts { text-align: right; }
 
-/* ── the settings form: three cards; from 1024 px «Вопросы» and «Оформление» on the left, «Когда и как» on the right ── */
+/* ── the settings form: «Основное» in one card, the rest under «Ещё настройки»; from 1024 px side by side ── */
 .sf-page.qa-page .qa-locked {
   position: relative;
   max-width: 760px;
@@ -109,11 +111,11 @@
 }
 .sf-page.qa-page .qa-parts { display: grid; gap: 20px; margin-top: 26px; }
 .sf-page.qa-page[data-frame='s'] .qa-parts { margin-top: 18px; }
-/* The right card spans both rows; the second row is the flexible one, so the first stays as tall as «Вопросы» and
-   «Оформление» comes right under it. */
-.sf-page.qa-page .qa-parts[data-side] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 20px 32px; align-items: start; }
-.sf-page.qa-page .qa-parts[data-side] > .qa-part-w { grid-column: 2; grid-row: 1 / span 2; }
-.sf-page.qa-page .qa-parts[data-side] > .qa-part-l { grid-column: 1; grid-row: 2; }
+.sf-page.qa-page .qa-parts[data-side] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; align-items: start; }
+.sf-page.qa-page .qa-side { display: grid; gap: 20px; min-width: 0; }
+/* Two short lists in a row («Сколько вопросов», «Время на попытку»), a hint across both. */
+.sf-page.qa-page .qa-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; align-items: start; }
+.sf-page.qa-page .qa-pair > .im-hint { grid-column: 1 / -1; margin: 0; }
 .sf-page.qa-page .qa-part {
   display: grid;
   gap: 20px;
@@ -137,13 +139,8 @@
 /* The date in words beside its field («до 25 октября, 23:59»): it never breaks inside. */
 .sf-page.qa-page .qa-date-words { flex: none; font-size: 15px; line-height: 1.4; font-weight: 500; color: var(--sf-ink); white-space: nowrap; }
 
-/* ?all=1: «Основное» on the left from 1024 px; on the right «Ещё настройки» on top, in view at 734 px above the bar,
-   and «Оформление» under it (under «Оформление» the button stood behind the bar: release 47 live check). The folded
-   settings open under both cards and come into view (QuizSetupPage). A phone: the button under «Оформление», the
-   folded settings right under it. */
-.sf-page.qa-page .qa-parts[data-side][data-compact] > .qa-part-m { grid-column: 1; grid-row: 1 / span 2; }
-.sf-page.qa-page .qa-parts[data-side][data-compact] > .qa-more { grid-column: 2; grid-row: 1; }
-.sf-page.qa-page .qa-parts[data-side][data-compact] > .qa-part-l { grid-column: 2; grid-row: 2; }
+/* «Ещё настройки»: a row that opens its cards right under itself; folded, its line says how they are set now. On a
+   computer it is on top of the right column, in view at 734 px above the bar. */
 .sf-page.qa-page .qa-more {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 22px;
@@ -169,11 +166,13 @@
   .sf-page.qa-page .qa-more:hover { background: var(--ex-hover, var(--sf-surface-soft)); }
 }
 .sf-page.qa-page .qa-more:focus-visible { outline: 2px solid var(--sf-accent-fg); outline-offset: 2px; }
+/* Open: the name alone, in the middle of the row. */
+.sf-page.qa-page .qa-more[aria-expanded='true'] { grid-template-areas: 'title icon'; }
 .sf-page.qa-page .qa-more-t { grid-area: title; font-size: 17px; line-height: 1.35; font-weight: 600; }
-.sf-page.qa-page .qa-more-n { grid-area: note; font-size: 14px; line-height: 1.4; color: var(--sf-muted); text-wrap: pretty; }
+.sf-page.qa-page .qa-more-n { grid-area: note; font-size: 15px; line-height: 1.4; color: var(--sf-muted); text-wrap: pretty; }
 .sf-page.qa-page .qa-more-i { grid-area: icon; color: var(--sf-muted); transition: transform .3s var(--m-ease); }
 .sf-page.qa-page .qa-more[aria-expanded='true'] .qa-more-i { transform: rotate(180deg); }
-.sf-page.qa-page .qa-more-parts { margin-top: 20px; }
+.sf-page.qa-page .qa-more-parts { display: grid; gap: 20px; min-width: 0; }
 .sf-page.qa-page .qa-more-parts[hidden] { display: none; }
 .sf-page.qa-page .qa-subjects { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .sf-page.qa-page .qa-subjects legend { margin-bottom: 8px; padding: 0; }

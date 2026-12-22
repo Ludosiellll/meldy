@@ -26,7 +26,7 @@ export const QUICK = {
   ledeMore: 'Вставьте вопросы из Word или из чата.',
 
   name: 'Название',
-  namePlaceholder: 'Например, Кислоты и основания, 9 Б',
+  namePlaceholder: 'Например, Кислоты, 9 Б',
   text: 'Вопросы',
   textPlaceholder: ['1. Сколько будет 2 + 2?', 'а) 3', 'б) 4 *', 'в) 5', '', '2. Столица Франции?', 'Ответ: Париж'].join('\n'),
   /** Under the field: how to mark the right answer (a computer has the questions on the right, a phone below). */
@@ -35,8 +35,7 @@ export const QUICK = {
 
   // the questions found
   found: (n: number) => (n > 0 ? `Нашли ${questions(n)}` : 'Вопросов пока нет'),
-  waiting: (side: 'right' | 'below') => `Вставьте вопросы, и они появятся ${side === 'right' ? 'здесь' : 'ниже'}.`,
-  waitingPhone: 'Вставьте вопросы выше, и они появятся здесь.',
+  waiting: (side: 'right' | 'below') => (side === 'right' ? 'Вставьте вопросы, и они появятся здесь.' : 'Вставьте вопросы выше, и они появятся здесь.'),
   nothing: 'Здесь нет вопросов. Начните вопрос с номера «1.». Вариант начните с буквы «а)».',
   reading: 'Читаем вопросы…',
   readFailed: 'Не получилось прочитать вопросы. Проверьте интернет.',
@@ -79,6 +78,8 @@ export const QUICK = {
 export const QUICK_LINK = {
   docTitle: 'Ссылка на контрольную',
   ready: 'Ссылка готова',
+  /** The same place once the контрольная is closed: the link opens nothing to write. */
+  readyClosed: 'Контрольная закрыта',
   /** Tags under the name: no full stop. */
   guests: 'Ученикам вход не нужен',
   signIn: 'Ученики входят в Meldy',
@@ -86,6 +87,7 @@ export const QUICK_LINK = {
   noTime: 'Без ограничения времени',
   time: (n: number) => (n === 60 ? 'На 1 час' : `На ${minutes(n)}`),
   until: (date: string) => `Открыта до ${date}`,
+  from: (date: string) => `Откроется ${date}`,
   noEnd: 'Без срока',
   closed: 'Закрыта',
   /** What the student sees at the end, as a tag. */
@@ -102,14 +104,16 @@ export const QUICK_LINK = {
   share: 'Поделиться',
   full: 'Показать QR на весь экран',
   hint: 'Отправьте ссылку в чат класса или покажите QR на уроке.',
+  hintClosed: 'Писать по этой ссылке уже нельзя. Чтобы открыть снова, поменяйте «Открыта до» в настройках.',
   results: 'Результаты',
   nobody: 'Пока никто не начал. Здесь будет видно, кто пишет и кто сдал.',
+  nobodyClosed: 'Эту контрольную никто не писал.',
   writing: (n: number) => `Пишут ${n}`,
   finished: (n: number) => `Сдали ${n}`,
   openResults: 'Открыть результаты',
   studio: 'Оформить в студии',
   edit: 'Изменить настройки',
-  another: 'Сделать ещё одну',
+  another: 'Сделать ещё одну контрольную',
   /** The quiet second action: the live game on these questions, in class. */
   game: 'Провести игру по этим вопросам',
   loading: 'Загружаем ссылку…',

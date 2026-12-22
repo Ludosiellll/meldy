@@ -6,7 +6,8 @@ import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { isText, useSessionDraft } from '../../lib/urlState';
 import { useFrame } from '../../components/exams/useFrame';
 import { errorText } from '../../components/containers/copyImport';
-import { TO_EXAMS } from '../../components/containers/copy';
+import { QUICK } from '../../components/quick/copyQuick';
+import { TESTS_PATH } from '../../components/quick/paths';
 import { NEW_TEST, TEST_TITLE_MAX } from '../../components/test/copyTest';
 import '../../components/exams/exams.css';
 import '../../components/test/build.css';
@@ -59,7 +60,7 @@ export default function NewTestPage() {
       <header className="ex-head tb-head">
         <div style={{ minWidth: 0 }}>
           <p className="ex-crumb">
-            <Link to="/exams">{TO_EXAMS}</Link>
+            <Link to={TESTS_PATH}>{QUICK.crumb}</Link>
           </p>
           <h1 className="ex-h1">{NEW_TEST.title}</h1>
           <p className="ex-meta">{NEW_TEST.lede}</p>

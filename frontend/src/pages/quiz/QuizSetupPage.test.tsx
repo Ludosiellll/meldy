@@ -8,7 +8,6 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   upload: vi.fn(),
   reload: vi.fn(),
-  bring: vi.fn(),
   fetchDoc: vi.fn(),
   state: { summary: null as unknown, items: null as unknown },
 }));
@@ -20,7 +19,6 @@ vi.mock('../../api/itemPictures', async (importOriginal) => ({
   uploadPicture: api.upload,
   coverUrl: (path: string) => `https://covers.test/${path}`,
 }));
-vi.mock('../../components/test/bringIntoView', () => ({ bringIntoView: api.bring }));
 vi.mock('../../api/testDocs', () => ({ fetchTestDoc: api.fetchDoc }));
 vi.mock('../../lib/containers/hooks', () => ({
   useContainerData: () => ({
@@ -36,7 +34,7 @@ vi.mock('../../lib/containers/hooks', () => ({
 
 import QuizSetupPage from './QuizSetupPage';
 import { ContainerApiError } from '../../api/containers';
-import { QA_SETUP } from '../../components/quiz/copyAuthor';
+import { QA_FOLDED, QA_SETUP } from '../../components/quiz/copyAuthor';
 import { localInput, weekOn } from '../../components/quiz/setupModel';
 import { EXAM, examItems, examSummary, listRow, NOW, QUIZ_ID, quizRow, S1, S2 } from '../../components/quiz/testkit';
 import { item } from '../../components/containers/testkit/fixtures';
@@ -47,8 +45,16 @@ const combo = (name: string) => screen.getByRole('combobox', { name });
 const described = (field: HTMLElement) => plain(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent);
 const pick = (name: string, option: string) => {
   fireEvent.click(combo(name));
-  fireEvent.click(screen.getByRole('option', { name: option }));
+  fireEvent.click(screen.getByRole('option', { name: (name) => plain(name) === plain(option) }));
 };
+
+const more = () => screen.getByRole('button', { name: /^Ещё настройки/ });
+/** «Ещё настройки» open, whatever it was. */
+const openMore = () => {
+  if (more().getAttribute('aria-expanded') === 'false') fireEvent.click(more());
+};
+/** The line of the folded settings, its non-breaking spaces as spaces. */
+const foldedLine = () => plain(more().querySelector('.qa-more-n')?.textContent);
 
 function Where() {
   const location = useLocation();
@@ -77,7 +83,6 @@ beforeEach(() => {
   api.updateQuiz.mockReset().mockResolvedValue(quizRow());
   api.listQuizzes.mockReset().mockResolvedValue([listRow()]);
   api.upload.mockReset().mockResolvedValue('kept');
-  api.bring.mockReset();
   api.fetchDoc.mockReset().mockResolvedValue(null);
 });
 afterEach(() => {
@@ -89,6 +94,7 @@ afterEach(() => {
 describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
   it('starts from the defaults: every subject with keyed questions, 20, about a minute a question, 1 attempt, a week', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     expect(screen.getByRole('heading', { level: 1, name: QA_SETUP.newTitle })).toBeInTheDocument();
     expect(screen.getByLabelText(QA_SETUP.name)).toHaveValue('Контрольная · 16.10');
     const subjects = screen.getByRole('group', { name: QA_SETUP.subjects });
@@ -98,7 +104,7 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
     expect(within(subjects).queryByRole('checkbox', { name: /Билеты/ })).toBeNull();
     expect(plain(subjects.textContent)).toContain('Возьмём только вопросы с верным ответом. В выбранных предметах их 30.');
     expect(combo(QA_SETUP.count)).toHaveTextContent('20');
-    expect(combo(QA_SETUP.time)).toHaveTextContent('20 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('20 минут');
     expect(combo(QA_SETUP.set)).toHaveTextContent(QA_SETUP.setOwn);
     expect(combo(QA_SETUP.order)).toHaveTextContent(QA_SETUP.orderShuffle);
     expect(combo(QA_SETUP.options)).toHaveTextContent(QA_SETUP.optionsShuffle);
@@ -120,17 +126,19 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
 
   it('the count and the timer follow the subjects until the author picks them; «все» is the whole pool', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     fireEvent.click(screen.getByRole('checkbox', { name: /Вариант 2/ }));
     expect(combo(QA_SETUP.count)).toHaveTextContent('все (15)');
-    expect(combo(QA_SETUP.time)).toHaveTextContent('15 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('15 минут');
     pick(QA_SETUP.count, '10');
-    expect(combo(QA_SETUP.time)).toHaveTextContent('10 мин');
-    pick(QA_SETUP.attempts, '3');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('10 минут');
+    pick(QA_SETUP.attempts, '3 попытки');
     expect(combo(QA_SETUP.grading)).toHaveTextContent('лучшую попытку');
   });
 
   it('says what stops the form as lines, and the button waits', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     fireEvent.change(screen.getByLabelText(QA_SETUP.name), { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Вариант 1/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Вариант 2/ }));
@@ -144,6 +152,7 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
 
   it('owner 21.10: a reload keeps what was set and not saved; «Создать» forgets it', async () => {
     const first = renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     fireEvent.change(screen.getByLabelText(QA_SETUP.name), { target: { value: 'Пробная 9 Б' } });
     pick(QA_SETUP.pass, '60 %');
     pick(QA_SETUP.closes, QA_SETUP.closesNever);
@@ -157,11 +166,13 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
     second.unmount();
 
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     expect(screen.getByLabelText(QA_SETUP.name)).toHaveValue('Контрольная · 16.10');
   });
 
   it('«Создать» sends the settings and opens the quiz’s stats', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     pick(QA_SETUP.pass, '60 %');
     pick(QA_SETUP.closes, QA_SETUP.closesNever);
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
@@ -194,6 +205,7 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
 
   it('«Защита от списывания»: three levels with their lines; the strict one adds the limit and sends it', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     await screen.findByRole('button', { name: QA_SETUP.create });
     const group = screen.getByRole('group', { name: QA_SETUP.protection });
     const off = screen.getByRole('radio', { name: new RegExp(`^${QA_SETUP.protectionOption('off')}`) });
@@ -215,6 +227,7 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
   it('says a refusal of the server and stays', async () => {
     api.createQuiz.mockRejectedValue(new ContainerApiError('MC010', 'Уже 50 контрольных. Удалите старые, чтобы создать новую.'));
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Уже 50 контрольных.');
     expect(screen.getByRole('button', { name: QA_SETUP.create })).toBeEnabled();
@@ -224,10 +237,12 @@ describe('QuizSetupPage: a new quiz (spec 2026-10-16 §2.1)', () => {
 describe('QuizSetupPage: who writes, the look, the offer to train (release 47, spec §47.1, §47.4, §47.5)', () => {
   it('«Кто может писать» has three choices, the hint says what the chosen one means, and the flags go with it', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     fireEvent.click(combo(QA_SETUP.who));
     expect(screen.getAllByRole('option').map((node) => node.textContent)).toEqual([
-      'все по ссылке, без входа',
-      'все по ссылке, после входа',
+      // The words of «Быстрая контрольная».
+      'без входа',
+      'со входом в Meldy',
       'только участники этого экзамена',
     ]);
     fireEvent.click(screen.getByRole('option', { name: QA_SETUP.whoOption('members') }));
@@ -241,6 +256,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 
   it('only the exam’s members: members_only without guests', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     pick(QA_SETUP.who, QA_SETUP.whoOption('members'));
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
     await waitFor(() => expect(api.createQuiz).toHaveBeenCalledWith(EXAM, expect.objectContaining({ guests: false, members_only: true })));
@@ -250,13 +266,14 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
     expect(QA_SETUP.whoHint('guests')).toBe('Аккаунт не нужен. Попытки считаем по браузеру, в другом браузере можно начать заново.');
   });
 
-  it('without an account and «балл, ошибки и верные ответы»: a hint under the review names the safer choice', async () => {
+  it('without an account and «верные ответы сразу»: a hint under the review names the safer choice', async () => {
     const HINT =
       'Без входа ученик может открыть тест в другом браузере и заранее увидеть ответы. ' +
-      'Лучше выбрать «балл и ошибки сразу, ответы и пояснения после закрытия».';
+      'Лучше выбрать «верные ответы после закрытия».';
     expect(QA_SETUP.reviewGuests).toBe(HINT);
     expect(QA_SETUP.reviewGuests).toContain(`«${QA_SETUP.reviewOption('mistakes_then_answers')}»`);
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     // The defaults (guests, the right answers at once, owner 21.10): the hint names the safer choice.
     const hint = screen.getByText(HINT);
     expect(hint).toHaveClass('im-hint');
@@ -276,6 +293,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 
   it('a cover is uploaded at once into the exam’s folder of quiz-covers, shown, and sent with the quiz', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const look = screen.getByRole('region', { name: QA_SETUP.partLook });
     expect(within(look).getByRole('button', { name: QA_SETUP.coverUpload })).toBeInTheDocument();
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])], 'cover.png', { type: 'image/png' });
@@ -297,6 +315,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 
   it('«Убрать» takes the cover away', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9])], 'cover.png', { type: 'image/png' });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
     await screen.findByRole('img', { name: QA_SETUP.coverAlt });
@@ -310,6 +329,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
   it('a cover storage refuses, or a file that is not a picture, is said in words and nothing is kept', async () => {
     api.upload.mockResolvedValue('refused');
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2, 3])], 'big.png', { type: 'image/png' })] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(QA_SETUP.coverRefused);
@@ -321,6 +341,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 
   it('six colours with their names as one radio group; the chosen one goes with the quiz', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const group = screen.getByRole('group', { name: QA_SETUP.accent });
     const radios = within(group).getAllByRole('radio');
     expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['blue', 'green', 'orange', 'violet', 'pink', 'graphite']);
@@ -336,6 +357,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 
   it('«После сдачи предложить тренировать эти вопросы в Meldy» with its note', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const toggle = screen.getByRole('checkbox', { name: 'После сдачи предложить тренировать эти вопросы в Meldy' });
     // The questions, not «этому экзамену» (release 47.1).
     expect(document.body.textContent).not.toContain('по этому экзамену');
@@ -355,6 +377,7 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
   it('a test’s quiz: the offer to train names the test’s questions and participants, «Кто может писать» the test’s members (release 47.3)', async () => {
     api.state.summary = examSummary({ kind: 'test' });
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const toggle = screen.getByRole('checkbox', { name: 'После сдачи предложить тренировать эти вопросы в Meldy' });
     expect(toggle).toHaveAccessibleDescription(
       'Кнопка появится после закрытия контрольной. В тренировке видны все ответы теста. ' +
@@ -390,7 +413,6 @@ describe('QuizSetupPage: who writes, the look, the offer to train (release 47, s
 });
 
 describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отправить по ссылке»)', () => {
-  const more = () => screen.getByRole('button', { name: /^Ещё настройки/ });
 
   it('every subject with keyed questions, their whole pool, one set for everyone, in the exam’s order', async () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
@@ -401,11 +423,11 @@ describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отп
     expect(combo(QA_SETUP.count)).toHaveTextContent('все (30)');
     expect(combo(QA_SETUP.set)).toHaveTextContent(QA_SETUP.setSame);
     expect(combo(QA_SETUP.order)).toHaveTextContent(QA_SETUP.orderFile);
-    expect(combo(QA_SETUP.time)).toHaveTextContent('30 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('30 минут');
     // «все» stays «все» when a subject goes; the timer follows.
     fireEvent.click(within(subjects).getByRole('checkbox', { name: /Вариант 2/ }));
     expect(combo(QA_SETUP.count)).toHaveTextContent('все (15)');
-    expect(combo(QA_SETUP.time)).toHaveTextContent('15 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('15 минут');
     fireEvent.click(within(subjects).getByRole('checkbox', { name: /Вариант 2/ }));
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
     await waitFor(() =>
@@ -416,21 +438,20 @@ describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отп
     );
   });
 
-  it('named as the test; six settings in view (what the taker sees after: owner 21.10), the rest under «Ещё настройки», folded', () => {
+  it('named as the test; four settings in view (what the taker sees after: owner 21.10), the rest under «Ещё настройки», folded', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
     expect(screen.getByLabelText(QA_SETUP.name)).toHaveValue('Зимняя сессия');
     const main = screen.getByRole('region', { name: QA_SETUP.partMain });
     expect(within(main).getByLabelText(QA_SETUP.name)).toBeInTheDocument();
     expect(within(main).getByRole('combobox', { name: QA_SETUP.time })).toBeInTheDocument();
     expect(within(main).getByRole('combobox', { name: QA_SETUP.closes })).toBeInTheDocument();
-    expect(within(main).getByRole('combobox', { name: QA_SETUP.who })).toBeInTheDocument();
     expect(within(main).getByRole('combobox', { name: QA_SETUP.review })).toHaveTextContent(QA_SETUP.reviewOption('answers'));
-    expect(screen.getByRole('region', { name: QA_SETUP.partLook })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: QA_SETUP.partLook })).toBeNull();
     const button = more();
     expect(button).toHaveAttribute('aria-expanded', 'false');
     const folded = document.getElementById(button.getAttribute('aria-controls') ?? '')!;
     expect(folded).not.toBeVisible();
-    for (const name of [QA_SETUP.count, QA_SETUP.set, QA_SETUP.order, QA_SETUP.options, QA_SETUP.opens, QA_SETUP.attempts, QA_SETUP.pass]) {
+    for (const name of [QA_SETUP.who, QA_SETUP.count, QA_SETUP.set, QA_SETUP.order, QA_SETUP.options, QA_SETUP.opens, QA_SETUP.attempts, QA_SETUP.pass]) {
       expect(screen.queryByRole('combobox', { name })).toBeNull();
     }
     expect(screen.queryByRole('group', { name: QA_SETUP.subjects })).toBeNull();
@@ -438,7 +459,7 @@ describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отп
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(folded).toBeVisible();
-    for (const name of [QA_SETUP.count, QA_SETUP.set, QA_SETUP.order, QA_SETUP.options, QA_SETUP.opens, QA_SETUP.attempts, QA_SETUP.pass]) {
+    for (const name of [QA_SETUP.who, QA_SETUP.count, QA_SETUP.set, QA_SETUP.order, QA_SETUP.options, QA_SETUP.opens, QA_SETUP.attempts, QA_SETUP.pass]) {
       expect(within(folded).getByRole('combobox', { name })).toBeInTheDocument();
     }
     expect(within(folded).getByRole('group', { name: QA_SETUP.subjects })).toBeInTheDocument();
@@ -448,35 +469,20 @@ describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отп
     expect(folded).not.toBeVisible();
   });
 
-  it('a computer: «Ещё настройки» on top of the right column, before «Оформление» (in view at 734 px); opened, the window shows where the folded cards begin (release 47.1)', () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1532 });
-    renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
-    const button = more();
-    const main = screen.getByRole('region', { name: QA_SETUP.partMain });
-    const look = screen.getByRole('region', { name: QA_SETUP.partLook });
-    expect(main.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(button.compareDocumentPosition(look) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(button.parentElement).toHaveAttribute('data-side', '');
-    fireEvent.click(button);
-    expect(api.bring).toHaveBeenCalledTimes(1);
-    const [first, last] = api.bring.mock.calls[0] as [HTMLElement, HTMLElement];
-    expect(first).toBe(document.getElementById(button.getAttribute('aria-controls') ?? ''));
-    expect(last).toHaveTextContent(QA_SETUP.partQuestions);
-    // Folding moves nothing.
-    fireEvent.click(button);
-    expect(api.bring).toHaveBeenCalledTimes(1);
-  });
-
-  it('a phone: «Ещё настройки» under «Оформление», the folded settings right under it; the window stays', () => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-    renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
-    const button = more();
-    const look = screen.getByRole('region', { name: QA_SETUP.partLook });
-    expect(look.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(button.parentElement).not.toHaveAttribute('data-side');
-    fireEvent.click(button);
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(api.bring).not.toHaveBeenCalled();
+  it('a computer: «Основное» and beside it «Ещё настройки», its cards right under the button; a phone: one after another', () => {
+    for (const width of [1532, 390]) {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      window.sessionStorage.clear();
+      renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
+      const button = more();
+      const main = screen.getByRole('region', { name: QA_SETUP.partMain });
+      expect(main.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(button.nextElementSibling).toHaveAttribute('id', button.getAttribute('aria-controls'));
+      const parts = main.parentElement!;
+      if (width === 1532) expect(parts).toHaveAttribute('data-side', '');
+      else expect(parts).not.toHaveAttribute('data-side');
+      cleanup();
+    }
   });
 
   it('a name longer than a quiz may have is cut to 120 characters; an empty one keeps the usual', () => {
@@ -488,10 +494,76 @@ describe('QuizSetupPage: all the questions (?all=1, the constructor’s «Отп
   it('without it a new quiz keeps the usual start', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new?all=0`);
     expect(screen.getByLabelText(QA_SETUP.name)).toHaveValue('Контрольная · 16.10');
-    expect(screen.queryByRole('button', { name: /^Ещё настройки/ })).toBeNull();
     expect(combo(QA_SETUP.count)).toHaveTextContent('20');
+    openMore();
     expect(combo(QA_SETUP.set)).toHaveTextContent(QA_SETUP.setOwn);
     expect(combo(QA_SETUP.order)).toHaveTextContent(QA_SETUP.orderShuffle);
+  });
+});
+
+describe('QuizSetupPage: what is in view and what the folded line says (22.12)', () => {
+  const usual = { attempts: 1, pass_percent: null, review: 'answers' as const, started: false };
+
+  it('a new quiz shows only what is decided every time; the line says how the rest is set', () => {
+    renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    const main = screen.getByRole('region', { name: QA_SETUP.partMain });
+    expect(within(main).getAllByRole('combobox').map((node) => node.getAttribute('aria-label'))).toEqual([QA_SETUP.count, QA_SETUP.time, QA_SETUP.closes, QA_SETUP.review]);
+    expect(screen.getAllByRole('combobox')).toHaveLength(4);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(more()).toHaveAttribute('aria-expanded', 'false');
+    expect(foldedLine()).toBe('Без входа, 1 попытка, набор вопросов у каждого свой, вопросы вперемешку, без проходного балла, защита от списывания выключена.');
+  });
+
+  it('what is not as usual comes first in the line; open, the fields say it themselves', () => {
+    renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
+    expect(more().querySelector('.qa-more-n')).toBeNull();
+    pick(QA_SETUP.pass, '60 %');
+    pick(QA_SETUP.attempts, '3 попытки');
+    pick(QA_SETUP.set, QA_SETUP.setSame);
+    fireEvent.click(more());
+    expect(foldedLine()).toBe('3 попытки, набор вопросов у всех одинаковый, проходной балл 60 %, без входа, вопросы вперемешку, защита от списывания выключена.');
+  });
+
+  it('?all=1: the line says that every question goes, in order', () => {
+    renderAt(`/exams/c/${EXAM}/quizzes/new?all=1`);
+    expect(foldedLine()).toBe('Без входа, 1 попытка, все вопросы (30), вопросы по порядку, без проходного балла, защита от списывания выключена.');
+    openMore();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Вариант 2/ }));
+    fireEvent.click(more());
+    expect(foldedLine()).toMatch(/^15 вопросов из 30, без входа/);
+  });
+
+  it('a saved quiz as usual stays folded, a whole test sent by its link too', async () => {
+    for (const row of [listRow({ ...usual, item_count: 20 }), listRow({ ...usual, item_count: 30, same_set: true, shuffle_items: false })]) {
+      window.sessionStorage.clear();
+      api.listQuizzes.mockResolvedValue([row]);
+      renderAt(`/exams/c/${EXAM}/quizzes/${QUIZ_ID}/edit`);
+      await screen.findByRole('button', { name: QA_SETUP.save });
+      expect(more()).toHaveAttribute('aria-expanded', 'false');
+      cleanup();
+    }
+  });
+
+  it('a saved quiz with a folded setting not as usual opens the section', async () => {
+    api.listQuizzes.mockResolvedValue([listRow({ ...usual, protection: 'strict' })]);
+    renderAt(`/exams/c/${EXAM}/quizzes/${QUIZ_ID}/edit`);
+    await waitFor(() => expect(more()).toHaveAttribute('aria-expanded', 'true'));
+    fireEvent.click(more());
+    expect(foldedLine()).toMatch(new RegExp(`^З${QA_FOLDED.protection('strict').slice(1)}, `));
+  });
+
+  it('a mistake in a folded field opens the section', () => {
+    renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
+    pick(QA_SETUP.opens, QA_SETUP.opensAt);
+    fireEvent.click(more());
+    expect(foldedLine()).toMatch(/^Открыта с 16 октября в \d\d:00, /);
+    // «Открыта до», in view, goes before «Открыта с», folded.
+    fireEvent.change(screen.getByLabelText(QA_SETUP.closesField), { target: { value: '2026-10-10T10:00' } });
+    expect(screen.getByText(QA_SETUP.problems.window)).toBeInTheDocument();
+    expect(more()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText(QA_SETUP.opensField)).toBeVisible();
   });
 });
 
@@ -506,7 +578,7 @@ describe('QuizSetupPage: changing a quiz', () => {
     for (const name of [QA_SETUP.count, QA_SETUP.set, QA_SETUP.order, QA_SETUP.options, QA_SETUP.time]) expect(combo(name)).toBeDisabled();
     for (const name of [QA_SETUP.attempts, QA_SETUP.pass, QA_SETUP.review, QA_SETUP.who, QA_SETUP.closes]) expect(combo(name)).toBeEnabled();
     expect(combo(QA_SETUP.attempts)).toHaveTextContent('3');
-    pick(QA_SETUP.attempts, '5');
+    pick(QA_SETUP.attempts, '5 попыток');
     pick(QA_SETUP.grading, 'последнюю попытку');
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.save }));
     await waitFor(() => expect(api.updateQuiz).toHaveBeenCalledWith(QUIZ_ID, { attempts: 5, grading: 'last' }));
@@ -516,10 +588,10 @@ describe('QuizSetupPage: changing a quiz', () => {
   it('before anyone started every setting can change', async () => {
     api.listQuizzes.mockResolvedValue([listRow({ started: false })]);
     renderAt(`/exams/c/${EXAM}/quizzes/${QUIZ_ID}/edit`);
-    await screen.findByRole('heading', { level: 2, name: QA_SETUP.partQuestions });
+    await screen.findByRole('heading', { level: 2, name: QA_SETUP.partMain });
     expect(screen.queryByText(QA_SETUP.locked)).toBeNull();
     expect(combo(QA_SETUP.time)).toBeEnabled();
-    pick(QA_SETUP.time, '45 мин');
+    pick(QA_SETUP.time, '45 минут');
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.save }));
     await waitFor(() => expect(api.updateQuiz).toHaveBeenCalledWith(QUIZ_ID, { time_limit_min: 45 }));
   });
@@ -543,19 +615,22 @@ describe('QuizSetupPage: one subject, the date in words, the explanations (relea
   it('an exam of one subject has no «Вопросы из»: the count’s hint says the pool', () => {
     api.state.summary = examSummary({ subjects: [examSummary().subjects[0]] });
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     expect(screen.queryByRole('group', { name: QA_SETUP.subjects })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Вариант 1/ })).toBeNull();
-    const count = combo(QA_SETUP.count).closest('.qa-field')!;
-    expect(plain(count.textContent)).toContain('Возьмём только вопросы с верным ответом. Их 15.');
+    // Under «Сколько вопросов» and «Время на попытку», which stand in one row.
+    expect(plain(combo(QA_SETUP.count).closest('.qa-pair')!.textContent)).toContain('Возьмём только вопросы с верным ответом. Их 15.');
   });
 
   it('two subjects (the oral one does not count): «Вопросы из» stays', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     expect(screen.getByRole('group', { name: QA_SETUP.subjects })).toBeInTheDocument();
   });
 
   it('beside the date field, the date in words; it follows the field', () => {
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const field = screen.getByLabelText(QA_SETUP.closesField);
     // A week on from 16 October, 23:59 of the device.
     expect(described(field)).toBe('до 23 октября, 23:59');
@@ -570,8 +645,9 @@ describe('QuizSetupPage: one subject, the date in words, the explanations (relea
   });
 
   it('the review shows the right answers at once by default (owner 21.10); no explanations in the set — no line', () => {
-    expect(QA_SETUP.reviewOption('mistakes_then_answers')).toBe('балл и ошибки сразу, ответы и пояснения после закрытия');
+    expect(QA_SETUP.reviewOption('mistakes_then_answers')).toBe('верные ответы после закрытия');
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     expect(combo(QA_SETUP.review)).toHaveTextContent(QA_SETUP.reviewOption('answers'));
     expect(screen.queryByText(/Пояснения ученики увидят/)).toBeNull();
   });
@@ -581,6 +657,7 @@ describe('QuizSetupPage: one subject, the date in words, the explanations (relea
     items.set('i37', { ...items.get('i37')!, explanation: 'Два знака равенства сравнивают значения.' });
     api.state.items = items;
     renderAt(`/exams/c/${EXAM}/quizzes/new`);
+    openMore();
     const review = combo(QA_SETUP.review).closest('.qa-field')!;
     expect(plain(review.textContent)).toContain('Пояснения ученики увидят сразу, вместе с верными ответами.');
     pick(QA_SETUP.review, QA_SETUP.reviewOption('mistakes_then_answers'));
@@ -611,7 +688,6 @@ describe('QuizSetupPage: a quiz «как в студии» (?all=1&design=1, the
       },
     };
   }
-  const more = () => screen.getByRole('button', { name: /^Ещё настройки/ });
 
   it('one quiet line and the way back to the studio; what the page decides is not asked; the page’s name, count and timer', async () => {
     api.fetchDoc.mockResolvedValue(page());
@@ -622,9 +698,10 @@ describe('QuizSetupPage: a quiz «как в студии» (?all=1&design=1, the
     expect(screen.getByRole('link', { name: QA_SETUP.toStudio })).toHaveAttribute('href', `/exams/c/${EXAM}/studio`);
     await waitFor(() => expect(screen.getByLabelText(QA_SETUP.name)).toHaveValue('Кислоты и основания'));
     expect(api.fetchDoc).toHaveBeenCalledWith(EXAM);
-    expect(combo(QA_SETUP.time)).toHaveTextContent('5 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('5 минут');
     expect(screen.queryByRole('region', { name: QA_SETUP.partLook })).toBeNull();
-    expect(more()).toHaveTextContent(QA_SETUP.moreNoteDesign);
+    // The page decides the questions and the look: the line says only what is asked here.
+    expect(foldedLine()).toBe('Без входа, 1 попытка, без проходного балла, защита от списывания выключена.');
     fireEvent.click(more());
     expect(screen.queryByRole('group', { name: QA_SETUP.subjects })).toBeNull();
     for (const name of [QA_SETUP.count, QA_SETUP.set, QA_SETUP.order]) expect(screen.queryByRole('combobox', { name })).toBeNull();
@@ -684,14 +761,14 @@ describe('QuizSetupPage: a quiz «как в студии» (?all=1&design=1, the
   it('switched off: the subjects, the count of all of them and the timer come back; nothing about the page is sent', async () => {
     api.fetchDoc.mockResolvedValue(page());
     renderAt(`/exams/c/${EXAM}/quizzes/new?all=1&design=1`);
-    await waitFor(() => expect(combo(QA_SETUP.time)).toHaveTextContent('5 мин'));
+    await waitFor(() => expect(combo(QA_SETUP.time)).toHaveTextContent('5 минут'));
     fireEvent.click(screen.getByRole('checkbox', { name: QA_SETUP.design }));
     expect(described(screen.getByRole('checkbox', { name: QA_SETUP.design }))).toBe(`${QA_SETUP.designOff} ${QA_SETUP.toStudio}`);
-    expect(screen.getByRole('region', { name: QA_SETUP.partLook })).toBeInTheDocument();
     fireEvent.click(more());
+    expect(screen.getByRole('region', { name: QA_SETUP.partLook })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: QA_SETUP.subjects })).toBeInTheDocument();
     expect(combo(QA_SETUP.count)).toHaveTextContent('все (30)');
-    expect(combo(QA_SETUP.time)).toHaveTextContent('30 мин');
+    expect(combo(QA_SETUP.time)).toHaveTextContent('30 минут');
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.create }));
     await waitFor(() => expect(api.createQuiz).toHaveBeenCalledWith(EXAM, expect.objectContaining({ design: false, item_count: 30 })));
   });
@@ -706,7 +783,7 @@ describe('QuizSetupPage: a quiz «как в студии» (?all=1&design=1, the
     expect(toggle).toBeDisabled();
     expect(screen.queryByRole('group', { name: QA_SETUP.subjects })).toBeNull();
     expect(screen.queryByRole('combobox', { name: QA_SETUP.count })).toBeNull();
-    pick(QA_SETUP.attempts, '5');
+    pick(QA_SETUP.attempts, '5 попыток');
     fireEvent.click(screen.getByRole('button', { name: QA_SETUP.save }));
     await waitFor(() => expect(api.updateQuiz).toHaveBeenCalledWith(QUIZ_ID, { attempts: 5 }));
   });

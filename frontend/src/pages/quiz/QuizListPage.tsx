@@ -108,7 +108,11 @@ export default function QuizListPage() {
     );
   }
 
-  const newHref = `/exams/c/${containerId}/quizzes/new`;
+  const newLink = (
+    <Link className="sf-primary" to={`/exams/c/${containerId}/quizzes/new`}>
+      {QA_LIST.newQuiz}
+    </Link>
+  );
   return (
     <div className="sf-page qa-page" ref={frame.ref} data-frame={frame.size}>
       {header}
@@ -125,7 +129,11 @@ export default function QuizListPage() {
             {QA_LIST.loading}
           </p>
         ) : rows.length === 0 ? (
-          <p className="qa-lede">{ofTest ? QA_LIST.emptyTest : QA_LIST.empty}</p>
+          <div className="qa-none">
+            <p className="qa-lede">{ofTest ? QA_LIST.emptyTest : QA_LIST.empty}</p>
+            {/* A computer: right under the words. A phone keeps it at the thumb, in the bar. */}
+            {frame.side ? newLink : null}
+          </div>
         ) : (
           <ul className="qa-rows" aria-label={QA_LIST.title}>
             {rows.map((row) => (
@@ -143,11 +151,11 @@ export default function QuizListPage() {
           </ul>
         )}
       </div>
-      <div className="ex-cta qa-cta" data-row={frame.side ? '' : undefined}>
-        <Link className="sf-primary" to={newHref}>
-          {QA_LIST.newQuiz}
-        </Link>
-      </div>
+      {frame.side && rows?.length === 0 && !error ? null : (
+        <div className="ex-cta qa-cta" data-row={frame.side ? '' : undefined}>
+          {newLink}
+        </div>
+      )}
     </div>
   );
 }

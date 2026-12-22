@@ -20,21 +20,22 @@ import '../../components/quick/quick.css';
 const QUIET = 4;
 
 /** The facts of the контрольная as short tags (no chain of «·»): the questions, the time, until when, the right answers. */
-export function linkFacts(row: Pick<QuizListRow, 'item_count' | 'time_limit_s' | 'closes_at' | 'state' | 'review'>, now: Date = new Date()): string[] {
+export function linkFacts(row: Pick<QuizListRow, 'item_count' | 'time_limit_s' | 'opens_at' | 'closes_at' | 'state' | 'review'>, now: Date = new Date()): string[] {
   const minutes = row.time_limit_s === null ? null : Math.round(row.time_limit_s / 60);
   return [
     QUICK_LINK.questions(row.item_count),
     minutes === null ? QUICK_LINK.noTime : QUICK_LINK.time(minutes),
+    row.state === 'not_yet' && row.opens_at ? QUICK_LINK.from(dateWords(row.opens_at, now)) : null,
     row.state === 'closed' ? QUICK_LINK.closed : row.closes_at ? QUICK_LINK.until(dateWords(row.closes_at, now)) : QUICK_LINK.noEnd,
     QUICK_LINK.review[row.review],
-  ];
+  ].filter((fact): fact is string => fact !== null);
 }
 
 /**
  * /exams/c/:id/quizzes/:quizId/link — the контрольная's link at once (UX audit of 21.10, P1; mockup m3): «Ссылка
  * готова», whether the students sign in, its questions, time and end as tags, the QR code drawn on the device with the
  * link under it, «Скопировать ссылку», «Поделиться» where the device shares, the QR over the whole screen, and how many
- * write and finished. Then «Открыть результаты», «Оформить в студии», «Изменить настройки», «Сделать ещё одну».
+ * write and finished. Then «Открыть результаты», «Оформить в студии», «Изменить настройки», «Сделать ещё одну контрольную».
  * The page's quiet second action is «Провести игру по этим вопросам» (release 47.19): the live game on the test of the
  * контрольная, by the test's page's rule (test/gameEntry); until the test is read, the контрольная's own questions
  * (every one has its key) stand for it.
@@ -131,6 +132,7 @@ export default function QuickLinkPage() {
     );
   }
 
+  const closed = row.state === 'closed';
   const outer = code.size + QUIET * 2;
   const gameWhy = summary ? liveGameWhy(keyCounts(summary.subjects)) : liveGameWhy({ total: row.item_count, keyed: row.item_count });
   const game = !liveGameOpen() ? null : gameWhy ? (
@@ -157,14 +159,17 @@ export default function QuickLinkPage() {
           <p className="ex-crumb">
             <Link to={TESTS_PATH}>{QUICK_LINK.toTests}</Link>
           </p>
-          <p className="qk-ready">
+          <p className="qk-ready" data-closed={closed ? '' : undefined}>
             <span className="qk-ready-dot" aria-hidden="true" />
-            {QUICK_LINK.ready}
+            {closed ? QUICK_LINK.readyClosed : QUICK_LINK.ready}
           </p>
           <h1 className="ex-h1">{row.title}</h1>
           <p className="qk-facts">
             <span className="qk-fact">{row.guests ? QUICK_LINK.guests : QUICK_LINK.signIn}</span>
-            {linkFacts(row).map((fact) => (
+            {/* «Контрольная закрыта» over the name says it already. */}
+            {linkFacts(row)
+              .filter((fact) => fact !== QUICK_LINK.closed)
+              .map((fact) => (
               <span key={fact} className="qk-fact">
                 {fact}
               </span>
@@ -200,7 +205,7 @@ export default function QuickLinkPage() {
             <p className="qk-copied" role="status" aria-live="polite">
               {copied === 'ok' ? QUICK_LINK.copied : copied === 'failed' ? QUICK_LINK.copyFailed : ''}
             </p>
-            <p className="qk-hint">{QUICK_LINK.hint}</p>
+            <p className="qk-hint">{closed ? QUICK_LINK.hintClosed : QUICK_LINK.hint}</p>
             <button type="button" className="sf-link qk-full" onClick={() => setFull(true)}>
               {QUICK_LINK.full}
             </button>
@@ -212,7 +217,7 @@ export default function QuickLinkPage() {
             {QUICK_LINK.results}
           </h2>
           {row.people === 0 ? (
-            <p className="qk-people-none">{QUICK_LINK.nobody}</p>
+            <p className="qk-people-none">{closed ? QUICK_LINK.nobodyClosed : QUICK_LINK.nobody}</p>
           ) : (
             <p className="qk-facts">
               <span className="qk-fact" data-tone="live">

@@ -78,7 +78,16 @@ describe('QuizListPage: the exam’s quizzes (spec 2026-10-16 §2.1)', () => {
     api.listQuizzes.mockResolvedValue([]);
     renderAt();
     expect(await screen.findByText(QA_LIST.empty)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: QA_LIST.newQuiz })).toBeInTheDocument();
+    // One button: beside the words on a computer (22.12), in the bar at the thumb on a phone.
+    const button = screen.getByRole('link', { name: QA_LIST.newQuiz });
+    expect(button.closest('.qa-none')).not.toBeNull();
+    expect(document.querySelector('.ex-cta')).toBeNull();
+    cleanup();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    renderAt();
+    await screen.findByText(QA_LIST.empty);
+    expect(screen.getByRole('link', { name: QA_LIST.newQuiz }).closest('.ex-cta')).not.toBeNull();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1532 });
   });
 
   it('a member of the exam sees one line: quizzes are the author’s', () => {
