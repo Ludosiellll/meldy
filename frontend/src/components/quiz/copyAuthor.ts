@@ -4,17 +4,20 @@
  * share (states, errors, plurals) are in copyQuiz.ts. Plain Russian, no exclamation marks.
  */
 import { plural, QUIZ } from './copyQuiz';
-import type { QuizAccent, QuizGrading, QuizGuardKind, QuizProtection, QuizReview } from '../../types/quiz';
+import { QUICK, QUICK_LINK } from '../quick/copyQuick';
+import type { QuizAccent, QuizGrading, QuizGuardKind, QuizProtection, QuizReview, QuizState } from '../../types/quiz';
 import type { QuizWho } from './setupModel';
 
 const people = (n: number) => `${n} ${plural(n, 'человек', 'человека', 'человек')}`;
-/** «После сдачи участник видит»: the names of the four choices. */
+/** A pill's words of «Быстрая контрольная» inside a sentence or a list: the same words, the first letter small. */
+const low = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`;
+/** «После сдачи ученик видит»: the four choices in the words of «Быстрая контрольная» and its link page. */
 const REVIEW_OPTIONS: Record<QuizReview, string> = {
-  score: 'только балл',
-  mistakes: 'балл и ошибки',
-  answers: 'балл, ошибки и верные ответы',
-  /** The safer choice when a class writes at the same time: the right answers come after the closing (fits a phone's list). */
-  mistakes_then_answers: 'балл и ошибки сразу, ответы и пояснения после закрытия',
+  score: low(QUICK_LINK.review.score),
+  mistakes: low(QUICK_LINK.review.mistakes),
+  answers: low(QUICK_LINK.review.answers),
+  /** The safer choice when a class writes at the same time: the right answers come after the closing. */
+  mistakes_then_answers: low(QUICK_LINK.review.mistakes_then_answers),
 };
 const keyed = (n: number) => `${n} ${plural(n, 'вопрос', 'вопроса', 'вопросов')} с верным ответом`;
 /** «6 баллов», «1 балл», «3 балла». */
@@ -55,18 +58,17 @@ export const QA_SETUP = {
   retry: 'Попробовать ещё раз',
   toList: 'К списку контрольных',
   partQuestions: 'Вопросы',
-  partWhen: 'Срок и правила',
+  partRules: 'Правила',
   name: 'Название',
   subjects: 'Вопросы из',
   subjectMeta: (n: number) => (n > 0 ? keyed(n) : 'нет вопросов с верным ответом'),
   pool: (n: number) => `Возьмём только вопросы с верным ответом. В выбранных предметах их ${n}.`,
   /** One subject: no «Вопросы из», the count's hint says the pool. */
   poolOne: (n: number) => `Возьмём только вопросы с верным ответом. Их ${n}.`,
-  /** The part of a quiz of all the questions (?all=1) with the five settings that matter first. */
+  /** What a teacher decides every time; the rest is under «Ещё настройки». */
   partMain: 'Основное',
-  /** The rest of the settings of ?all=1, folded. */
+  /** The rest of the settings, folded; the line under it says how they are set now (QA_FOLDED). */
   more: 'Ещё настройки',
-  moreNote: 'вопросы, попытки, проходной балл, что видно после сдачи, защита от списывания',
   noPool: 'В экзамене нет вопросов с верным ответом. Отметьте ответы, и можно собрать контрольную.',
   toKeys: 'Вопросы и ключи',
   count: 'Сколько вопросов',
@@ -84,23 +86,25 @@ export const QA_SETUP = {
   optionsFile: 'как в файле',
   optionsHint: 'Где стоит «Не перемешивать варианты», порядок останется как в файле.',
   time: 'Время на попытку',
-  timeNone: 'без ограничения',
-  timeOption: (n: number) => `${n} мин`,
+  timeNone: 'не ограничено',
+  timeOption: (n: number) => QUICK.time.some(n),
   opens: 'Открыта с',
   opensNow: 'сразу',
   opensAt: 'дата и время',
   opensField: 'Дата и время открытия',
   closes: 'Открыта до',
   closesAt: 'дата и время',
-  closesNever: 'пока не закрою',
+  closesNever: low(QUICK.open.never),
   closesField: 'Дата и время закрытия',
   closesPast: 'Это время уже прошло. Контрольная сразу закроется.',
   /** Beside the date field: the date in words («до 25 октября, 23:59»). */
   opensWords: (when: string) => `с ${when}`,
   closesWords: (when: string) => `до ${when}`,
-  attempts: 'Сколько попыток',
-  attemptsNone: 'сколько угодно (до 50)',
-  attemptsOption: (n: number) => `${n}`,
+  attempts: QUICK.tries.label,
+  attemptsNone: low(QUICK.tries.any),
+  /** The server's limit when the teacher sets none. */
+  attemptsHint: 'Не больше 50 на человека.',
+  attemptsOption: (n: number) => QUICK.tries.some(n),
   grading: 'Засчитать',
   gradingOption: (g: QuizGrading) => (g === 'best' ? 'лучшую попытку' : 'последнюю попытку'),
   back: 'Вернуться к прошлым вопросам',
@@ -111,6 +115,8 @@ export const QA_SETUP = {
   passOption: (n: number) => `${n} %`,
   review: 'После сдачи ученик видит',
   reviewOption: (r: QuizReview) => REVIEW_OPTIONS[r],
+  /** «Верные ответы после закрытия»: what the student has until then. */
+  reviewLater: 'Балл и свои ошибки ученик увидит сразу.',
   /** Without an account and with the right answers at once: a second browser is a fresh start that shows them. */
   reviewGuests: `Без входа ученик может открыть тест в другом браузере и заранее увидеть ответы. Лучше выбрать «${REVIEW_OPTIONS.mistakes_then_answers}».`,
   /** A question of the set has the author's explanation: when the takers see it (it comes with the right answers). */
@@ -120,12 +126,12 @@ export const QA_SETUP = {
       : review === 'mistakes_then_answers'
         ? 'Пояснения ученики увидят после закрытия, вместе с верными ответами.'
         : 'При этой настройке пояснения не видны. Их показываем только с верными ответами.',
-  who: 'Кто может писать',
+  who: QUICK.who.label,
   /** `test`: the quiz is a test's (containers.kind 'test', release 47.3), its members are the test's. */
   whoOption: (who: QuizWho, test = false) =>
     ({
-      guests: 'все по ссылке, без входа',
-      link: 'все по ссылке, после входа',
+      guests: low(QUICK.who.guests),
+      link: low(QUICK.who.link),
       members: test ? 'только участники этого теста' : 'только участники этого экзамена',
     })[who],
   whoHint: (who: QuizWho, test = false) =>
@@ -205,7 +211,6 @@ export const QA_SETUP = {
   designDraw: (n: number, of: number) => `В тесте ${of} ${plural(of, 'вопрос', 'вопроса', 'вопросов')}. Каждый участник получит ${n} из них, выбранных случайно. Порядок как в студии.`,
   designOff: 'Вопросы берём из предметов экзамена.',
   toStudio: 'Открыть студию',
-  moreNoteDesign: 'варианты ответа, попытки, проходной балл, что видно после сдачи, защита от списывания',
   problems: {
     title: 'Напишите название, до 120 знаков.',
     subjects: 'Отметьте хотя бы один предмет.',
@@ -219,6 +224,27 @@ export const QA_SETUP = {
   save: 'Сохранить',
   saving: 'Сохраняем…',
   cancel: 'Отмена',
+} as const;
+
+/** «Ещё настройки» folded: each setting as it stands, for one line (foldedSettings.ts). */
+export const QA_FOLDED = {
+  who: (who: QuizWho, test: boolean) => QA_SETUP.whoOption(who, test),
+  attempts: (n: number | null) => (n === null ? QA_SETUP.attemptsNone : QA_SETUP.attemptsOption(n)),
+  gradingLast: 'засчитаем последнюю попытку',
+  /** «открыта с 25 декабря в 09:00». */
+  opens: (when: string) => `открыта с ${when}`,
+  noBack: 'к прошлым вопросам не вернуться',
+  count: (n: number, total: number) => (n >= total ? `все вопросы\u00a0(${total})` : `${QUIZ.questions(n)} из ${total}`),
+  setOwn: 'набор вопросов у\u00a0каждого свой',
+  setSame: 'набор вопросов у\u00a0всех одинаковый',
+  orderShuffle: 'вопросы вперемешку',
+  orderFile: 'вопросы по порядку',
+  optionsFile: 'варианты ответа по порядку',
+  pass: (percent: number | null) => (percent === null ? 'без проходного балла' : `проходной балл ${percent} %`),
+  practice: 'после сдачи предложим тренировку',
+  protection: (level: QuizProtection) => `защита от списывания ${QA_SETUP.protectionOption(level)}`,
+  cover: 'с обложкой',
+  accent: (accent: QuizAccent) => `цвет ${low(QA_SETUP.accentName(accent))}`,
 } as const;
 
 /** The stats page: /exams/c/:id/quizzes/:quizId (spec §2.3). */
@@ -264,8 +290,17 @@ export const QA_STATS = {
     ]
       .filter(Boolean)
       .join(' · '),
-  nobody: 'Пока никто не писал. Отправьте ссылку, и результаты появятся здесь.',
-  onlyOwn: 'Пока писали только вы, ваши попытки не считаем. Отправьте ссылку, и результаты появятся здесь.',
+  /** No attempts but the author's: what is true in each state. A closed one ends with closedHint, said only there. */
+  nobody: {
+    open: 'Пока никто не писал. Результаты появятся здесь.',
+    not_yet: 'Контрольная ещё не открылась. Ссылку можно отправить заранее.',
+    closed: 'Эту контрольную никто не писал.',
+  } as Record<QuizState, string>,
+  onlyOwn: {
+    open: 'Пока писали только вы, ваши попытки не считаем. Результаты учеников появятся здесь.',
+    not_yet: 'Писали только вы, ваши попытки не считаем. Контрольная ещё не открылась. Ссылку можно отправить заранее.',
+    closed: 'Писали только вы, ваши попытки не считаем.',
+  } as Record<QuizState, string>,
   tabs: 'Результаты',
   tabPeople: 'Участники',
   tabQuestions: 'Вопросы',

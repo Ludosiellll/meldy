@@ -21,7 +21,6 @@ import {
   type SettingsProblem,
 } from '../../lib/quizzes/quizModel';
 import { useFrame } from '../../components/exams/useFrame';
-import { bringIntoView } from '../../components/test/bringIntoView';
 import PaperSelect, { type PaperSelectOption } from '../../components/ui/PaperSelect';
 import { errorText, GONE, nb } from '../../components/containers/copyImport';
 import { TO_EXAMS } from '../../components/containers/copy';
@@ -45,6 +44,7 @@ import {
   WHO_CHOICES,
   type QuizWho,
 } from '../../components/quiz/setupModel';
+import { foldedFacts, foldedLine, usualOrder } from '../../components/quiz/foldedSettings';
 import { LOCKED_SETTINGS, QUIZ_ACCENTS, type QuizGrading, type QuizProtection, type QuizReview, type QuizRow, type QuizSettings } from '../../types/quiz';
 import { DEFAULT_LIMIT, LIMIT_OPTIONS } from '../../lib/quizzes/guard';
 import type { SummarySubject, Uuid } from '../../types/container';
@@ -61,9 +61,14 @@ import '../../components/quiz/quizAuthor.css';
  *
  * A new quiz starts from defaultSettings (every subject with keyed questions, 20, about a minute a question, one
  * attempt, open a week, guests welcome); the count and the timer follow the subjects until the author picks them.
+ * In view: only what a teacher decides every time — the name, which questions and how many, the time, «Открыта до» and
+ * what the student sees after (owner, 21.10: the right answers «как функцию … на выбор»). The rest is folded under «Ещё
+ * настройки», whose line says how it is set now, what is not as usual first (components/quiz/foldedSettings.ts). It opens
+ * by itself for a saved quiz with such a setting and for a mistake in a folded field. A computer has it in the right
+ * column, a phone under the card.
+ *
  * `?all=1` (the constructor's «Отправить по ссылке») starts with all the questions, one set, in order, named as the test;
- * it shows only what matters first (the name, the time, «Открыта до», who may write, the look) and folds the rest under
- * «Ещё настройки». An exam of one subject has no «Вопросы из». A date field says its date in words beside it; when a
+ * which questions and how many are folded too. An exam of one subject has no «Вопросы из». A date field says its date in words beside it; when a
  * question of the set has an explanation, a line under «После сдачи» says when the takers see it. «Создать» →
  * quiz_create → the stats page with the link. An edit sends only the keys it changed; once somebody has started, the
  * locked ones (LOCKED_SETTINGS) are disabled with a line why. What the server would refuse is said as lines beside the
@@ -133,7 +138,7 @@ export default function QuizSetupPage() {
   const allAsked = !editing && search.get('all') === '1';
   // ?all=1&design=1: the studio's page as it is (release 47.2).
   const designAsked = allAsked && search.get('design') === '1';
-  // ?all=1: five settings in view, the rest folded under «Ещё настройки».
+  // ?all=1: the whole test goes, so which questions and how many are folded too.
   const compact = allAsked;
   // «Ещё настройки» of «Быстрая контрольная» (components/quick): its pills' choices, with the folded settings open.
   const location = useLocation();
@@ -147,21 +152,6 @@ export default function QuizSetupPage() {
   const [kept] = useState(() => readDraftValue(draftKey, isSetupDraft));
   const [moreOpen, setMoreOpen] = useState(quick.more || Boolean(kept?.more));
   const frame = useFrame<HTMLDivElement>();
-  // A computer: «Ещё настройки» stands on top of the right column and the folded settings open under both cards,
-  // below the window's edge at 734 px — the window moves the least to show where they begin (bringIntoView).
-  const moreRef = useRef<HTMLDivElement>(null);
-  const revealMore = useRef(false);
-  const toggleMore = () => {
-    revealMore.current = !moreOpen && frame.side;
-    setMoreOpen(!moreOpen);
-  };
-  useEffect(() => {
-    if (!moreOpen || !revealMore.current) return;
-    revealMore.current = false;
-    const block = moreRef.current;
-    const heading = block?.querySelector('.qa-part-h');
-    if (block && heading) bringIntoView(block, heading);
-  }, [moreOpen]);
   const formId = useId();
   const data = useContainerData(containerId);
   const summary = data.data?.summary ?? null;
@@ -222,6 +212,9 @@ export default function QuizSetupPage() {
       if (quiz) {
         start = settingsOf(quiz);
         setOriginal(start);
+        // A setting that is not as usual is shown, not only said in the line.
+        const facts = foldedFacts(start, usualOrder(start), { ofTest, pool: poolOf(start.subject_ids, counts), total: null, opensAt: Boolean(start.opens_at) });
+        if (!kept && facts.some((fact) => fact.differs)) setMoreOpen(true);
       }
     } else {
       const ids = subjects.filter((subject) => (counts.get(subject.id) ?? 0) > 0).map((subject) => subject.id);
@@ -245,7 +238,7 @@ export default function QuizSetupPage() {
     setForm(start);
     setOpensMode(kept?.opensMode ?? (start.opens_at ? 'at' : 'now'));
     setClosesMode(kept?.closesMode ?? (start.closes_at ? 'at' : 'never'));
-  }, [form, owner, data.data, editing, quiz, subjects, counts, allAsked, designAsked, quick, kept]);
+  }, [form, owner, data.data, editing, quiz, subjects, counts, allAsked, designAsked, quick, kept, ofTest]);
   const sent = useRef(false);
   useEffect(() => {
     if (!form || sent.current) return;
@@ -368,6 +361,12 @@ export default function QuizSetupPage() {
   if (locked || designOn) problems = problems.filter((problem) => problem !== 'subjects' && problem !== 'count');
   if (designOn && !locked && pageCount === 0) problems.push('page');
   if (form && ((opensMode === 'at' && !form.opens_at) || (closesMode === 'at' && !form.closes_at))) problems.push('when');
+  // A mistake in a folded field opens the section (it can be folded again: the line beside the button stays).
+  const foldedProblem =
+    (opensMode === 'at' && Boolean(form) && (!form?.opens_at || problems.includes('window'))) || (compact && counts.size > 0 && (problems.includes('subjects') || problems.includes('count')));
+  useEffect(() => {
+    if (foldedProblem) setMoreOpen(true);
+  }, [foldedProblem]);
   const closesPast = Boolean(form && closesMode === 'at' && form.closes_at && Date.parse(form.closes_at) < Date.now());
 
   // ── «Создать» / «Сохранить» ──
@@ -515,7 +514,7 @@ export default function QuizSetupPage() {
 
   const explained = hasExplanations(items ? items.values() : [], form.subject_ids);
   const oneSubject = subjects.length === 1;
-  const reviewHints = [who === 'guests' && form.review === 'answers' ? QA_SETUP.reviewGuests : null, explained ? QA_SETUP.reviewExplain(form.review) : null];
+  const reviewHints = [form.review === 'mistakes_then_answers' ? QA_SETUP.reviewLater : null, who === 'guests' && form.review === 'answers' ? QA_SETUP.reviewGuests : null, explained ? QA_SETUP.reviewExplain(form.review) : null];
   const opensWords = opensMode === 'at' ? dateWords(form.opens_at) : '';
   const closesWords = closesMode === 'at' ? dateWords(form.closes_at) : '';
 
@@ -545,7 +544,7 @@ export default function QuizSetupPage() {
     );
   };
 
-  // ── the fields, each once: the usual form puts them in three cards; ?all=1 shows five and folds the rest ──
+  // ── the fields, each once: the ones in view in one card, the rest in the cards of «Ещё настройки» ──
   const nameField = (
     <div className="im-field qa-field">
       <label className="im-label" htmlFor={`${formId}-name`}>
@@ -646,8 +645,12 @@ export default function QuizSetupPage() {
         options: countOptions,
         onChange: chooseCount,
         disabled: lockedKey('item_count') || pool === 0,
-        hint: oneSubject && anyPool ? QA_SETUP.poolOne(pool) : null,
       });
+  const countHint = !designOn && oneSubject && anyPool ? (
+    <p className="im-hint" data-muted="">
+      {nb(QA_SETUP.poolOne(pool))}
+    </p>
+  ) : null;
   const setField = designOn
     ? null
     : select({
@@ -742,7 +745,7 @@ export default function QuizSetupPage() {
           })
         : null,
   });
-  const attemptsField = select({ label: QA_SETUP.attempts, value: nz(form.attempts), options: attemptOptions, onChange: (value) => set('attempts', zn(value)) });
+  const attemptsField = select({ label: QA_SETUP.attempts, value: nz(form.attempts), options: attemptOptions, onChange: (value) => set('attempts', zn(value)), hint: form.attempts === null ? QA_SETUP.attemptsHint : null });
   const gradingField =
     form.attempts !== 1
       ? select({
@@ -853,7 +856,7 @@ export default function QuizSetupPage() {
     hint: QA_SETUP.whoHint(who, ofTest),
   });
 
-  const part = (key: 'q' | 'w' | 'l' | 'm', title: string, children: ReactNode) => (
+  const part = (key: 'q' | 'r' | 'l' | 'm', title: string, children: ReactNode) => (
     <section className={`qa-part qa-part-${key}`} aria-labelledby={`${formId}-${key}`}>
       <h2 id={`${formId}-${key}`} className="qa-part-h">
         {title}
@@ -927,104 +930,74 @@ export default function QuizSetupPage() {
         </>,
       );
 
-  const side = frame.side ? '' : undefined;
-  const moreButton = (
-    <button type="button" className="qa-more" aria-expanded={moreOpen} aria-controls={`${formId}-more`} onClick={toggleMore}>
-      <span className="qa-more-t">{QA_SETUP.more}</span>
-      <span className="qa-more-n">{designOn ? QA_SETUP.moreNoteDesign : QA_SETUP.moreNote}</span>
-      <svg className="qa-more-i" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-    </button>
-  );
-  const body = compact ? (
-    <>
-      <div className="qa-parts" data-side={side} data-compact="">
-        {part(
-          'm',
-          QA_SETUP.partMain,
-          <>
-            {nameField}
-            {designField}
-            {designCountField}
-            {timeField}
-            {closesField}
-            {whoField}
-            {/* In view, not folded (owner 21.10: the right answers at the end, «как функцию … на выбор»). */}
-            {reviewField}
-          </>,
-        )}
-        {/* A computer: on top of the right column, above «Оформление» — in view at 734 px, not behind the bar; a phone:
-            under «Оформление», the folded settings right under it. The order of the page is the order of the eye. */}
-        {frame.side ? moreButton : null}
-        {lookPart}
-        {frame.side ? null : moreButton}
-      </div>
-      <div id={`${formId}-more`} ref={moreRef} className="qa-parts qa-more-parts" data-side={side} hidden={!moreOpen}>
-        {part(
-          'q',
-          QA_SETUP.partQuestions,
-          <>
-            {subjectsField}
-            {noPoolLine}
-            {countField}
-            {setField}
-            {orderField}
-            {optionsField}
-          </>,
-        )}
-        {part(
-          'w',
-          QA_SETUP.partWhen,
-          <>
-            {opensField}
-            {attemptsField}
-            {gradingField}
-            {backField}
-            {passField}
-            {practiceField}
-            {protectionField}
-            {protectionLimitField}
-          </>,
-        )}
-      </div>
-    </>
-  ) : (
-    <div className="qa-parts" data-side={side}>
+  const total = poolOf(subjects.map((subject) => subject.id), counts);
+  const usual = editing ? usualOrder(original ?? form) : { same_set: compact, shuffle_items: !compact };
+  const line = foldedLine(foldedFacts(form, usual, { ofTest, pool, total: compact ? total : null, opensAt: opensMode === 'at' }));
+  const body = (
+    <div className="qa-parts" data-side={frame.side ? '' : undefined}>
       {part(
-        'q',
-        QA_SETUP.partQuestions,
+        'm',
+        QA_SETUP.partMain,
         <>
           {nameField}
           {designField}
           {designCountField}
-          {subjectsField}
+          {compact ? null : subjectsField}
           {noPoolLine}
-          {countField}
-          {setField}
-          {orderField}
-          {optionsField}
-          {timeField}
-        </>,
-      )}
-      {part(
-        'w',
-        QA_SETUP.partWhen,
-        <>
-          {opensField}
+          {compact || designOn ? (
+            timeField
+          ) : (
+            <div className="qa-pair">
+              {countField}
+              {timeField}
+              {countHint}
+            </div>
+          )}
           {closesField}
-          {attemptsField}
-          {gradingField}
-          {backField}
-          {passField}
+          {/* In view, not folded (owner 21.10: the right answers at the end, «как функцию … на выбор»). */}
           {reviewField}
-          {practiceField}
-          {whoField}
-          {protectionField}
-          {protectionLimitField}
         </>,
       )}
-      {lookPart}
+      <div className="qa-side">
+        <button type="button" className="qa-more" aria-expanded={moreOpen} aria-controls={`${formId}-more`} onClick={() => setMoreOpen(!moreOpen)}>
+          <span className="qa-more-t">{QA_SETUP.more}</span>
+          {/* Folded: how they are set now. Open: the fields say it themselves. */}
+          {moreOpen ? null : <span className="qa-more-n">{nb(line)}</span>}
+          <svg className="qa-more-i" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div id={`${formId}-more`} className="qa-more-parts" hidden={!moreOpen}>
+          {part(
+            'r',
+            QA_SETUP.partRules,
+            <>
+              {whoField}
+              {attemptsField}
+              {gradingField}
+              {opensField}
+              {backField}
+              {passField}
+              {practiceField}
+              {protectionField}
+              {protectionLimitField}
+            </>,
+          )}
+          {part(
+            'q',
+            QA_SETUP.partQuestions,
+            <>
+              {compact ? subjectsField : null}
+              {compact ? countField : null}
+              {compact ? countHint : null}
+              {setField}
+              {orderField}
+              {optionsField}
+            </>,
+          )}
+          {lookPart}
+        </div>
+      </div>
     </div>
   );
 

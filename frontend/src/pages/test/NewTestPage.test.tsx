@@ -37,7 +37,7 @@ describe('NewTestPage: «Новый тест» (spec 2026-10-18 §47.2)', () => 
   it('creates an exam of one subject «Вопросы» under the name and opens it in «Студия теста» (release 47.2)', async () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Новый тест' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Экзамены' })).toHaveAttribute('href', '/exams');
+    expect(screen.getByRole('link', { name: 'Тесты' })).toHaveAttribute('href', '/exams?view=tests');
     fireEvent.change(screen.getByLabelText(NEW_TEST.name), { target: { value: '  Химия, 9 класс  ' } });
     fireEvent.click(screen.getByRole('button', { name: NEW_TEST.create }));
     expect(await screen.findByRole('heading', { name: 'Студия c-new' })).toBeInTheDocument();

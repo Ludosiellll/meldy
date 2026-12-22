@@ -142,8 +142,30 @@ describe('QuizStatsPage: the head (spec 2026-10-16 §2.3)', () => {
       return { ...all, attempts: all.attempts.filter((a) => a.own), items: [] };
     });
     renderPage();
-    expect(await screen.findByText(QA_STATS.onlyOwn)).toBeInTheDocument();
-    expect(screen.queryByText(QA_STATS.nobody)).not.toBeInTheDocument();
+    expect(await screen.findByText(QA_STATS.onlyOwn.open)).toBeInTheDocument();
+    expect(screen.queryByText(QA_STATS.nobody.open)).not.toBeInTheDocument();
+    // The author's own try is there to look at.
+    expect(screen.getByRole('tab', { name: QA_STATS.tabPeople })).toBeInTheDocument();
+  });
+
+  it('no attempts: one line that is true of the state, no empty tabs (22.12)', async () => {
+    const lines = {
+      open: QA_STATS.nobody.open,
+      not_yet: 'Контрольная ещё не открылась. Ссылку можно отправить заранее.',
+      closed: 'Эту контрольную никто не писал. Чтобы открыть снова, поменяйте «Открыта до» в настройках.',
+    } as const;
+    for (const state of ['open', 'not_yet', 'closed'] as const) {
+      api.quizResults.mockImplementation(async () => results({ quiz: quizRow({ state, opens_at: state === 'not_yet' ? '2026-10-18T09:00:00Z' : null }), attempts: [], items: [] }));
+      renderPage();
+      await screen.findByRole('button', { name: QA_STATS.remove });
+      expect(plain(document.querySelector('.qa-summary')?.textContent)).toBe(lines[state]);
+      expect(screen.queryByRole('tab')).toBeNull();
+      expect(screen.queryByRole('button', { name: QA_STATS.download })).toBeNull();
+      expect(screen.queryByText(QA_PEOPLE.empty)).toBeNull();
+      // How to open it again is said once.
+      expect(plain(document.body.textContent).split('Чтобы открыть снова').length - 1).toBe(state === 'closed' ? 1 : 0);
+      cleanup();
+    }
   });
 
   it('the «создана» note shows once: the history entry forgets it, a reload does not repeat it', async () => {

@@ -113,6 +113,14 @@ describe('the link into a group chat', () => {
     expect(screen.queryByRole('button', { name: QA_TELEGRAM.toGroup('9 «А» — математика') })).toBeNull();
   });
 
+  it('closed and Telegram not linked: no promise to write who hands in (22.12)', async () => {
+    api.quizTelegramState.mockResolvedValue({ linked: false, blocked: false, notice: 'off', groups: [] });
+    show(true);
+    await waitFor(() => expect(api.quizTelegramState).toHaveBeenCalled());
+    await waitFor(() => expect(text()).not.toContain(QA_TELEGRAM.notLinked));
+    expect(screen.queryByRole('link', { name: QA_TELEGRAM.link })).toBeNull();
+  });
+
   it('an older server without the functions: only «Поделиться в Telegram»', async () => {
     api.quizTelegramState.mockRejectedValue(new Error('PGRST202'));
     show();

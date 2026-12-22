@@ -249,7 +249,7 @@ describe('«Повторить»: who repeats what, and the mistakes into traini
   });
 
   it('nobody has finished: nothing to read, the empty words', async () => {
-    api.quizResults.mockImplementation(async () => results({ attempts: [] }));
+    api.quizResults.mockImplementation(async () => results({ attempts: results().attempts.filter((attempt) => !attempt.finished_at) }));
     renderPage(1532, '?tab=repeat');
     await waitFor(() => expect(page()).toContain(QA_REPEAT.empty));
     expect(api.quizAnalysis).not.toHaveBeenCalled();

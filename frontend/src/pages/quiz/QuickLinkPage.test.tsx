@@ -155,11 +155,21 @@ describe('QuickLinkPage', () => {
     expect(await screen.findByText(QUICK_LINK.ready)).toBeInTheDocument();
   });
 
+  it('a closed контрольная: no «Ссылка готова», no «отправьте», how to open it again (22.12)', async () => {
+    api.listQuizzes.mockResolvedValue([row({ state: 'closed' })]);
+    renderPage();
+    expect(await screen.findByText(QUICK_LINK.readyClosed)).toBeInTheDocument();
+    expect(screen.getByText(QUICK_LINK.hintClosed)).toBeInTheDocument();
+    expect(screen.getByText(QUICK_LINK.nobodyClosed)).toBeInTheDocument();
+    for (const words of [QUICK_LINK.ready, QUICK_LINK.hint, QUICK_LINK.nobody, QUICK_LINK.closed]) expect(screen.queryByText(words)).toBeNull();
+  });
+
   it('linkFacts: the time and the end in words', () => {
     const now = new Date(2026, 9, 21);
     expect(linkFacts(row({ time_limit_s: 1200 }), now).slice(0, 3)).toEqual(['4 вопроса', 'На 20 минут', 'Открыта до 28 октября, 23:59']);
     expect(linkFacts(row({ closes_at: null, time_limit_s: 3600 }), now).slice(0, 3)).toEqual(['4 вопроса', 'На 1 час', 'Без срока']);
     expect(linkFacts(row({ state: 'closed' }), now)[2]).toBe('Закрыта');
+    expect(linkFacts(row({ state: 'not_yet', opens_at: new Date(2026, 9, 24, 9, 0).toISOString() }), now)[2].replace(/\u00a0/g, ' ')).toBe('Откроется 24 октября, 09:00');
     // When the right answers show (owner, 21.10: at the end, by default at once).
     expect(linkFacts(row({}), now)[3]).toBe('Верные ответы после закрытия');
     expect(linkFacts(row({ review: 'answers' }), now)[3]).toBe('Верные ответы сразу');

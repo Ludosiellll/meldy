@@ -46,7 +46,7 @@ export function countFor(current: number, oldPool: number, newPool: number): num
 }
 
 /**
- * «Кто может писать»: anyone with the link without signing in (guests), anyone with the link who signs in, or only the
+ * «Кто пишет»: anyone with the link without signing in (guests), anyone with the link who signs in, or only the
  * exam's members. The database keeps it as two flags and never both (quizzes CHECK not (members_only and guests)).
  */
 export type QuizWho = 'guests' | 'link' | 'members';

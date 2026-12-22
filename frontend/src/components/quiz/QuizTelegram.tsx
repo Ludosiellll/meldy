@@ -127,7 +127,8 @@ export default function QuizTelegram({ quizId, url, title, closed }: QuizTelegra
       ) : null}
       {state && state.linked && !state.blocked ? <p className="qa-hint qa-tg-hint">{nb(QA_TELEGRAM.noticeHint(state.notice))}</p> : null}
       {state && state.linked && state.blocked ? <p className="qa-hint qa-tg-hint">{QA_TELEGRAM.blocked}</p> : null}
-      {state && !state.linked ? (
+      {/* Closed: nobody can hand in any more, so there is nothing to be told about. */}
+      {state && !state.linked && !closed ? (
         <p className="qa-hint qa-tg-hint">
           {QA_TELEGRAM.notLinked}{' '}
           <Link className="sf-link" to="/profile#telegram">
