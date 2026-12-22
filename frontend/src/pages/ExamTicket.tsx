@@ -1438,8 +1438,8 @@ function TicketRoom({ examId, questionIds, requestedNumber, mode, fromContainer 
               <h1 className="or-state-title">{state.loadError?.kind === 'not_found' ? 'Билет не найден' : 'Не удалось загрузить билет'}</h1>
               <p className="or-state-text">{state.loadError?.message}</p>
               <div className="or-acts">
-                <Link className="sf-link" to={withFrom(`/exams/${examId}`)}>
-                  Экзамен
+                <Link className="sf-primary" to={withFrom(`/exams/${examId}`)}>
+                  К экзамену
                 </Link>
               </div>
             </div>

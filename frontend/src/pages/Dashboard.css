@@ -9,6 +9,9 @@
  * thumbnails, the new account). Blue text is --sf-accent-fg; --sf-accent only fills. */
 
 .td {
+  /* The «Вы преподаёте?» card (teach.css .tc-ask) comes first and later than the page: without a flow root its top margin
+     collapsed out through .sf-main and moved the whole page 24 px down (CLS 0.17). */
+  display: flow-root;
   --td-gap: 24px;
   --td-tint-edge: color-mix(in srgb, var(--sf-accent) 15%, transparent);
   /* Status dots: «есть» green, «частично» yellow, «нет» grey, not mapped yet an empty ring. */
