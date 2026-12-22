@@ -26,7 +26,8 @@ import type { DrawMode } from '../lib/exams/draw';
 import { daysUntil, formatClock, formatDay, formatMappedAt, KIND_LABELS, relativeDays, sheetHeader, subjectOf } from '../lib/exams/format';
 import { usePrefersReducedMotion } from '../components/landing/usePrefersReducedMotion';
 import { Mark } from '../components/marks';
-import ExamSheet, { type SheetPeak, type SheetRowView } from '../components/exams/ExamSheet';
+import ExamSheet, { partHeadId, type SheetPeak, type SheetRowView } from '../components/exams/ExamSheet';
+import { useListParts } from '../components/exams/useListParts';
 import ExamStatusCard, { type StatusNote } from '../components/exams/ExamStatus';
 import { allDrawLabel, examStatus, isNothingFound, mappingLimitLine, nextReadyWhen } from '../components/exams/examStatus';
 import { useExamLectureFit } from '../components/exams/examLectureFit';
@@ -185,6 +186,8 @@ export function phoneMetaLine(kind: keyof typeof KIND_LABELS, examDate: string |
  * is checked against the lectures and something was found there (before, a tap shows no lecture at all).
  */
 export const ROW_HINT = 'Нажмите на вопрос — увидите, где он в лекциях';
+/** The same line while every part of a long list is folded: no question is in sight yet. */
+export const PARTS_HINT = 'Откройте часть списка, чтобы увидеть вопросы';
 
 /** A filter's words: a phone shows `keep` («есть», «нет»), the rest of `word` stays for screen readers. */
 function FilterWord({ word, keep }: { word: string; keep: string }) {
@@ -686,9 +689,9 @@ function ExamSheetPage({ examId }: { examId: string }) {
         answers: { state: eventsState, answered, untested: summary.untested, confirmed: summary.confirmed },
         drawLabel,
         lectureFit,
+        passed: (daysUntil(bundle.exam.exam_date) ?? 0) < 0 ? KIND_LABELS[bundle.exam.kind] : null,
       })
     : null;
-  const hideShare = pageStatus?.hideCoverage ?? false;
   // The bar at the bottom of a phone or a tablet waits for the first status while what is left and the answers are
   // read: it stood as «Тянуть билет» with «Как на экзамене · изменить» and turned into «Тянуть билет из 4 вопросов»
   // or another action half a second later. The bar keeps its room (nothing moves); a slow read shows it after
@@ -703,6 +706,20 @@ function ExamSheetPage({ examId }: { examId: string }) {
   const barLate = useShownAfter(firstRead, BAR_WAIT_MS);
   const barWaits = firstRead && !barLate;
 
+  // ------------------------------------------------------------------ a long list, folded into its parts
+  // The topics card beside the list (over it on a phone) opens what to learn now, so the list starts folded; with no
+  // topics, in a filter and in «Самооценка» its first part stands open. A phone starts with every part folded.
+  const topicsShown = topicList ? topicList.topics.length > 0 : learn.status !== 'ready' && learn.status !== 'error' && mappedCount > 0;
+  const listView = useListParts({
+    allRows,
+    rows,
+    layout,
+    scope: `${filter} ${rateMode ? 'rate' : 'list'}`,
+    settled: (learnFacts !== null || learn.status !== 'loading') && eventsState !== 'loading',
+    openFirst: status === 'ready' && (filter !== 'all' || rateMode || (!phone && !topicsShown)),
+    line: { filtered: filter !== 'all', rating: rateMode, checking: running, quietGaps: pageStatus?.quietGaps ?? false },
+  });
+  const partOf = listView.partOf;
 
   // ------------------------------------------------------------------ actions
   /*
@@ -823,10 +840,11 @@ function ExamSheetPage({ examId }: { examId: string }) {
     if (id) {
       window.setTimeout(() => {
         const row = document.getElementById(`exam-q-${id}`)?.querySelector<HTMLButtonElement>('.ex-open');
-        (row ?? document.getElementById(`cs-q-${id}`)?.querySelector<HTMLButtonElement>('.cs-qbtn'))?.focus();
+        // Its part was folded meanwhile: the part's own line.
+        (row ?? document.getElementById(partHeadId(partOf(id) ?? '')))?.focus();
       }, 0);
     }
-  }, [selectedId]);
+  }, [selectedId, partOf]);
 
   // «Удалить экзамен» on the page itself (owner, 2026-11-04: «почему я не могу это удалить» — the only way was
   // «Изменить список» and the bottom of the editor). Not for a group link's copy or an oral part inside an exam container
@@ -948,9 +966,6 @@ function ExamSheetPage({ examId }: { examId: string }) {
   if (eventsState === 'error' && eventsError) statusNotes.push({ key: 'events', text: eventsError, action: { label: 'Попробовать ещё раз', run: () => void loadEvents(bundle.questions) } });
 
   const editLocked = running || job.phase === 'waiting' || (examFresh && exam.mapping_state === 'running' && isMappingLocked(exam));
-  // Only «Все 40» until something is mapped: three filters showing 0 said nothing (redesign critique 7). A phone shows no
-  // filter with 0 at all (its row is one line; the chosen one stays).
-  const showCoverageFilters = mappedCount > 0 || running;
   // A phone with an empty list: the heading, the status and its button — nothing that would only say «0».
   const phoneEmpty = phone && questions.length === 0;
   const whyId = `exam-why-${exam.id}`;
@@ -1138,6 +1153,10 @@ function ExamSheetPage({ examId }: { examId: string }) {
     { value: 'cov:unverified', coverage: 'unverified', word: 'только по словам', keep: 'по словам', count: counts.unverified },
     { value: 'cov:unmapped', coverage: 'unmapped', word: 'не сверено', keep: 'не сверено', count: counts.unmapped + counts.checking },
   ];
+  // A kind with no questions is not offered (the chosen one stays, to be taken off). While all the questions are of one
+  // kind there is nothing to choose, so the row is left out; a check going on keeps it, its kinds are filling up.
+  const filtersShown = coverageFilters.filter((item) => item.count > 0 || filter === item.value);
+  const filterRow = filtersShown.length > 1 || filter !== 'all' || running;
   const sheetTitle = sheetHeader(exam.title, exam.kind);
   const column = selectedRow ? whyPanel('column') : rateMode ? rateColumn : showPeak ? peakColumn : summaryColumn;
 
@@ -1228,19 +1247,24 @@ function ExamSheetPage({ examId }: { examId: string }) {
   ) : null;
   const statusActions = frame.side ? (
     primary || quietDraw || writeLink ? (
+      // One filled pill, the other ways quiet and side by side under it (stacked, they left the card half empty).
       <div className="ex-draw">
         {primary}
-        {drawsFirst && <DrawModeMenu variant="popover" mode={drawMode} onChange={setDrawMode} />}
-        {quietDraw}
-        {writeLink}
+        {drawsFirst || quietDraw || writeLink ? (
+          <div className="ex-draw-more">
+            {drawsFirst && <DrawModeMenu variant="popover" mode={drawMode} onChange={setDrawMode} />}
+            {quietDraw}
+            {writeLink}
+          </div>
+        ) : null}
       </div>
     ) : null
-  ) : (
-    <>
+  ) : (quietDraw && !drawInMore) || (writeLink && !phone) ? (
+    <div className="ex-draw-more">
       {drawInMore ? null : quietDraw}
       {phone ? null : writeLink}
-    </>
-  );
+    </div>
+  ) : null;
 
   // Tablets: «Изменить список · Лекции · Самооценка · Пригласить группу · Отчёт для преподавателя» took three or four
   // rows above the status (audit 2026-10-08); they go under the list. A phone has
@@ -1327,7 +1351,8 @@ function ExamSheetPage({ examId }: { examId: string }) {
   // there (before a mapping, or for a list in no lecture, a tap shows none). «Обозначения» at its end opens the key to
   // the number circles, once answers have marked them; its rows still filter the list.
   const foundInLectures = counts.full + counts.partial + counts.unverified > 0;
-  const rowHint = phone && !rateMode && rows.length > 0 && foundInLectures ? ROW_HINT : null;
+  const allFolded = listView.parts?.every((part) => !part.open) ?? false;
+  const rowHint = phone && !rateMode && rows.length > 0 && foundInLectures ? (allFolded ? PARTS_HINT : ROW_HINT) : null;
   const keysShown = phone && !rateMode && dotsShown;
   const keysId = `${whyId}-keys`;
   const keysLink = keysShown ? (
@@ -1407,23 +1432,15 @@ function ExamSheetPage({ examId }: { examId: string }) {
       {phoneEmpty ? null : (
         <div className="ex-body" data-solo={frame.side && !sideColumn ? '' : undefined}>
           <div style={{ minWidth: 0 }}>
+            {filterRow && (
             <div className="ex-viewbar">
-              {(
                 <ul className="ex-filter" aria-label="Показать вопросы">
                   <li>
                     <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                       <span className="ex-filter-word">Все</span> <span className="ex-count">{counts.total}</span>
                     </button>
                   </li>
-                  {coverageFilters
-                    .filter(
-                      (item) =>
-                        showCoverageFilters &&
-                        (phone
-                          ? item.count > 0 || filter === item.value
-                          : item.count > 0 || item.value === 'cov:full' || item.value === 'cov:partial' || item.value === 'cov:none'),
-                    )
-                    .map((item) => {
+                  {filtersShown.map((item) => {
                       const kind = COVERAGE_MARK[item.coverage];
                       const size = kind ? COVERAGE_MARK_SIZE[kind] : null;
                       const active = filter === item.value;
@@ -1448,14 +1465,17 @@ function ExamSheetPage({ examId }: { examId: string }) {
                       );
                     })}
                 </ul>
-              )}
             </div>
+            )}
             <div>
               {(
                 <ExamSheet
                   examId={exam.id}
                   title={sheetTitle}
                   rows={rows}
+                  parts={listView.parts}
+                  onPart={listView.toggle}
+                  onAllParts={listView.setAll}
                   sectionTitles={exam.ticket_layout.section_titles ?? []}
                   selectedId={selectedId}
                   rateMode={rateMode}

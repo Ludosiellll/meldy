@@ -195,6 +195,10 @@
 .sf-page .ex-links .sf-link[aria-pressed='true'] { color: var(--sf-canvas); box-shadow: none; }
 .sf-page .ex-links .sf-link[aria-disabled='true'] { background: transparent; color: var(--sf-muted); box-shadow: inset 0 0 0 1px var(--sf-line); }
 .sf-page .ex-draw { display: grid; justify-items: end; gap: 12px; padding-bottom: 6px; flex: none; }
+/* Under the pill: the way of drawing and the other ways to prepare, on one line. */
+.sf-page .ex-draw-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 22px; }
+.sf-page .ex-st-acts > .ex-draw-more { justify-content: flex-start; }
+.sf-page .ex-draw > .ex-draw-more .ex-st-alt { min-height: 0; font-size: 15px; line-height: 22px; }
 .sf-page .ex-draw-mode { margin: 0; font-size: 15px; line-height: 22px; color: var(--sf-muted); text-align: right; }
 .sf-page .ex-draw-mode .sf-link { min-height: 0; font-size: 15px; color: var(--sf-ink); }
 .sf-page .ex-mode-menu {
@@ -551,6 +555,44 @@
   text-wrap: balance;
 }
 .sf-page .ex-qs { margin: 8px 0 0; padding: 0; list-style: none; }
+/* A long list folded into its parts (listParts.ts): each part one line — its name, how many questions and how many are
+   learned — that opens its rows. The rows of a folded part are not on the page. */
+.sf-page .ex-part { border-bottom: 1px solid var(--ph-paper-rule); }
+.sf-page .ex-part[data-open] { padding-bottom: 12px; }
+.sf-page .ex-part-h { margin: 0; font: inherit; }
+.sf-page .ex-part-b {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--ph-paper-ink);
+  font-family: var(--ph-sans);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sf-page .ex-part-b:hover { background: var(--ex-hover); }
+}
+.sf-page .ex-part-b:focus-visible { outline: 2px solid var(--ph-focus); outline-offset: -2px; }
+.sf-page .ex-part-t { grid-column: 1; font-size: 18px; line-height: 24px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sf-page .ex-part-m { grid-column: 1; font-size: 15px; line-height: 21px; font-weight: 400; color: var(--sf-muted); }
+.sf-page .ex-part-chev { grid-column: 2; grid-row: 1 / 3; width: 20px; height: 20px; fill: none; stroke: var(--sf-muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--m-ease); }
+.sf-page .ex-part[data-open] .ex-part-chev { transform: rotate(180deg); }
+.sf-page .ex-part .ex-qs { margin-top: 0; }
+.sf-page .ex-parts-all { margin: 0; padding: 14px 14px 0; font-size: 15px; line-height: 22px; }
+.sf-page .ex-parts-all .sf-link { min-height: 24px; font-size: 15px; }
+@media (pointer: coarse) {
+  .sf-page .ex-parts-all .sf-link { min-height: 44px; margin: -8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-page .ex-part-chev { transition: none; }
+}
 /* A section of the department's list: a label, as «БИЛЕТЫ» in the reel. */
 .sf-page .ex-sec {
   margin: 0;
@@ -808,6 +850,9 @@
 .sf-page[data-frame='s'] .ex-sheet-h { padding: 0 12px 16px; }
 .sf-page[data-frame='s'] .ex-sheet-h h2 { font-size: 22px; }
 .sf-page[data-frame='s'] .ex-sec { padding-left: 12px; padding-right: 12px; font-size: 14.6px; letter-spacing: .08em; }
+.sf-page[data-frame='s'] .ex-part-b { padding: 12px 10px; }
+.sf-page[data-frame='s'] .ex-part-t { font-size: 17px; }
+.sf-page[data-frame='s'] .ex-parts-all { padding: 14px 10px 0; }
 .sf-page[data-frame='s'] .ex-q { column-gap: 12px; padding: 10px 10px 11px; }
 .sf-page[data-frame='s'] .ex-q + .ex-q::before { left: 60px; right: 10px; }
 .sf-page[data-frame='s'] .ex-open { font-size: 17px; line-height: 25px; padding-top: 5px; }

@@ -19,6 +19,16 @@ import { glue, marginNotes, type Footnote, type NoteView } from './sheetModel';
 import SelfRating from './SelfRating';
 import type { FrameSize } from './useFrame';
 
+/** One part of a long list, folded or open (listParts.ts). */
+export interface SheetPartView {
+  key: string;
+  title: string;
+  /** «20 вопросов, билеты 1–5, выучено 2». */
+  line: string;
+  open: boolean;
+  rows: SheetRowView[];
+}
+
 export interface MarkAppearanceView {
   /** Draw the stroke in (a live result of the current run); stored marks appear at once. */
   animate: boolean;
@@ -54,6 +64,11 @@ interface ExamSheetProps {
   /** «Микроэкономика: вопросы к экзамену» — from the exam's title and kind, nothing invented. */
   title: string;
   rows: SheetRowView[];
+  /** A long list: its parts, each one a line that opens (the rows of a closed one are not mounted). Null: shown whole. */
+  parts?: SheetPartView[] | null;
+  onPart?: (key: string) => void;
+  /** «Открыть все вопросы», «Свернуть все». */
+  onAllParts?: (open: boolean) => void;
   sectionTitles: string[];
   selectedId: string | null;
   rateMode: boolean;
@@ -177,11 +192,94 @@ function MarginNote({ footnote, note, appearance }: { footnote: Footnote; note: 
   );
 }
 
-export default function ExamSheet(props: ExamSheetProps) {
-  const { examId, rows, rateMode, peak, selectedId } = props;
+/** The id of a part's line: the focus goes back to it when its rows are gone. */
+export const partHeadId = (key: string) => `exam-part-${key}`;
+
+type QuestionListProps = Omit<ExamSheetProps, 'sectionTitles'> & {
+  id?: string;
+  label?: string;
+  /** Null: no headings of sections between the rows (the part's own line is the heading). */
+  sectionTitles: string[] | null;
+};
+
+/** The questions as rows: the whole list, or one part of it. */
+function QuestionList(props: QuestionListProps) {
+  const { examId, rows, rateMode, peak, selectedId, sectionTitles: titles } = props;
   let previousSection: number | null = null;
   // «Нейронные сети и глубокое обучение, фрагмент 3» on the first mention, «там же, фрагмент 4» after.
   const notes = useMemo(() => marginNotes(rows.map((row) => ({ section: row.question.section, footnote: row.footnote }))), [rows]);
+  return (
+    <ol className="ex-qs" id={props.id} aria-label={props.label}>
+      {rows.map((row, index) => {
+        const note = notes[index];
+        const { question } = row;
+        const section = question.section;
+        const heading =
+          titles && section !== null && section !== previousSection
+            ? titles[section - 1]?.trim() || `Раздел ${section}`
+            : null;
+        if (section !== null) previousSection = section;
+        const selected = selectedId === question.id;
+        const isPeak = peak?.questionId === question.id;
+        const label = `вопрос ${row.number}`;
+        return (
+          <Fragment key={question.id}>
+            {heading && (
+              <li className="ex-sec">{heading}</li>
+            )}
+            <li
+              className="ex-q"
+              id={`exam-q-${question.id}`}
+              data-selected={selected ? '' : undefined}
+              data-peak={isPeak ? '' : undefined}
+              data-coverage={row.coverage}
+              data-readiness={row.readiness}
+            >
+              <CoverageWords row={row} />
+              <NumberCell examId={examId} row={row} drawIn={Boolean(isPeak && peak?.animate)} />
+              {rateMode ? (
+                <span className="ex-open" style={{ cursor: 'default' }}>
+                  <CoveragePill examId={examId} row={row} />
+                  {question.text}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="ex-open"
+                  aria-expanded={selected}
+                  aria-controls={selected ? props.whyId : undefined}
+                  onClick={() => props.onOpen(question.id)}
+                >
+                  <CoveragePill examId={examId} row={row} />
+                  {question.text}
+                </button>
+              )}
+              {rateMode ? (
+                <SelfRating
+                  value={row.selfRating}
+                  questionLabel={label}
+                  seedKey={`${examId}:${question.position}`}
+                  pending={props.ratingPending.has(question.id)}
+                  error={props.ratingErrors[question.id] ?? null}
+                  onChange={(rating) => props.onRate(row, rating)}
+                />
+              ) : (
+                row.footnote && note && <MarginNote footnote={row.footnote} note={note} appearance={row.appearance} />
+              )}
+              {isPeak && peak?.because && <span className="ex-because">{glue(peak.because)}</span>}
+              {isPeak && peak?.count && <span className="ex-because ex-because-count">{glue(peak.count)}</span>}
+              {(selected || isPeak) && <MarginStroke seed={selectionSeed(examId, question.position)} animate={isPeak} />}
+            </li>
+          </Fragment>
+        );
+      })}
+    </ol>
+  );
+}
+
+export default function ExamSheet(props: ExamSheetProps) {
+  const { rows, rateMode, parts } = props;
+  const allOpen = Boolean(parts?.every((part) => part.open));
 
   return (
     <article
@@ -210,71 +308,38 @@ export default function ExamSheet(props: ExamSheetProps) {
         </p>
       )}
       {rows.length === 0 && props.emptyText && <p className="ex-rate-intro">{props.emptyText}</p>}
-      <ol className="ex-qs">
-        {rows.map((row, index) => {
-          const note = notes[index];
-          const { question } = row;
-          const section = question.section;
-          const heading =
-            section !== null && section !== previousSection
-              ? props.sectionTitles[section - 1]?.trim() || `Раздел ${section}`
-              : null;
-          if (section !== null) previousSection = section;
-          const selected = selectedId === question.id;
-          const isPeak = peak?.questionId === question.id;
-          const label = `вопрос ${row.number}`;
-          return (
-            <Fragment key={question.id}>
-              {heading && (
-                <li className="ex-sec">{heading}</li>
-              )}
-              <li
-                className="ex-q"
-                id={`exam-q-${question.id}`}
-                data-selected={selected ? '' : undefined}
-                data-peak={isPeak ? '' : undefined}
-                data-coverage={row.coverage}
-                data-readiness={row.readiness}
-              >
-                <CoverageWords row={row} />
-                <NumberCell examId={examId} row={row} drawIn={Boolean(isPeak && peak?.animate)} />
-                {rateMode ? (
-                  <span className="ex-open" style={{ cursor: 'default' }}>
-                    <CoveragePill examId={examId} row={row} />
-                    {question.text}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="ex-open"
-                    aria-expanded={selected}
-                    aria-controls={selected ? props.whyId : undefined}
-                    onClick={() => props.onOpen(question.id)}
-                  >
-                    <CoveragePill examId={examId} row={row} />
-                    {question.text}
-                  </button>
-                )}
-                {rateMode ? (
-                  <SelfRating
-                    value={row.selfRating}
-                    questionLabel={label}
-                    seedKey={`${examId}:${question.position}`}
-                    pending={props.ratingPending.has(question.id)}
-                    error={props.ratingErrors[question.id] ?? null}
-                    onChange={(rating) => props.onRate(row, rating)}
-                  />
-                ) : (
-                  row.footnote && note && <MarginNote footnote={row.footnote} note={note} appearance={row.appearance} />
-                )}
-                {isPeak && peak?.because && <span className="ex-because">{glue(peak.because)}</span>}
-                {isPeak && peak?.count && <span className="ex-because ex-because-count">{glue(peak.count)}</span>}
-                {(selected || isPeak) && <MarginStroke seed={selectionSeed(examId, question.position)} animate={isPeak} />}
-              </li>
-            </Fragment>
-          );
-        })}
-      </ol>
+      {parts ? (
+        <>
+          {parts.map((part) => (
+            <section key={part.key} className="ex-part" data-open={part.open ? '' : undefined}>
+              <h3 className="ex-part-h">
+                <button
+                  type="button"
+                  id={partHeadId(part.key)}
+                  className="ex-part-b"
+                  aria-expanded={part.open}
+                  aria-controls={part.open ? `${partHeadId(part.key)}-list` : undefined}
+                  onClick={() => props.onPart?.(part.key)}
+                >
+                  <span className="ex-part-t">{glue(part.title)}</span>{' '}
+                  <span className="ex-part-m">{part.line}</span>
+                  <svg className="ex-part-chev" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M5 8l5 5 5-5" />
+                  </svg>
+                </button>
+              </h3>
+              {part.open ? <QuestionList {...props} rows={part.rows} id={`${partHeadId(part.key)}-list`} label={part.title} sectionTitles={null} /> : null}
+            </section>
+          ))}
+          <p className="ex-parts-all">
+            <button type="button" className="sf-link" data-muted="" onClick={() => props.onAllParts?.(!allOpen)}>
+              {allOpen ? 'Свернуть все' : 'Открыть все вопросы'}
+            </button>
+          </p>
+        </>
+      ) : (
+        <QuestionList {...props} />
+      )}
     </article>
   );
 }

@@ -6,6 +6,7 @@ import { useMapJob } from '../components/exams/mapJobs';
 import { FocusedText, nearestSentence } from '../components/exams/WhyPanel';
 import { seedFrom } from '../components/marks';
 import { glue } from '../components/exams/sheetModel';
+import { useUrlState } from '../lib/urlState';
 import {
   buildTeacherReport,
   evidenceCaption,
@@ -38,6 +39,18 @@ export default function ExamReport() {
   const { id: examId = '' } = useParams();
   return <ReportPage key={examId} examId={examId} />;
 }
+
+/**
+ * «Кратко» — the summary and one line per question; «С цитатами» — every question with the lecture's fragments and the
+ * answer points (120 questions: 192 laptop screens). A long list opens short; the choice stays in the address (?view=).
+ */
+type ReportView = 'short' | 'full';
+const VIEWS: ReadonlyArray<{ value: ReportView; label: string }> = [
+  { value: 'short', label: 'Кратко' },
+  { value: 'full', label: 'С цитатами' },
+];
+/** More questions than this open as «Кратко». */
+const LONG_REPORT = 25;
 
 type Load =
   | { status: 'loading' }
@@ -257,7 +270,9 @@ function downloadCsv(report: TeacherReport) {
 
 function ReadyReport({ report, sheet, onReload }: { report: TeacherReport; sheet: ReportSheet; onReload: () => void }) {
   const questions = countBucket(report.counts.total);
-  // Printing before the points arrive would leave them out.
+  const [view, setView] = useUrlState<ReportView>('view', report.counts.total > LONG_REPORT ? 'short' : 'full', ['short', 'full']);
+  const short = view === 'short';
+  // Printing before the points arrive would leave them out («Кратко» has none; the CSV file always has them).
   const pending = sheet.status === 'loading';
   const print = () => {
     track('report_print', { questions });
@@ -272,36 +287,43 @@ function ReadyReport({ report, sheet, onReload }: { report: TeacherReport; sheet
   return (
     <>
       <div className="rp-tools" data-print="hide">
+        <div className="rp-view" role="group" aria-label="Вид отчёта">
+          {VIEWS.map((item) => (
+            <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => setView(item.value)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
         <p className="rp-tools-hint">{glue('Распечатайте на A4 или сохраните в PDF: в окне печати выберите «Сохранить как PDF».')}</p>
         <div className="rp-tools-acts">
           <button type="button" className="ex-secondary" onClick={csv} disabled={pending}>
             Скачать CSV
           </button>
-          <button type="button" className="sf-primary" onClick={print} disabled={pending}>
+          <button type="button" className="sf-primary" onClick={print} disabled={pending && !short}>
             Печать
           </button>
         </div>
-        {pending && (
+        {pending && !short && (
           <p className="rp-tools-warn" role="status">
             Загружаем пункты ответов…
           </p>
         )}
         {sheet.status === 'error' && (
           <p className="rp-tools-warn" role="status">
-            {glue('Пункты ответов не загрузились.')}{' '}
+            {glue(short ? 'Пункты ответов для файла CSV не загрузились.' : 'Пункты ответов не загрузились.')}{' '}
             <button type="button" className="sf-link" onClick={onReload}>
               Загрузить снова
             </button>
           </p>
         )}
       </div>
-      <TeacherReportDocument report={report} />
+      <TeacherReportDocument report={report} short={short} />
     </>
   );
 }
 
 /** The document itself: what is printed, and what the screen shows on its sheet of paper. */
-export function TeacherReportDocument({ report }: { report: TeacherReport }) {
+export function TeacherReportDocument({ report, short = false }: { report: TeacherReport; short?: boolean }) {
   const groups = useMemo(() => {
     const result: Array<{ title: string | null; items: ReportItem[] }> = [];
     for (const item of report.items) {
@@ -357,7 +379,8 @@ export function TeacherReportDocument({ report }: { report: TeacherReport }) {
           <Tally verdict="unmapped" count={report.counts.unchecked} label="не проверено ИИ" />
         </ul>
         {unchecked && <p className="rp-fine">{glue(unchecked)}</p>}
-        {report.notes.map((note) => (
+        {/* «Кратко» has no answer points: a note about them has nothing to explain there. */}
+        {report.notes.filter((note) => !(short && note.startsWith('Пункты ответов'))).map((note) => (
           <p key={note} className="rp-notice">
             {glue(note)}
           </p>
@@ -382,12 +405,26 @@ export function TeacherReportDocument({ report }: { report: TeacherReport }) {
           <h2 id="rp-how-t" className="rp-h2">
             Как читать отчёт
           </h2>
-          <ul className="rp-how">
-            <li>{glue('Цитата — текст лекции студента без изменений. Над ней название лекции и номер фрагмента.')}</li>
-            <li>{glue('Подчёркнуто место фрагмента, где Meldy нашёл ответ на вопрос.')}</li>
-            <li>{glue('Пункты ответа Meldy составил по этим цитатам. Главные пункты отмечены словом «главный».')}</li>
-            <li>{glue('Справа у каждого вопроса — место для вашей пометки: верно, неполно или ошибка.')}</li>
-          </ul>
+          {short ? (
+            <ul className="rp-how">
+              <li>{glue('После названия лекции — номера фрагментов (фр.), в которых Meldy нашёл ответ.')}</li>
+              <li>{glue('Последняя графа пустая: она для вашей пометки.')}</li>
+              <li>
+                {glue(
+                  report.items.some((item) => item.text.length > TWO_LINES)
+                    ? 'Длинные вопросы показаны не целиком. Полный текст, цитаты из лекций и пункты ответа есть в отчёте с цитатами.'
+                    : 'Цитаты из лекций и пункты ответа есть в отчёте с цитатами.',
+                )}
+              </li>
+            </ul>
+          ) : (
+            <ul className="rp-how">
+              <li>{glue('Цитата — текст лекции студента без изменений. Над ней название лекции и номер фрагмента.')}</li>
+              <li>{glue('Подчёркнуто место фрагмента, где Meldy нашёл ответ на вопрос.')}</li>
+              <li>{glue('Пункты ответа Meldy составил по этим цитатам. Главные пункты отмечены словом «главный».')}</li>
+              <li>{glue('Справа у каждого вопроса — место для вашей пометки: верно, неполно или ошибка.')}</li>
+            </ul>
+          )}
         </section>
       </div>
 
@@ -395,25 +432,31 @@ export function TeacherReportDocument({ report }: { report: TeacherReport }) {
         <h2 id="rp-list-t" className="rp-h2">
           Вопросы кафедры
         </h2>
-        <div className="rp-list-head" aria-hidden="true">
-          <span>№</span>
-          <span>Вопрос, цитата из лекции и пункты ответа</span>
-          <span>Пометка преподавателя</span>
-        </div>
-        {groups.map((group, index) => (
-          <Fragment key={group.items[0]?.id ?? index}>
-            {group.title !== null && (
-              <h3 className="rp-sec">
-                <span>{glue(group.title)}</span>
-              </h3>
-            )}
-            <ol className="rp-qs">
-              {group.items.map((item) => (
-                <Question key={item.id} item={item} heading={sections ? 'h4' : 'h3'} />
-              ))}
-            </ol>
-          </Fragment>
-        ))}
+        {short ? (
+          <ShortList groups={groups} />
+        ) : (
+          <>
+            <div className="rp-list-head" aria-hidden="true">
+              <span>№</span>
+              <span>Вопрос, цитата из лекции и пункты ответа</span>
+              <span>Пометка преподавателя</span>
+            </div>
+            {groups.map((group, index) => (
+              <Fragment key={group.items[0]?.id ?? index}>
+                {group.title !== null && (
+                  <h3 className="rp-sec">
+                    <span>{glue(group.title)}</span>
+                  </h3>
+                )}
+                <ol className="rp-qs">
+                  {group.items.map((item) => (
+                    <Question key={item.id} item={item} heading={sections ? 'h4' : 'h3'} />
+                  ))}
+                </ol>
+              </Fragment>
+            ))}
+          </>
+        )}
       </section>
 
       <section className="rp-part rp-end" aria-labelledby="rp-end-t">
@@ -444,6 +487,71 @@ export function TeacherReportDocument({ report }: { report: TeacherReport }) {
         </div>
       </section>
     </article>
+  );
+}
+
+/** A question longer than this does not fit the two lines it has in «Кратко» (the rest is hidden, never cut out). */
+const TWO_LINES = 90;
+
+/** «Лекция 3, фр. 1, 4»: each lecture once, with the numbers of its fragments. */
+function placesOf(item: ReportItem): string[] {
+  const lectures = new Map<string, { title: string; numbers: number[] }>();
+  for (const evidence of item.evidence) {
+    const title = evidence.lecture || 'Без названия';
+    const key = evidence.materialId || title;
+    const lecture = lectures.get(key) ?? { title, numbers: [] };
+    lectures.set(key, lecture);
+    if (evidence.fragment !== null && !lecture.numbers.includes(evidence.fragment)) lecture.numbers.push(evidence.fragment);
+  }
+  return [...lectures.values()].map(({ title, numbers }) =>
+    numbers.length === 0 ? title : `${title}, фр. ${numbers.sort((a, b) => a - b).join(', ')}`,
+  );
+}
+
+/** «Кратко»: a table, so its head is printed again on every page. The last column is the teacher's, empty. */
+function ShortList({ groups }: { groups: Array<{ title: string | null; items: ReportItem[] }> }) {
+  return (
+    <table className="rp-short">
+      <thead>
+        <tr>
+          <th scope="col">№</th>
+          <th scope="col">Вопрос</th>
+          <th scope="col">Есть ли ответ в лекциях</th>
+          <th scope="col">Пометка</th>
+        </tr>
+      </thead>
+      {groups.map((group, index) => (
+        <tbody key={group.items[0]?.id ?? index}>
+          {group.title !== null && (
+            <tr className="rp-short-sec">
+              <th scope="rowgroup" colSpan={4}>
+                {glue(group.title)}
+              </th>
+            </tr>
+          )}
+          {group.items.map((item) => (
+            <tr key={item.id} data-verdict={item.verdict}>
+              <td className="rp-short-n">{item.number}</td>
+              <td className="rp-short-q">
+                <span title={item.text.length > TWO_LINES ? item.text : undefined}>{glue(item.text)}</span>
+              </td>
+              <td className="rp-short-v">
+                <span className="rp-verdict">
+                  <VerdictDot verdict={item.verdict} />
+                  {VERDICT_TITLES[item.verdict]}
+                </span>
+                {placesOf(item).map((place) => (
+                  <span key={place} className="rp-short-place">
+                    {glue(place)}
+                  </span>
+                ))}
+              </td>
+              <td className="rp-short-m" />
+            </tr>
+          ))}
+        </tbody>
+      ))}
+    </table>
   );
 }
 

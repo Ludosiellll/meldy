@@ -130,6 +130,8 @@ export interface ExamStatusInput {
   /** «Тянуть билет» or «Тянуть вопрос», as the page's button says it. */
   drawLabel: string;
   lectureFit?: LectureFit;
+  /** The day of the exam is behind: its kind as the page names it («Экзамен», «Зачёт»); null or absent otherwise. */
+  passed?: string | null;
 }
 
 // ------------------------------------------------------------------------------------------- words
@@ -465,8 +467,30 @@ function pickStatus(input: ExamStatusInput): ExamStatus {
     };
   }
 
+  if (input.passed) return passedStatus(input, input.passed, answering);
   if (!answering) return ready(input);
   return answeringStatus(input);
+}
+
+/**
+ * The day of the exam is behind (the page's line says «Экзамен прошёл 21 декабря»): the card does not call to it as if
+ * it were ahead. Answering goes on as before — the same action and the same questions to learn.
+ */
+function passedStatus(input: ExamStatusInput, kind: string, answering: boolean): ExamStatus {
+  const { learn } = input;
+  const base = { ...BASE, key: answering ? ('answering' as const) : ('ready' as const), tone: 'ready' as const, flag: 'Ответы', title: marked(`${kind} `, 'уже прошёл') };
+  if (answering && learn.state === 'ready' && learn.ready > 0) {
+    const today = `Сегодня можно выучить ${questions(learn.ready)}: ответьте ещё раз.`;
+    return { ...base, text: `Тренироваться можно и дальше. ${today}`, brief: today, action: { kind: 'awaiting', label: awaitingDrawLabel(input.drawLabel, learn.ready) } };
+  }
+  const known = answering && learn.state === 'ready' && learn.learned > 0;
+  const learned = `${pluralRu(learn.learned, ['Выучен', 'Выучено', 'Выучено'])} ${questions(learn.learned)} из ${learn.inPlan}.`;
+  return {
+    ...base,
+    text: `${known ? `${learned} ` : ''}Тренироваться можно и дальше: тяните ${input.drawLabel === 'Тянуть вопрос' ? 'вопрос' : 'билет'} и отвечайте вслух.`,
+    brief: 'Тренироваться можно и дальше.',
+    action: { kind: 'draw', label: input.drawLabel },
+  };
 }
 
 function nothingFound(input: ExamStatusInput): ExamStatus {
