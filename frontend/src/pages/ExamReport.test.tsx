@@ -303,9 +303,55 @@ describe('the report', () => {
     const many = Array.from({ length: 150 }, (_, index) => question(index + 1, (['full', 'partial', 'none', 'unverified'] as const)[index % 4]));
     mocks.loadExamBundle.mockResolvedValue(bundle(many));
     mocks.fetchSheet.mockResolvedValue(sheetOf(many));
-    openReport();
+    openReport('/exams/exam-1/report?view=full');
     const doc = await openedReport();
     expect(doc.querySelectorAll('.rp-q')).toHaveLength(150);
+  });
+});
+
+describe('«Кратко» and «С цитатами» (22.12)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+  const chosen = () => within(screen.getByRole('group', { name: 'Вид отчёта' })).getAllByRole('button', { pressed: true }).map((item) => item.textContent);
+
+  it('26 questions open short: one row each, no quotes and no points; «С цитатами» is the whole report', async () => {
+    const many = Array.from({ length: 26 }, (_, index) => question(index + 1, (['full', 'partial', 'none', 'unverified'] as const)[index % 4]));
+    mocks.loadExamBundle.mockResolvedValue(bundle(many));
+    mocks.fetchSheet.mockResolvedValue(sheetOf(many));
+    openReport();
+    const doc = await openedReport();
+    expect(chosen()).toEqual(['Кратко']);
+    expect(doc.querySelector('.rp-tally')).not.toBeNull();
+    const rows = within(within(doc).getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(26);
+    expect(within(rows[0]).getAllByRole('cell').map(plain)).toEqual(['1', 'Вопрос 1 о денежном рынке', 'Есть в лекцияхДенежный рынок, фр. 11', '']);
+    expect(within(rows[2]).getAllByRole('cell').map(plain)[2]).toBe('Нет в лекциях');
+    expect(doc.querySelector('.rp-quote, .rp-points, .rp-q')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'С цитатами' }));
+    expect(doc.querySelectorAll('.rp-q')).toHaveLength(26);
+    expect(within(doc).queryByRole('table')).toBeNull();
+    expect(window.location.search).toBe('?view=full');
+  });
+
+  it('a short list opens with quotes and can be made short; sections stay as headings', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle([question(1, 'full', { section: 1 }), question(2, 'full', { section: 2 })], { ticket_layout: { mode: 'sections', per_ticket: 2, section_titles: ['Деньги', 'Цены'] } }));
+    openReport();
+    const doc = await openedReport();
+    expect(chosen()).toEqual(['С цитатами']);
+    fireEvent.click(screen.getByRole('button', { name: 'Кратко' }));
+    expect(within(doc).getAllByRole('rowheader').map(plain)).toEqual(['Деньги', 'Цены']);
+  });
+
+  it('«Кратко» prints without waiting for the points and has no note about them', async () => {
+    let fail: (reason: Error) => void = () => undefined;
+    mocks.fetchSheet.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    openReport('/exams/exam-1/report?view=short');
+    const doc = await screen.findByRole('article', { name: 'Макроэкономика' });
+    expect(screen.getByRole('button', { name: 'Печать' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Скачать CSV' })).toBeDisabled();
+    fail(new Error('offline'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Скачать CSV' })).toBeEnabled());
+    expect(plain(document.querySelector('.rp-tools-warn'))).toContain('Пункты ответов для файла CSV не загрузились.');
+    expect(doc).not.toHaveTextContent('Пункты ответов не загрузились');
   });
 });
 

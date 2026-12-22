@@ -93,7 +93,7 @@ vi.mock('../components/exams/preload', () => ({
   whenIdle: () => () => undefined,
 }));
 
-import ExamDetail, { BAR_WAIT_MS, phoneMetaLine, ROW_HINT } from './ExamDetail';
+import ExamDetail, { BAR_WAIT_MS, PARTS_HINT, phoneMetaLine, ROW_HINT } from './ExamDetail';
 import { resetMapJobsForTests } from '../components/exams/mapJobs';
 import { PHONE_QUERY } from '../lib/usePhone';
 import { ATTACHED_EXAMS_KEY, rememberAttachedExams, rememberContainerTitle } from '../lib/containers/titleCache';
@@ -262,6 +262,10 @@ const statusBlocked = () => plain(document.querySelector('.ex-st .ex-st-blocked'
 const statusSays = (title: string) => screen.findByRole('heading', { level: 2, name: named(title) }, { timeout: 3000 });
 const statusTitle = () => plain(statusCard()?.querySelector('.ex-st-title')?.textContent);
 
+/** The lines of a long list's parts, by name, and one of them. */
+const partLines = () => Array.from(document.querySelectorAll('.ex-part-t')).map((item) => plain(item.textContent));
+const part = (title: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('.ex-part-b')).find((item) => plain(item.querySelector('.ex-part-t')?.textContent) === title) as HTMLButtonElement;
+
 const enc = new TextEncoder();
 
 /** An SSE response the test feeds event by event. */
@@ -335,6 +339,8 @@ function setPhone() {
 beforeEach(() => {
   resetMapJobsForTests({ pollIntervalMs: 5, pollLimitMs: 2000 });
   window.sessionStorage.clear();
+  // The page keeps its filter, the question open and the opened parts of the list in the address.
+  window.history.replaceState(null, '', '/');
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.fetchQuestionEvents.mockResolvedValue([]);
   mocks.fetchSessionPoints.mockResolvedValue([]);
@@ -504,7 +510,9 @@ describe('ExamDetail: the sheet', () => {
     expect(document.querySelectorAll('.ex-q')).toHaveLength(7);
     expect(within(legend).getByRole('button', { name: 'частично 7' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(side).getByRole('button', { name: named('7 вопросов «частично»') }));
-    expect(document.querySelectorAll('.ex-q')).toHaveLength(40);
+    // All 40 again: a long list, folded into its parts, the first one open.
+    expect(partLines()).toEqual(['Вопросы 1–20', 'Вопросы 21–40']);
+    expect(document.querySelectorAll('.ex-q')).toHaveLength(20);
   });
   it('counts the numbers by the exam’s own layout: one question from each section', async () => {
     // Section 1: 13 «есть» · 4 «частично» · 3 «нет»; section 2: 11 · 3 · 6 (the seeded stage list).
@@ -545,7 +553,7 @@ describe('ExamDetail: the sheet', () => {
     first.unmount();
     renderDetail({ path: '/exams/exam-1?filter=garbage' });
     await opened();
-    expect(document.querySelectorAll('.ex-q')).toHaveLength(40);
+    expect(partLines()).toEqual(['Вопросы 1–20', 'Вопросы 21–40']);
     expect(within(screen.getByRole('list', { name: 'Показать вопросы' })).getByRole('button', { name: 'Все 40' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -610,6 +618,8 @@ describe('ExamDetail: the sheet', () => {
     fireEvent.click(within(legend).getByRole('button', { name: 'выучен 6' }));
     expect(document.querySelectorAll('.ex-q')).toHaveLength(6);
     fireEvent.click(within(legend).getByRole('button', { name: 'ещё не отвечали 34' }));
+    expect(plain(part('Вопросы 1–20').textContent)).toBe('Вопросы 1–20 14 вопросов');
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть все вопросы' }));
     expect(document.querySelectorAll('.ex-q')).toHaveLength(34);
   });
 
@@ -619,6 +629,7 @@ describe('ExamDetail: the sheet', () => {
     learning(learnOf(forty(), { 1: { state: 3 }, 2: { state: 1 } }));
     renderDetail();
     await opened();
+    fireEvent.click(part('Вопросы 1–20'));
     fireEvent.click(screen.getByRole('button', { name: 'Вопрос 1 о денежном рынке' }));
     expect(await within(column()).findByText('Выучен.')).toBeInTheDocument();
     expect(plain(column().textContent)).not.toMatch(/пора проверить|Подтверждено/);
@@ -834,6 +845,152 @@ function informatics(coverage: (index: number) => ExamQuestion['coverage'] = () 
 function ownerBundle(extra: Partial<ExamBundle> = {}, coverage?: (index: number) => ExamQuestion['coverage']): ExamBundle {
   return { ...bundle(informatics(coverage), { title: 'Информатика', mapped_material_ids: ['pr9'] }, PR9), ...extra };
 }
+
+describe('ExamDetail: a long list is folded into its parts (22.12)', () => {
+  const at = (path: string) => {
+    window.history.replaceState(null, '', path);
+    return renderDetail({ path });
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+  const list = (count: number, over: (n: number) => Partial<ExamQuestion> = () => ({})) =>
+    Array.from({ length: count }, (_, index) => question(index + 1, 'full', over(index + 1)));
+  const opens = () => Array.from(document.querySelectorAll('.ex-part-b')).filter((item) => item.getAttribute('aria-expanded') === 'true').map((item) => plain(item.querySelector('.ex-part-t')?.textContent));
+
+  it('25 questions stand whole; 26 are folded, and a folded part has no rows on the page', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(list(25)));
+    renderDetail();
+    await opened();
+    expect(document.querySelectorAll('.ex-q')).toHaveLength(25);
+    expect(partLines()).toEqual([]);
+    cleanup();
+    mocks.loadExamBundle.mockResolvedValue(bundle(list(26)));
+    renderDetail();
+    await opened();
+    expect(partLines()).toEqual(['Вопросы 1–20', 'Вопросы 21–26']);
+    expect(opens()).toEqual(['Вопросы 1–20']);
+    expect(row('q21')).toBeNull();
+    fireEvent.click(part('Вопросы 21–26'));
+    expect(row('q21')).toBeInTheDocument();
+    const button = part('Вопросы 21–26');
+    expect(document.getElementById(button.getAttribute('aria-controls') as string)?.contains(row('q21'))).toBe(true);
+    fireEvent.click(button);
+    expect(row('q21')).toBeNull();
+    expect(button).not.toHaveAttribute('aria-controls');
+  });
+
+  it('with the topics card beside it the list starts folded, and its lines count what is learned', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty()));
+    learning(learnOf(forty(), { 1: { state: 3 }, 2: { state: 3 }, 3: { state: 1 } }));
+    renderDetail();
+    await opened();
+    expect(opens()).toEqual([]);
+    expect(plain(part('Вопросы 1–20').textContent)).toBe('Вопросы 1–20 20 вопросов, выучено 2, начат 1');
+    expect(plain(part('Вопросы 21–40').textContent)).toBe('Вопросы 21–40 20 вопросов, нет в лекциях 9');
+  });
+
+  it('?open= opens the part of its question; closing «почему» gives the focus back to the row', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(list(60)));
+    learning(learnOf(list(60)));
+    at('/exams/exam-1?open=q45');
+    await opened();
+    expect(opens()).toEqual(['Вопросы 41–60']);
+    await waitFor(() => expect(row('q45')).toHaveAttribute('data-selected'));
+    fireEvent.click(within(row('q45')).getByRole('button'));
+    expect(row('q45')).toBeInTheDocument();
+  });
+
+  it('a link to a row (#exam-q-…) opens its part and brings the row into view', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    try {
+      mocks.loadExamBundle.mockResolvedValue(bundle(list(60)));
+      learning(learnOf(list(60)));
+      at('/exams/exam-1#exam-q-q30');
+      await opened();
+      expect(row('q30')).toBeInTheDocument();
+      expect(scroll.mock.instances).toContain(row('q30'));
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it('the parts opened are kept in the address: «Назад» and a reload find them, another filter starts afresh', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty().map((q) => (q.position <= 30 ? { ...q, coverage: 'full' as const } : q))));
+    learning(learnOf(forty()));
+    at('/exams/exam-1');
+    await opened();
+    expect(window.location.search).toBe('');
+    fireEvent.click(part('Вопросы 21–40'));
+    expect(window.location.search).toBe('?part=2');
+    cleanup();
+    renderDetail({ path: '/exams/exam-1?part=2' });
+    await opened();
+    expect(opens()).toEqual(['Вопросы 21–40']);
+    fireEvent.click(within(screen.getByRole('list', { name: 'Показать вопросы' })).getByRole('button', { name: 'есть в лекциях 30' }));
+    expect(window.location.search).toBe('?filter=cov%3Afull');
+    expect(opens()).toEqual(['Вопросы 1–20']);
+    expect(plain(part('Вопросы 21–40').textContent)).toBe('Вопросы 21–40 10 вопросов');
+  });
+
+  it('printing puts every question on the page and folds the list again after', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty()));
+    renderDetail();
+    await opened();
+    act(() => void window.dispatchEvent(new Event('beforeprint')));
+    expect(document.querySelectorAll('.ex-q')).toHaveLength(40);
+    act(() => void window.dispatchEvent(new Event('afterprint')));
+    expect(document.querySelectorAll('.ex-q')).toHaveLength(20);
+  });
+
+  it('«Самооценка»: the first part open, its line counts the marks, and a part stays open as they are made', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty()));
+    mocks.fetchQuestionEvents.mockResolvedValue([rating(1, dayKey(-1), 3)]);
+    learning(learnOf(forty()));
+    renderDetail();
+    await opened();
+    fireEvent.click(screen.getByRole('button', { name: 'Самооценка', pressed: false }));
+    expect(opens()).toEqual(['Вопросы 1–20']);
+    await waitFor(() => expect(plain(part('Вопросы 1–20').textContent)).toBe('Вопросы 1–20 20 вопросов, отмечено 1'));
+    fireEvent.click(within(row('q2')).getAllByRole('button')[0]);
+    await waitFor(() => expect(plain(part('Вопросы 1–20').textContent)).toBe('Вопросы 1–20 20 вопросов, отмечено 2'));
+    expect(opens()).toEqual(['Вопросы 1–20']);
+  });
+
+  it('all the questions of one kind: no filter row; a filter from the address keeps it', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(list(6)));
+    renderDetail();
+    await opened();
+    expect(screen.queryByRole('list', { name: 'Показать вопросы' })).toBeNull();
+    cleanup();
+    renderDetail({ path: '/exams/exam-1?filter=cov:full' });
+    await opened();
+    expect(within(screen.getByRole('list', { name: 'Показать вопросы' })).getAllByRole('button').map((item) => plain(item.textContent))).toEqual(['Все 6', 'есть в лекциях 6']);
+  });
+});
+
+describe('ExamDetail: the day of the exam is behind (22.12)', () => {
+  it('the card says so and keeps the three ways to answer: one pill, two quiet links side by side', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty(), { exam_date: dayKey(-1) }));
+    mocks.fetchQuestionEvents.mockResolvedValue([answer(1, dayKey(-3), true, 's1')]);
+    learning(learnOf(forty(), { 1: { state: 2, ready: true } }));
+    renderDetail();
+    await statusSays('Экзамен уже прошёл');
+    expect(statusText()).toBe('Тренироваться можно и дальше. Сегодня можно выучить 1 вопрос: ответьте ещё раз.');
+    expect(within(statusCard()).getByRole('link', { name: 'Тянуть билет из 1 вопроса' })).toHaveClass('sf-primary');
+    const more = statusCard().querySelector('.ex-draw-more') as HTMLElement;
+    expect(within(more).getAllByRole('link').map((item) => plain(item.textContent))).toEqual(['Тянуть билет', 'Письменная подготовка']);
+  });
+
+  it('no answers yet: training by tickets; the day itself is not behind', async () => {
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty(), { kind: 'credit' as ExamRow['kind'], exam_date: dayKey(-30) }));
+    renderDetail();
+    await waitFor(() => expect(statusTitle()).toMatch(/уже прошёл$/));
+    expect(statusText()).toBe('Тренироваться можно и дальше: тяните билет и отвечайте вслух.');
+    cleanup();
+    mocks.loadExamBundle.mockResolvedValue(bundle(forty(), { exam_date: dayKey(0) }));
+    renderDetail();
+    await statusSays('Можно отвечать на билеты');
+  });
+});
 
 describe('ExamDetail: the status block (owner, 2026-10-07)', () => {
   // A written sheet makes the page remember «Шпаргалка» for the next visit: not for the next test.
@@ -1291,7 +1448,7 @@ describe('ExamDetail: mapping by lectures', () => {
     stream.close();
   });
 
-  it('before the first run: the status holds the one filled pill «Сверить с лекциями», «Тянуть билет» is a quiet link, only «Все» in the filter (redesign critique 7)', async () => {
+  it('before the first run: the status holds the one filled pill «Сверить с лекциями», «Тянуть билет» is a quiet link, no filter while there is one kind of question', async () => {
     mocks.loadExamBundle.mockResolvedValue(bundle(unmapped(), notMapped));
     renderDetail();
     await opened();
@@ -1303,8 +1460,7 @@ describe('ExamDetail: mapping by lectures', () => {
     expect(draw).not.toHaveClass('sf-primary');
     // The header holds no pill of its own any more.
     expect(document.querySelector('.ex-head .sf-primary, .ex-head .ex-draw')).toBeNull();
-    const filter = screen.getByRole('list', { name: 'Показать вопросы' });
-    expect(within(filter).getAllByRole('button').map((item) => plain(item.textContent))).toEqual(['Все 3']);
+    expect(screen.queryByRole('list', { name: 'Показать вопросы' })).toBeNull();
     // Nothing is checked: nothing beside the list either.
     expect(screen.queryByRole('complementary', { name: 'Что осталось выучить и что это значит для билетов' })).toBeNull();
     expect(document.body.textContent).not.toContain('Доля билетов появится');
@@ -1750,6 +1906,10 @@ describe('ExamDetail on a phone: one line of each thing (Phone_Declutter_2026-10
     fireEvent.click(none);
     expect(document.querySelectorAll('.ex-q')).toHaveLength(9);
     fireEvent.click(screen.getByRole('button', { name: 'Все 40' }));
+    // A phone starts a long list with every part folded: the line says so until one is open.
+    expect(document.querySelectorAll('.ex-q')).toHaveLength(0);
+    expect(plain(document.querySelector('.ex-sheet-hint')?.textContent)).toBe(PARTS_HINT);
+    fireEvent.click(part('Вопросы 1–20'));
     expect(plain(document.querySelector('.ex-sheet-hint')?.textContent)).toBe(ROW_HINT);
     fireEvent.click(screen.getByRole('button', { name: 'Вопрос 2 о денежном рынке' }));
     const dialog = screen.getByRole('dialog', { name: named('Есть в ваших лекциях') });
@@ -1840,6 +2000,8 @@ describe('ExamDetail on a phone: what the critics found (2026-10-08)', () => {
     renderDetail();
     await opened();
     const keys = await screen.findByRole('button', { name: 'Обозначения' });
+    expect(plain(header().querySelector('.ex-sheet-hint')?.textContent)).toBe(`${PARTS_HINT}. Обозначения`);
+    fireEvent.click(part('Вопросы 1–20'));
     expect(plain(header().querySelector('.ex-sheet-hint')?.textContent)).toBe('Нажмите на вопрос — увидите, где он в лекциях. Обозначения');
     // A quiet disclosure: muted, a 44 px target in the stylesheet, aria-controls only while open.
     expect(keys).toHaveClass('sf-link');
@@ -1863,7 +2025,7 @@ describe('ExamDetail on a phone: what the critics found (2026-10-08)', () => {
     expect(document.querySelectorAll('.ex-q')).toHaveLength(1);
     expect(row('q2')).toBeInTheDocument();
     fireEvent.click(within(legend).getByRole('button', { name: /^в прошлый раз/ }));
-    expect(document.querySelectorAll('.ex-q')).toHaveLength(40);
+    expect(partLines()).toEqual(['Вопросы 1–20', 'Вопросы 21–40']);
     fireEvent.click(keys);
     expect(screen.queryByRole('list', { name: 'Показать вопросы по ответам' })).toBeNull();
   });
@@ -1873,7 +2035,7 @@ describe('ExamDetail on a phone: what the critics found (2026-10-08)', () => {
     mocks.loadExamBundle.mockResolvedValue(bundle(forty()));
     renderDetail();
     await opened();
-    expect(plain(header().querySelector('.ex-sheet-hint')?.textContent)).toBe(ROW_HINT);
+    expect(plain(header().querySelector('.ex-sheet-hint')?.textContent)).toBe(PARTS_HINT);
     expect(screen.queryByRole('button', { name: 'Обозначения' })).toBeNull();
     cleanup();
     mocks.fetchQuestionEvents.mockResolvedValue([answer(1, dayKey(-3), true, 's1')]);
@@ -1931,7 +2093,7 @@ describe('ExamDetail on a phone: what the critics found (2026-10-08)', () => {
     expect(card.compareDocumentPosition(document.querySelector('.ex-sheet') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('the filter shows no tab with 0 on a phone and keeps the marks before its words; the computer keeps «нет … 0»', async () => {
+  it('the filter shows no tab with 0, on a phone and on a computer, and keeps the marks before its words', async () => {
     setPhone();
     const noNone = Array.from({ length: 10 }, (_, index) => question(index + 1, index < 7 ? 'full' : 'partial'));
     mocks.loadExamBundle.mockResolvedValue(bundle(noNone));
@@ -1951,7 +2113,7 @@ describe('ExamDetail on a phone: what the critics found (2026-10-08)', () => {
     setWidth(1280);
     renderDetail();
     await opened();
-    expect(within(screen.getByRole('list', { name: 'Показать вопросы' })).getByRole('button', { name: 'нет ни в одной 0' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Показать вопросы' })).getAllByRole('button').map((item) => plain(item.textContent))).toEqual(['Все 10', 'есть в лекциях 7', 'частично 3']);
   });
 
   it('an exam with no questions: the heading, the status and its button — no views, no filter, no list, no «⋯», no meta', async () => {
@@ -2027,6 +2189,7 @@ describe('ExamDetail: «Осталось выучить» (owner, 2026-10-21)', 
     learning(learnOf(forty(), { 1: { state: 3 }, 2: { state: 1 }, 3: { missed: true } }));
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(await screen.findByRole('button', { name: /^Вопросы\s1–20/ }));
     await waitFor(() => expect(row('q1')).toHaveAttribute('data-readiness', 'confirmed'));
     expect(row('q2')).toHaveAttribute('data-readiness', 'once');
     expect(row('q3')).toHaveAttribute('data-readiness', 'not_passed');
