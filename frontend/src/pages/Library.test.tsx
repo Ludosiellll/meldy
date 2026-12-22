@@ -175,6 +175,24 @@ describe('how the lectures are grouped', () => {
       ['e2', ['c']],
     ]);
   });
+
+  it('coming exams nearest first, then undated, «Другие лекции», and the passed ones last, latest first', () => {
+    const newest = entry('n', '2026-12-01T00:00:00Z');
+    const shelves = [
+      shelf('gone-old', [['a', '1']], { exam_date: '2026-10-21' }),
+      shelf('gone', [['a', '1']], { exam_date: '2026-12-21' }),
+      shelf('undated', [['a', '1']]),
+      shelf('later', [['a', '1']], { exam_date: '2027-01-20' }),
+      shelf('today', [['n', '1']], { exam_date: '2026-12-22' }),
+    ];
+    const keys = (list: LibraryEntry[]) => {
+      const layout = libraryLayout(list, shelves, '2026-12-22');
+      return layout.mode === 'sections' ? layout.groups.map((group) => group.key) : layout.mode;
+    };
+    expect(keys([a, b, newest])).toEqual(['today', 'later', 'undated', 'other', 'gone', 'gone-old']);
+    // a lecture just analysed still leads
+    expect(keys([a, newest, entry('x', '2026-12-22T00:00:00Z')])).toEqual(['other', 'today', 'later', 'undated', 'gone', 'gone-old']);
+  });
 });
 
 describe('<Library>', () => {
@@ -446,6 +464,19 @@ describe('«Лекции» on a computer', () => {
     expect(screen.queryByRole('link', { name: 'Разобрать лекцию' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Экзамен' })).toHaveClass('lib-pill');
     expect(plain(document.querySelector('.lib-head .sf-lede')?.textContent ?? '')).toBe('Экзамен · 1 лекция');
+  });
+
+  it('says that an exam has passed, in the heading and over its section', async () => {
+    data.materials = [material('m1', 'Спрос', '2025-09-01T00:00:00Z')];
+    data.shelves = [shelf('e1', [['m1', '1']], { exam_date: '2025-12-21' })];
+    const view = renderLibrary();
+    await screen.findByText('Спрос');
+    expect(plain(document.querySelector('.lib-head .sf-lede')?.textContent ?? '')).toMatch(/^Экзамен прошёл 21 декабря( 2025)? · 1 лекция$/);
+    view.unmount();
+    data.materials = [...(data.materials as object[]), material('m2', 'Другая', '2025-08-01T00:00:00Z')];
+    renderLibrary();
+    const section = (await screen.findByRole('heading', { name: 'Экзамен e1' })).closest('section') as HTMLElement;
+    expect(plain(section.querySelector('.sf-lede')?.textContent ?? '')).toMatch(/^экзамен прошёл 21 декабря( 2025)? · 1 лекция$/);
   });
 
   it('keeps its loading and failure states without a start of their own', async () => {

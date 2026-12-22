@@ -19,6 +19,11 @@ export const WRITE = {
   back: 'К экзамену',
   how: 'Сначала ответ учится по одному пункту, потом вспоминается целиком. Вопрос выучен, когда вы вспомнили все его пункты в два разных дня.',
   days: (n: number) => (n === 0 ? 'Экзамен сегодня' : `До экзамена ${count(n, DAYS)}`),
+  // the exam has passed: no plan by days, the training stays
+  practiceTitle: 'Тренировка',
+  practiceNote: 'Плана по дням больше нет, но заниматься можно дальше.',
+  practiceAllLearned: 'Все вопросы выучены. Можно решать билеты.',
+  practiceBack: 'К подготовке',
   learned: (done: number, total: number) => `Выучено ${done} из ${total}`,
   todayTitle: 'Сегодня',
   today: (fresh: number, reviews: number) =>

@@ -4,12 +4,13 @@ import { EXAM_MESSAGES, examErrorMessage, listExams, type ExamListItem } from '.
 import { fetchQuestionEvents } from '../api/learning';
 import { useAuth } from '../hooks/useAuth';
 import { examSummary, statesByHash, type QuestionState } from '../lib/learning/readiness';
-import { daysUntil, formatDay, KIND_WORDS, relativeDays, subjectOf } from '../lib/exams/format';
+import { daysUntil, formatDay, KIND_LABELS, KIND_WORDS, relativeDays, subjectOf } from '../lib/exams/format';
 import { pluralRu } from '../components/conversation/visuals';
 import { useMapJob } from '../components/exams/mapJobs';
 import { glue } from '../components/exams/sheetModel';
 import { useFrame } from '../components/exams/useFrame';
 import { usePhone } from '../lib/usePhone';
+import { useUrlState } from '../lib/urlState';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { detectInAppBrowser } from '../lib/inAppBrowser';
 import { localDateKey } from '../utils/streak';
@@ -27,14 +28,15 @@ import '../styles/paper.css';
 import '../components/exams/exams.css';
 import './containerScreens.css';
 import '../components/test/entry.css';
+import './Exams.css';
 
-/** «экзамен · 15 октября, через 12 дней», «зачёт · прошёл 15 октября», «экзамен, дата не указана». */
+/** «экзамен · 15 октября, через 12 дней», «Зачёт прошёл 15 октября», «экзамен, дата не указана». */
 export function examDateLine(item: Pick<ExamListItem, 'kind' | 'exam_date'>, now: Date = new Date()): string {
   const kind = KIND_WORDS[item.kind];
   const day = formatDay(item.exam_date, now);
   if (!day) return `${kind}, дата не указана`;
   const days = daysUntil(item.exam_date, now);
-  if (days !== null && days < 0) return `${kind} · прошёл ${day}`;
+  if (days !== null && days < 0) return `${KIND_LABELS[item.kind]} прошёл ${day}`;
   return `${kind} · ${day}${days === null ? '' : `, ${relativeDays(days)}`}`;
 }
 
@@ -59,37 +61,37 @@ export function examCoverageLine(item: ExamListItem, confirmed: number | null, m
 export function examPhoneDateLine(item: Pick<ExamListItem, 'kind' | 'exam_date'>, now: Date = new Date()): string {
   const line = examDateLine(item, now);
   const prefix = `${KIND_WORDS.exam} · `;
-  return item.kind === 'exam' && line.startsWith(prefix) && !line.includes('прошёл') ? line.slice(prefix.length) : line;
+  return item.kind === 'exam' && line.startsWith(prefix) ? line.slice(prefix.length) : line;
 }
 
 /**
  * A phone's line under the bar, in place of the status pills: «В лекциях: есть 15 · частично 3 · нет 2 · подтверждено 6»
  * (the counts name what they count, in the bar's order); before the first mapping and while one runs, what the meta
- * line says on a computer («20 вопросов · идёт сверка с лекциями»).
+ * line says on a computer («20 вопросов · идёт сверка с лекциями»); the same when no question is in the lectures at all
+ * («0 из 20 вопросов есть в лекциях»): «нет 20» alone would not say of what.
  */
 export function examPhoneCountsLine(item: ExamListItem, confirmed: number | null, mappingNow: boolean): string {
   const pills = examPills(item, mappingNow);
-  if (pills.length === 0) return examCoverageLine(item, confirmed, mappingNow);
+  if (pills.every((pill) => pill.key === 'none')) return examCoverageLine(item, confirmed, mappingNow);
   const line = `В лекциях: ${pills.map((pill) => `${pill.word} ${pill.count}`).join(' · ')}`;
   return confirmed !== null && confirmed > 0 ? `${line} · выучено ${confirmed}` : line;
 }
 
 /**
  * The exam's status pills, as at the foot of the sheet in the reel: «есть 24 · частично 7 · нет 9»
- * (and the questions checked only by words or not checked yet). None while a mapping runs or before
+ * (and the questions checked only by words or not checked yet), without the zeros. None while a mapping runs or before
  * the first one: the meta line says so.
  */
 export function examPills(item: Pick<ExamListItem, 'total' | 'coverage' | 'mapping_state'>, mappingNow: boolean): Array<{ key: string; word: string; count: number }> {
   const { full, partial, none, unverified, unmapped } = item.coverage;
   if (item.total === 0 || mappingNow || item.mapping_state === 'running' || unmapped === item.total) return [];
-  const pills = [
+  return [
     { key: 'full', word: 'есть', count: full },
     { key: 'partial', word: 'частично', count: partial },
     { key: 'none', word: 'нет', count: none },
-  ];
-  if (unverified > 0) pills.push({ key: 'unverified', word: 'только по словам', count: unverified });
-  if (unmapped > 0) pills.push({ key: 'unmapped', word: 'не сверено', count: unmapped });
-  return pills;
+    { key: 'unverified', word: 'только по словам', count: unverified },
+    { key: 'unmapped', word: 'не сверено', count: unmapped },
+  ].filter((pill) => pill.count > 0);
 }
 
 const ARROW = (
@@ -104,7 +106,7 @@ export function examIsNear(item: Pick<ExamListItem, 'exam_date'>, now: Date = ne
   return days !== null && days >= 0 && days <= 7;
 }
 
-function ExamRow({ item, states, phone }: { item: ExamListItem; states: Map<string, QuestionState> | null; phone: boolean }) {
+function ExamRow({ item, states, phone, past }: { item: ExamListItem; states: Map<string, QuestionState> | null; phone: boolean; past: boolean }) {
   const job = useMapJob(item.id);
   const confirmed = states ? examSummary(item.hashes, states).confirmed : null;
   const mappingNow = job.phase === 'running';
@@ -124,9 +126,9 @@ function ExamRow({ item, states, phone }: { item: ExamListItem; states: Map<stri
       {/* The questions by their marks, as one bar: «есть», «частично», «нет», not checked yet. */}
       {pills.length > 0 ? (
         <span className="ex-bar" aria-hidden="true">
-          {pills.map((pill) =>
-            pill.count > 0 ? <i key={pill.key} data-k={pill.key} style={{ flexGrow: pill.count }} /> : null,
-          )}
+          {pills.map((pill) => (
+            <i key={pill.key} data-k={pill.key} style={{ flexGrow: pill.count }} />
+          ))}
         </span>
       ) : running ? (
         <span className="ex-bar" data-running="" aria-hidden="true">
@@ -147,7 +149,8 @@ function ExamRow({ item, states, phone }: { item: ExamListItem; states: Map<stri
             </p>
           )}
           {canDraw && (
-            <Link className="sf-primary ex-row-draw" to={`/exams/${item.id}/draw`} aria-label={`Тянуть билет: ${subjectOf(item.title)}`}>
+            // The page's blue is for an exam ahead; a passed one keeps the draw as a white pill.
+            <Link className={`${past ? 'ex-secondary' : 'sf-primary'} ex-row-draw`} to={`/exams/${item.id}/draw`} aria-label={`Тянуть билет: ${subjectOf(item.title)}`}>
               Тянуть билет
             </Link>
           )}
@@ -202,6 +205,12 @@ export function listRows(plain: ExamListItem[], containers: OverviewContainer[],
     return a.index - b.index;
   });
   return keyed.map((entry) => entry.row);
+}
+
+/** The exam is over: its day, or a container's last day, has passed. Without a date it is current. */
+export function isPastRow(row: ListRow, today: string = localDateKey()): boolean {
+  if (row.kind === 'container') return containerDays(row.container, today).past;
+  return Boolean(row.item.exam_date) && (row.item.exam_date as string) < today;
 }
 
 /**
@@ -340,6 +349,9 @@ const NO_CONTAINERS: OverviewContainer[] = [];
 
 /** «Создать свой экзамен или тест»: a group student's one quiet way to the doors of an author (UX audit of 06.11, #8). */
 export const CREATE_OWN = 'Создать свой экзамен или тест';
+/** The passed exams, folded under the current ones; the line in place of the current ones when there are none. */
+export const PAST_TITLE = 'Прошедшие';
+export const NONE_AHEAD = 'Предстоящих экзаменов нет.';
 /** A retry after a failed read: «Повторить» is for practising mistakes (copy audit of 06.11, #4). */
 export const RETRY = 'Попробовать ещё раз';
 
@@ -400,6 +412,8 @@ export default function Exams() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notice]);
+  // «Прошедшие» as the user left it (?past=): kept over a reload and «Назад» from an exam.
+  const [pastChoice, setPastChoice] = useUrlState<'' | '0' | '1'>('past', '', ['0', '1']);
   const [items, setItems] = useState<ExamListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [states, setStates] = useState<Map<string, QuestionState> | null>(null);
@@ -458,17 +472,42 @@ export default function Exams() {
   // Without network the containers come from the device's copy at once (spec decision 31, usability check m5): the
   // other exams' read waits for its retries (about 7 s), the page does not.
   const fromDevice = Boolean(on?.offline) && containerRows.length > 0;
-  const list = (shown: ListRow[]) => (
-    <ul className="ex-list" aria-label="Ваши экзамены">
+  const cards = (shown: ListRow[], label: string, past = false) => (
+    <ul className="ex-list" aria-label={label}>
       {shown.map((row) =>
         row.kind === 'exam' ? (
-          <ExamRow key={row.item.id} item={row.item} states={states} phone={phone} />
+          <ExamRow key={row.item.id} item={row.item} states={states} phone={phone} past={past} />
         ) : (
           <ContainerRow key={`c:${row.container.id}`} container={row.container} questions={containerQuestions(row.container, oralTotals)} phone={phone} />
         ),
       )}
     </ul>
   );
+  /**
+   * The current exams, then the passed ones folded under «Прошедшие N» (22.12: the day after an exam it stood first with
+   * a blue pill). `whole`: every exam is known, so the page may say that none is ahead; then the section stands open.
+   */
+  const list = (shown: ListRow[], whole = true) => {
+    const today = localDateKey();
+    const past = shown.filter((row) => isPastRow(row, today));
+    const current = past.length > 0 ? shown.filter((row) => !isPastRow(row, today)) : shown;
+    const open = pastChoice === '' ? current.length === 0 : pastChoice === '1';
+    return (
+      <>
+        {current.length > 0 ? cards(current, 'Ваши экзамены') : whole ? <p className="ex-none">{NONE_AHEAD}</p> : null}
+        {past.length > 0 ? (
+          <section className="ex-past">
+            <h2 className="ex-past-h">
+              <button type="button" className="ex-past-b" aria-expanded={open} onClick={() => setPastChoice(open ? '0' : '1')}>
+                {PAST_TITLE} <span className="ex-past-n">{past.length}</span>
+              </button>
+            </h2>
+            {open ? cards(past, 'Прошедшие экзамены', true) : null}
+          </section>
+        ) : null}
+      </>
+    );
+  };
   const anyRow = (rows !== null && rows.length > 0) || ((error !== null || fromDevice) && containerRows.length > 0);
   // The switch is there with the exam container (tests are containers); without ?view= an account of tests only
   // opens on its tests.
@@ -556,7 +595,7 @@ export default function Exams() {
       ) : error && containerRows.length > 0 ? (
         <>
           {/* The containers' rows stay (from the device's copy without network); the rest is one quiet line. */}
-          {list(containerRows)}
+          {list(containerRows, false)}
           <p className="exc-rest" role="status">
             Остальные экзамены не загрузились.{' '}
             <button type="button" className="sf-link" onClick={() => void load()}>
@@ -574,7 +613,7 @@ export default function Exams() {
         </div>
       ) : rows === null ? (
         fromDevice ? (
-          list(containerRows)
+          list(containerRows, false)
         ) : showLoading ? (
           <p className="ex-loading" role="status">
             Загружаем экзамены…

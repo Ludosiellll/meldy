@@ -11,7 +11,7 @@ import { deleteMaterial, getMaterials, updateMaterialTitle } from '../api/materi
 import { listExamShelves, type ExamShelf } from '../api/exams';
 import { pluralRu } from '../components/conversation/visuals';
 import { cancelJobs } from '../components/conversation/jobs';
-import { KIND_LABELS, KIND_WORDS, formatDay, lecturesWord, phoneExamDay, subjectOf } from '../lib/exams/format';
+import { KIND_LABELS, KIND_WORDS, daysUntil, formatDay, lecturesWord, phoneExamDay, subjectOf } from '../lib/exams/format';
 import { glue } from '../lib/oral/format';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { usePhone } from '../lib/usePhone';
@@ -40,6 +40,7 @@ import {
 import '../styles/paper.css';
 import './Library.css';
 import { displayMaterialTitle } from '../utils/materialTitle';
+import { localDateKey } from '../utils/streak';
 
 /**
  * The Library as the course's table of contents (redesign spec 5.1): the lectures grouped by the
@@ -179,11 +180,12 @@ function cardsLine(entries: LibraryEntry[], followups: ReadonlyMap<string, numbe
   return cardCountLine(own, short && own > 0 ? 0 : extra);
 }
 
-/** «Экзамен 15 октября» / «экзамен 15 октября»; without a date just the kind. */
+/** «Экзамен 15 октября» / «экзамен 15 октября», «экзамен прошёл 15 октября» once it is over; without a date just the kind. */
 function examWhen(exam: ExamShelf, capital: boolean): string {
   const kind = capital ? KIND_LABELS[exam.kind] : KIND_WORDS[exam.kind];
   const day = formatDay(exam.exam_date);
-  return day ? `${kind} ${day}` : kind;
+  if (!day) return kind;
+  return (daysUntil(exam.exam_date) ?? 0) < 0 ? `${kind} прошёл ${day}` : `${kind} ${day}`;
 }
 
 /**
@@ -219,20 +221,29 @@ function time(entry: LibraryEntry): number {
  *
  * «Другие материалы» comes first while it holds the newest lecture of all: a lecture just analysed is in no exam yet,
  * and it stood under every exam at the bottom of the page (QA 2026-10-11: y ≈ 1900 of 2154 on a phone). Once the
- * newest lecture is in an exam, the exams lead again and «Другие материалы» closes the page.
+ * newest lecture is in an exam, the exams lead again and «Другие материалы» comes after them.
+ *
+ * The exams stand as on «Экзамены»: dates ahead nearest first, then the ones without a date in the order they came
+ * (newest first), then the passed ones, latest first. The passed ones close the page, under «Другие материалы»: a
+ * lecture in no exam may still be needed, an exam that is over is looked up.
  */
-export function libraryLayout(entries: LibraryEntry[], shelves: ExamShelf[]): LibraryLayout {
+export function libraryLayout(entries: LibraryEntry[], shelves: ExamShelf[], today: string = localDateKey()): LibraryLayout {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const placed = new Set<string>();
-  const groups: LibraryGroup[] = [];
+  const byDate: LibraryGroup[] = [];
   for (const shelf of shelves) {
     const items = orderExamLectures(shelf.materials, (id) => byId.get(id)?.created_at)
       .map((link) => byId.get(link.id))
       .filter((entry): entry is LibraryEntry => Boolean(entry));
     if (items.length === 0) continue;
     for (const item of items) placed.add(item.id);
-    groups.push({ key: shelf.id, exam: shelf, entries: items });
+    byDate.push({ key: shelf.id, exam: shelf, entries: items });
   }
+  const dayOf = (group: LibraryGroup) => group.exam?.exam_date ?? '';
+  const ahead = byDate.filter((group) => dayOf(group) >= today).sort((a, b) => (dayOf(a) < dayOf(b) ? -1 : dayOf(a) > dayOf(b) ? 1 : 0));
+  const undated = byDate.filter((group) => dayOf(group) === '');
+  const passed = byDate.filter((group) => dayOf(group) !== '' && dayOf(group) < today).sort((a, b) => (dayOf(a) > dayOf(b) ? -1 : dayOf(a) < dayOf(b) ? 1 : 0));
+  const groups = [...ahead, ...undated, ...passed];
   const newestFirst = (list: LibraryEntry[]) => [...list].sort((a, b) => time(b) - time(a));
   if (groups.length === 0) return { mode: 'plain', entries: newestFirst(entries) };
   const rest = newestFirst(entries.filter((entry) => !placed.has(entry.id)));
@@ -241,7 +252,7 @@ export function libraryLayout(entries: LibraryEntry[], shelves: ExamShelf[]): Li
     const other: LibraryGroup = { key: 'other', exam: null, entries: rest };
     const newestInExams = Math.max(...groups.flatMap((group) => group.entries.map(time)));
     if (time(rest[0]) > newestInExams) groups.unshift(other);
-    else groups.push(other);
+    else groups.splice(ahead.length + undated.length, 0, other);
   }
   return { mode: 'sections', groups };
 }
