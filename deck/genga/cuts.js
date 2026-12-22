@@ -1,119 +1,123 @@
-const f1=v=>v.toFixed(1);
-function yDot(s,x,y,r,o={}){const a=o.rot||0,sx=o.sx||1,sy=o.sy||1,c=Math.cos(a),n=Math.sin(a),k=.552,P=(u,v)=>{const p=u*r*sx,q=v*r*sy;return`${f1(x+p*c-q*n)} ${f1(y+p*n+q*c)}`};const d=`M${P(0,-1)}C${P(k,-1)} ${P(1,-k)} ${P(1,0)}C${P(1,k)} ${P(k,1)} ${P(0,1)}C${P(-k,1)} ${P(-1,k)} ${P(-1,0)}C${P(-1,-k)} ${P(-k,-1)} ${P(.08,-1.02)}`;s.er(d+'Z');s.rub(d+'Z','yel',{a:1,ang:-52,gap:Math.max(1.6,r*.09),w:Math.max(2.4,r*.12)});s.rub(d+'Z','yel',{a:.8,ang:28,gap:Math.max(2,r*.14),w:Math.max(2.4,r*.12)});
- const sh=`M${P(.94,.1)}C${P(.9,.6)} ${P(.5,1)} ${P(0,.98)}C${P(-.4,.96)} ${P(-.7,.8)} ${P(-.86,.46)}C${P(-.4,.8)} ${P(.4,.76)} ${P(.94,.1)}Z`;if(r>16)s.rub(sh,'org',{a:.55,ang:-52,gap:2.6});s.ln(d,{w:Math.min(2.4,1.4+r*.02),i:.03,o:.05,re:r>20?1.4:0,wob:.7})}
-// лист в пространстве: четыре угла, изгиб, строки
-function sheet(s,x,y,w,h,rot,o={}){const c=Math.cos(rot),n=Math.sin(rot),fx=o.fx??1,sk=o.sk||0,bd=o.bend||0;const P=(u,v)=>{const p=u*w/2*fx+v*h/2*sk,q=v*h/2+bd*h*(1-u*u)*-.5;return[x+p*c-q*n,y+p*n+q*c]},T=p=>`${f1(p[0])} ${f1(p[1])}`,row=(v,a=-1,b=1,m=8)=>{const Q=[];for(let i=0;i<=m;i++)Q.push(P(a+(b-a)*i/m,v));return Q};const top=cr(row(-1)),bot=cr(row(1)),lw=o.w||1.9;
- if(o.er!==0)s.er(top+'L'+cr(row(1).reverse()).slice(1)+'Z');
- if(o.sh){const u=o.shu??-.2;s.rub(cr(row(-1,-1,u))+'L'+cr(row(1,-1,u-.25).reverse()).slice(1)+'Z',o.sh,{a:o.sa||.42,ang:-60+rot*40});s.ln(`M${T(P(u,-1))}L${T(P(u-.25,1))}`,{k:o.sh==='vio'?'blue':'cyan',w:1.6,a:.8,i:.1,o:.2})}
- const e=()=>(s.r()-.5)*7;s.ln(top,{w:lw,i:.03,o:.05,re:o.re??1});s.ln(`M${T(P(1,-1))}L${T(P(1,1))}`,{w:lw,i:.03,o:.05});s.ln(bot,{w:lw,i:.05,o:.03});s.ln(`M${T(P(-1,1))}L${T(P(-1,-1.02))}`,{w:lw,i:.03,o:.05});
- const R=o.rows??0;for(let i=0;i<R;i++){const v=-.7+1.4*i/Math.max(1,R-1),end=i%4===3?.05+s.r()*.3:.6+s.r()*.2;scrib(s,u=>P(-.74+(end+.74)*u,v),Math.max(5,Math.round((end+.74)*w*Math.abs(fx)/2/Math.max(9,h*.05))),h*(o.rh||.022),{w:o.rw||1.4})}
- return P}
-// строка текста, как её помечают на ключах: слово — один живой штрих, без букв
-function scrib(s,F,n,h,o={}){const p0=F(0),p1=F(1),D=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);let x=0,first=1;while(x<D-h){let w=h*(1.6+s.r()*5.2);if(x+w>D)w=D-x;if(w<h*.8)break;const m=Math.max(2,Math.round(w/(h*.9))),Q=[],ax=(p1[0]-p0[0])/D,ay=(p1[1]-p0[1])/D;for(let i=0;i<=m;i++){const q=F(Math.min(1,(x+w*i/m)/D)),y=(s.r()-.5)*h*(i===0||i===m?.12:.34)-h*.2;Q.push([q[0]-ay*y,q[1]+ax*y])}s.ln(cr(Q),{w:1.6,a:.72,i:.06,o:.16,wob:.3,...o});x+=w+h*(.7+s.r()*.5);first=0}}
-// ── Кат 1: ночь, голова клонится к стопке билетов ──
-function cut1(s,k){const Q=[[.17,.3,0],[.22,.62,8],[.3,.95,22],[.31,1,24]][k];head(s,{sad:1,tilt:Q[0],lid:Q[1],mouth:0,sc:.98,dx:-250,dy:20+Q[2],wind:.1+k*.14,gust:.5,lift:-.02});s.M=null;
- // стопка
- const live=s.r;s.r=rng(101); const X=1130,W=520;s.er(`M${X-8} ${430}L${X+W+20} 430L${X+W+20} 1100L${X-8} 1100Z`);let y=1100;const top=k<2?430:436;const r=rng(77);const N=44,st=(1100-top)/N;for(let i=0;i<N;i++){y-=st*(.7+r()*.6);if(y<top)break;const o=(r()-.5)*26,b=(r()-.5)*5,L=X+o,R=X+W+o*.6;s.er(`M${L-30} ${y-1}L${L-30} ${y-60}L${R+30} ${y-60}L${R+30} ${y-1}Z`);{const z=r(),g=t=>[L+(R-L)*t,y+b*.6*t+Math.sin(t*5+i)*b*.3],p0=z<.22?g(.16+r()*.3):g(0),p1=z>.7?g(.5+r()*.4):g(1);s.ln(`M${f1(p0[0])} ${f1(p0[1])}Q${f1((p0[0]+p1[0])/2)} ${f1((p0[1]+p1[1])/2+b*.6)} ${f1(p1[0])} ${f1(p1[1])}`,{w:1.6,i:z<.22?.4:.03,o:z>.7?.5:.05,a:.85})}s.ln(`M${L} ${y}L${L-1} ${y+st}`,{w:1.6,i:.05,o:.1});s.ln(`M${R} ${y+b*.6}L${R-1} ${y+st}`,{w:1.6,i:.05,o:.1});if([4,9,10,17,25,26,33].includes(i)){const e=W*(.3+.5*r());s.rub(`M${L+6} ${y+1}L${L+e} ${y+1}L${L+e-18} ${y+st}L${L+4} ${y+st}Z`,i%4?'cyan':'vio',{a:.5,ang:-66})}
-  if([3,7,16,18,29,37].includes(i)){const q=14+r()*46;s.er(`M${R-4} ${y}L${R+q} ${y+7}L${R+q-10} ${y+13}L${R-4} ${y+8}Z`);s.lns([`M${R-6} ${y}L${R+q} ${y+7}`,`M${R+q} ${y+7}L${R+q-10} ${y+13}`,`M${R+q-10} ${y+13}L${R-4} ${y+9}`],{w:1.6,i:.04,o:.08})}}
- const ty=y;s.rub(`M${X+4} ${ty+20}L${X+90} ${ty+20}L${X+66} 1080L${X-6} 1080Z`,'cyan',{a:.34,ang:-64});s.ln(`M${X+92} ${ty+16}C${X+80} ${ty+260} ${X+78} ${ty+460} ${X+66} 1080`,{k:'cyan',w:1.7,a:.8,i:.1,o:.3});
- // верхний лист в перспективе
- const A=[X-10,ty+4],B=[X+W+6,ty-2],C_=[X+W+96,ty-86],D=[X+104,ty-82],T=(u,v)=>{const p=[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u],q=[D[0]+(C_[0]-D[0])*u,D[1]+(C_[1]-D[1])*u];return[p[0]+(q[0]-p[0])*v,p[1]+(q[1]-p[1])*v]},J=p=>p.map(f1).join(' ');s.er(`M${J(A)}L${J(B)}L${J(C_)}L${J(D)}Z`);s.lns([`M${J(A)}L${J(B)}`,`M${J(B)}L${J(C_)}`,`M${J(C_)}L${J(D)}`,`M${J(D)}L${J(A)}`],{w:1.9,i:.03,o:.05,re:1.2});s.lns([`M${J(B)}L${f1(B[0])} ${f1(B[1]+14)}`,`M${f1(B[0])} ${f1(B[1]+12)}L${f1(C_[0])} ${f1(C_[1]+12)}`,`M${J(C_)}L${f1(C_[0])} ${f1(C_[1]+12)}`],{w:1.6});
- for(let i=0;i<4;i++)scrib(s,u=>T(.1+(i===3?.4:.72)*u,.8-i*.19),i===3?13:23,8-i*.4,{w:1.4});
- // бирка на стопке
- const by=ty+150;s.er(`M${X+150} ${by}L${X+404} ${by-6}L${X+408} ${by+84}L${X+152} ${by+90}Z`);s.lns([`M${X+150} ${by}L${X+404} ${by-6}`,`M${X+404} ${by-6}L${X+408} ${by+84}`,`M${X+408} ${by+84}L${X+152} ${by+90}`,`M${X+152} ${by+90}L${X+150} ${by}`],{w:1.9,i:.03,o:.05,re:1.2});hand(s,'БИЛЕТЫ',X+176,by+22,42,{w:2.3,rot:-.02});
- s.r=live; // падающий лист
- if(k>=2){const z=k===2?[1700,250,.5,.7]:[1756,520,-.35,.5];sheet(s,z[0],z[1],190,250,z[2],{fx:z[3],bend:.12,rows:7,sh:'cyan',w:1.8});s.lns([`M${z[0]-90} ${z[1]-210}C${z[0]-60} ${z[1]-180} ${z[0]-56} ${z[1]-160} ${z[0]-60} ${z[1]-140}`,`M${z[0]+30} ${z[1]-220}C${z[0]+44} ${z[1]-190} ${z[0]+40} ${z[1]-168} ${z[0]+30} ${z[1]-150}`],{w:1.6,a:.7,i:.5,o:.3})}
- marks(s,{x:1100,y:130,keys:[k+1],on:0,gap:80,end:0,chart:[[0,.3,.56,.8,1],[0,.3,.56,.8,1],[0,.5,.8,1],0][k]})}
-// ── Кат 2: «С чего начать?», точка отрывается ──
-function cut2(s,k){s.M=null;const live=s.r;s.r=rng(202);const r=-.07,c=Math.cos(r),n=Math.sin(r),P=(x,y)=>[960+(x-960)*c-(y-560)*n,560+(x-960)*n+(y-560)*c],J=p=>p.map(f1).join(' ');
- // линейки и строки выше
- for(let i=0;i<8;i++){const y=150+i*150;s.ln(`M${J(P(-60,y))}L${J(P(1990,y))}`,{k:'cyan',w:1.5,a:.55,i:.02,o:.02,wob:.4})}s.ln(`M${J(P(250,-60))}L${J(P(250,1200))}`,{k:'mag',w:1.6,a:.6,i:.02,o:.02});
- {const o1=P(300,68),o2=P(300,218);hand(s,'48 БИЛЕТОВ',o1[0],o1[1],82,{rot:r,w:3.6,a:.86,wob:1,re:1.6,wd:.92,sl:-.12});hand(s,'ДО ЭКЗАМЕНА 6 ДНЕЙ',o2[0],o2[1],82,{rot:r,w:3.6,a:.86,wob:1,re:1.6,wd:.92,sl:-.12});const u=P(300,330),v=P(1262,320),u2=P(330,338),v2=P(1220,332);s.lns([`M${J(u)}Q${J(P(640,318))} ${J(v)}`,`M${J(v2)}Q${J(P(640,331))} ${J(u2)}`],{k:'red',w:3,a:.8,i:.04,o:.2,wob:1.2})}
- // надпись
- const by=640;const o0=P(300,by-124);const w=hand(s,'С ЧЕГО НАЧАТЬ',o0[0],o0[1],158,{rot:r,w:6.4,a:.9,wob:1.5,re:3.4,wd:.9,sl:-.12});const qx=300+w+36,q0=P(qx,by-150);hand(s,'?',q0[0],q0[1],200,{rot:r,w:7,a:.92,wob:1.4,re:3.2});
- s.r=live;const dp=P(qx+54,by+12);
- if(k===0){ring(s,dp[0],dp[1],11,{w:5});ring(s,dp[0],dp[1],6,{w:6});}
- if(k===1){yDot(s,dp[0],dp[1],22)}
- if(k===2){yDot(s,dp[0],dp[1]+10,32,{sx:1.36,sy:.66,rot:r});for(let i=0;i<7;i++){const a=3.5+i*.42;s.ln(`M${dp[0]+Math.cos(a)*58} ${dp[1]+8+Math.sin(a)*44}L${dp[0]+Math.cos(a)*(86+14*(i%2))} ${dp[1]+8+Math.sin(a)*(70+12*(i%2))}`,{w:2.2,i:.05,o:.6})}}
- if(k>=3){const u=k===3?[70,-190,34,.72,1.42]:[176,-520,40,.84,1.24],x=dp[0]+u[0],y=dp[1]+u[1],a=Math.atan2(u[1],u[0])+1.57;for(let i=-3;i<=3;i++){const o=i*10.5+(s.r()-.5)*8,z=s.r()*.45;s.ln(`M${dp[0]+o*.3+u[0]*z*.5} ${dp[1]-14+u[1]*z}C${dp[0]+o*.6+u[0]*(.2+z*.4)} ${dp[1]+u[1]*(.35+z*.4)} ${x+o-u[0]*.16} ${y+120} ${x+o*1.15-8} ${y+56+Math.abs(i)*8}`,{w:2.2,k:i%3===1?'blue':'ink',a:.8,i:.6,o:.12,m0:.02})}yDot(s,x,y,u[2],{sx:u[3],sy:u[4],rot:a});
-  for(const[a1,l]of[[2.7,46],[3.5,34],[.4,44],[-.3,34],[1.3,28]])s.ln(`M${dp[0]+Math.cos(a1)*26} ${dp[1]+8+Math.sin(a1)*13}L${dp[0]+Math.cos(a1)*(26+l)} ${dp[1]+8+Math.sin(a1)*(13+l*.4)}`,{w:2,i:.05,o:.6})}
- // ластик и стружка: живые мелочи
- marks(s,{cel:'B',x:1440,y:760,keys:[k+1],on:0,gap:80,end:0,chart:k<2?0:[0,.12,.3,1]})}
-// ── Кат 3: глаз раскрывается, в зрачке точка ──
-function cut3(s,k){const L=[1.3,.6,-.4,-.28][k];s.ws=.46;head(s,{nobody:1,sad:k<2?1:0,mouth:0,lid:L,tilt:-.03,sc:3.1,dx:-176,dy:430,wind:[0,.12,.3,.36][k],gust:k>1?1.3:.4,lift:[0,.01,.05,.045][k]});
- // лучи радужки и отражение
- const cx=1064,cy=553;for(let i=0;i<30;i++){const a=.2+i*.21,x0=cx+Math.cos(a)*21,y0=cy+Math.sin(a)*58,q=.62+.14*s.r(),x1=cx+Math.cos(a)*21*q,y1=cy+Math.sin(a)*58*q;if(y0<506+Math.max(0,L)*34||x0<1040)continue;s.ln(`M${x0} ${y0}L${x1} ${y1}`,{k:i%3?'blue':'cyan',w:2.2,a:.7,i:.03,o:.7})}
- if(k>=2){yDot(s,1070,547,k===2?8:10.5,{sx:.8,sy:1.06});s.ln(`M1066 ${k===2?536:533}Q1072 ${k===2?533:529} 1077 ${k===2?538:536}`,{k:'mag',w:1.6,i:.1,o:.3})}
- s.ws=0;s.M=null;marks(s,{x:1610,y:560,keys:[1,2,3,4],on:k,gap:66,chart:0,end:0})}
-// ── Кат 4: удар, листы летят на камеру ──
-function cut4(s,k){s.M=null;const cx=900,cy=590,u=(k+1)/6,e=1-Math.pow(1-u,2.2),r=rng(43),live=s.r;
- // линии скорости: пучками, разной силы
- for(let g=0;g<30;g++){const a0=r()*6.283,n=1+Math.floor(r()*5),b0=(300+r()*330)*(.8+.5*e),k_=g%8===3?'mag':g%5===1?'blue':'ink';for(let j=0;j<n;j++){const a=a0+(j-n/2)*.017*(1+r()),b=b0+r()*120,w=1.4+r()*4.2;s.ln(`M${cx+Math.cos(a)*1400} ${cy+Math.sin(a)*1100}L${cx+Math.cos(a)*b*1.3} ${cy+Math.sin(a)*b*.9}`,{k:k_,w,a:.85,i:.01,o:.9,m1:.02,wob:.3})}}
- // вспышка: рваный контур, внутри бумага
- const star=(R,q,n,ph)=>{const P=[];for(let i=0;i<n*2;i++){const a=i/(n*2)*6.283+ph+(r()-.5)*.09,m=i%2?q*(.86+.28*r()):R*(.55+.75*r());P.push([cx+Math.cos(a)*m*1.32,cy+Math.sin(a)*m*.92])}return P},poly=P=>'M'+P.map(p=>f1(p[0])+' '+f1(p[1])).join('L')+'Z';
- const g=k<4?.55+.75*e:1.2,S1=star(370*g,205*g,17,.2),S2=star(230*g,130*g,14,.5);s.er(poly(S1));if(k<5){s.rub(poly(S1),'yel',{a:k<3?.5:.3,ang:-58,gap:4.4,w:3.4});for(let i=0;i<S1.length;i++){const p=S1[i],q=S1[(i+1)%S1.length];s.ln(`M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}`,{w:2.4,i:.12,o:.12,m0:.2,m1:.2})}s.er(poly(S2));for(let i=0;i<S2.length;i++){const p=S2[i],q=S2[(i+1)%S2.length];s.ln(`M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}`,{k:'org',w:2.1,i:.15,o:.15,m0:.2,m1:.2})}}
- // листы: чем дальше от центра, тем ближе к камере
- const L=[];const N=15;for(let i=0;i<N;i++){const a=i*2.399+.4,z=(.16+((i*37)%N)/N*.95);const d=z*e*1.12+.12;L.push({a,d,i})}L.sort((p,q)=>p.d-q.d);const free=(x,y,r)=>x+r<1540||y+r<850||x-r>1860;
- for(const{a,d,i}of L){const D=d*760,x=cx+Math.cos(a)*D*1.35,y=cy+Math.sin(a)*D*.86,z=.32+d*1.75;if(!free(x,y,118*z))continue;const dir=i%2?1:-1,ph=i*1.9+u*2.6*dir,fx=.3+.7*Math.abs(Math.cos(ph)),ro=a*.6+i*.8+u*1.1*dir;s.r=rng(500+i);sheet(s,x,y,176*z,236*z,ro,{fx,sk:.28*Math.sin(ph),bend:.2*Math.sin(i*2.3+u*4.4),rows:z<.7?5:8,rh:.03,rw:1.1+z*.5,sh:fx<.72?(i%3?'cyan':'vio'):null,shu:-.15,sa:.4,w:1.4+z*.75,re:1});s.r=live;
-  if(z>1){const c=Math.cos(a),n=Math.sin(a);for(let j=-1;j<=1;j++)s.ln(`M${x-c*150*z+n*j*52*z} ${y-n*120*z-c*j*52*z}L${x-c*(210+50*r())*z+n*j*46*z} ${y-n*(170+40*r())*z-c*j*46*z}`,{w:1.8,i:.1,o:.7,a:.8})}}
- // точка
- const Y=cy-[0,20,60,110,170,240][k],R=[70,58,54,52,50,48][k];if(k>1)for(let i=-2;i<=2;i++)s.ln(`M${cx+i*17} ${cy+70-Math.abs(i)*16}C${cx+i*18} ${cy+20} ${cx+i*20} ${Y+130} ${cx+i*21} ${Y+R+22+Math.abs(i)*9}`,{k:i%2?'blue':'ink',w:2,a:.8,i:.5,o:.15});yDot(s,cx,Y,R,k===0?{sx:1.3,sy:.7}:{sx:k<4?.88:.96,sy:k<4?1.16:1.04});
- marks(s,{cel:'C',x:1600,y:890,keys:[k+1],on:0,end:0,chart:0})}
-// ── Кат 5: листы лежат рядом в глубину стола, точка скачет к экзамену ──
-const PR=(X,Y,Z)=>[700+1500*(X-.02)/Z,130+1500*(.62-Y)/Z]; // камера над столом
-function cut5(s,k){s.M=null;const live=s.r,step=Math.floor(k/2),land=k%2===1,J=p=>f1(p[0])+' '+f1(p[1]);
- // дни по дуге: от ближнего левого угла к дальнему правому
- const D=[];for(let i=0;i<6;i++){const t=i/5;D.push({X:-.36+1.02*Math.pow(t,1.12)*1.02,Z:1.06+1.75*Math.pow(t,1.08),r:[-.16,-.05,-.12,.03,-.07,.02][i]})}
- D[5].k=1.42;D[5].X+=.27;D[5].Z+=.02;const q=(d,u,v,h=0)=>{const w=.2*(d.k||1),l=.27*(d.k||1),c=Math.cos(d.r),n=Math.sin(d.r),a=u*w,b=v*l;return PR(d.X+a*c+b*n,h,d.Z-a*n+b*c)};
- s.r=rng(505);
- // край стола и фактура
- s.ln('M-20 352L1940 330',{w:2,i:.01,o:.01,re:1.6});s.ln('M-20 366L1940 343',{k:'blue',w:1.4,a:.6,i:.05,o:.05});for(const[x0,y0,x1,y1]of[[60,420,420,414],[1180,372,1660,366],[1500,700,1880,712],[1320,940,1700,962],[1240,560,1420,562]])s.ln(`M${x0} ${y0}C${x0+(x1-x0)*.3} ${y0-5} ${x0+(x1-x0)*.7} ${y1+5} ${x1} ${y1}`,{w:1.3,a:.5,i:.3,o:.5});
- // кружка и карандаш: живой стол
- const mug='M150 214C152 196 300 192 306 212L298 366C292 392 168 394 160 368Z';s.er(mug);s.lns(['M150 214C152 196 300 192 306 212C304 232 156 236 150 214','M150 216C152 270 156 320 160 368C168 394 292 392 298 366C302 310 304 262 306 214','M306 240C354 232 362 318 300 326','M305 256C336 252 342 306 302 312'],{w:2,i:.04,o:.08,re:1.4});s.rub('M152 226C190 236 200 236 206 236C200 290 202 340 212 386C180 386 162 378 160 368C156 320 153 270 152 226Z','cyan',{a:.42});s.ln('M206 236C200 290 202 340 212 386',{k:'cyan',w:1.7,a:.85});s.lns(['M196 176C184 150 214 136 200 104','M246 172C234 146 264 128 248 92'],{w:1.6,a:.7,i:.3,o:.5});
- s.r=live;
- for(let i=5;i>=0;i--){const d=D[i],last=i===5,hit=land&&i===step,z=1/d.Z;s.r=rng(520+i);const h=hit?-.004:0,Q=(u,v)=>q(d,u,v,h),e=(A,B,n=6)=>{const R=[];for(let j=0;j<=n;j++){const t=j/n,p=Q(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t);p[1]-=Math.sin(Math.PI*t)*(hit?-7:5)*z*(A[1]===B[1]?1:.2);R.push(p)}return cr(R)};
-  const top=e([-1,1],[1,1]),bot=e([-1,-1],[1,-1]);s.er(`M${J(Q(-1.02,1.02))}L${J(Q(1.02,1.02))}L${J(Q(1.02,-1.03))}L${J(Q(-1.02,-1.03))}Z`);
-  s.rub(`M${J(Q(-1,-1))}L${J(Q(-1,1))}L${J(Q(-.8,1))}L${J(Q(-.86,-1))}Z`,i%2?'cyan':'vio',{a:.4});
-  s.ln(top,{w:1.3+z,i:.03,o:.04});s.ln(e([1,1],[1,-1]),{w:1.3+z,i:.03,o:.04});s.ln(bot,{w:1.5+z,i:.03,o:.04,re:1.4});s.ln(e([-1,-1],[-1,1]),{w:1.3+z,i:.03,o:.04});const b0=Q(-1,-1),b1=Q(1,-1);s.ln(`M${f1(b0[0]+4)} ${f1(b0[1]+7*z)}L${f1(b1[0]+5*z)} ${f1(b1[1]+7*z)}`,{k:'blue',w:1.5,a:.7,i:.05,o:.1});
-  // цифра лежит в плоскости листа
-  const G=(t,u0,v0,hh,w,o={})=>{let X=0;for(const ch of t){const g=GL[LAT[ch]||ch];let mx=0;const d2=g.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,a,b)=>{mx=Math.max(mx,+a);return J(Q(u0+(X+ +a)*w,v0-b*hh))});s.ln(d2,{w:2+2.2*z,i:.04,o:.12,a:.9,wob:.8,re:1.4,...o});X+=mx+.22}};
-  if(last)G('ЭКЗАМЕН',-.78,.02,.62,.262,{w:3});else{G(String(i+1),-.66,.84,.62,.42);for(let j=0;j<5;j++)scrib(s,u=>Q((j===0?-.06:-.7)+((j===4?.1:.72)-(j===0?-.06:-.7))*u,[.5,.02,-.24,-.5,-.76][j]),0,17*z,{w:1+.8*z,wob:.4})}
-  s.r=rng(540+i);if(i<step||hit){const c0=last?Q(.5,-.6):Q(.2,-.42),c1=last?Q(.62,-.84):Q(.38,-.8),c2=last?Q(1.02,-.1):Q(.96,.24);s.ln(`M${J(c0)}Q${f1((c0[0]+c1[0])/2+6*z)} ${f1((c0[1]+c1[1])/2-4*z)} ${J(c1)}C${f1(c1[0]+22*z)} ${f1(c1[1]-46*z)} ${f1(c2[0]-46*z)} ${f1(c2[1]+34*z)} ${J(c2)}`,{k:'red',w:3+4.4*z,a:.9,i:.05,o:.22,re:2})}
-  s.r=live}
- // карандаш на столе поверх
- s.r=rng(560);s.er('M1290 800L1712 868L1706 902L1284 834Z');s.lns(['M1330 806L1700 866C1716 870 1712 900 1696 900L1326 838','M1330 806L1262 806L1326 838','M1328 818L1702 879','M1282 806L1288 816','M1660 860C1650 872 1652 884 1656 894','M1640 857C1630 869 1632 881 1636 891'],{w:2,i:.03,o:.06,re:1.2});s.rub('M1328 820L1700 881L1696 900L1326 838Z','cyan',{a:.45,ang:-30});s.ln('M1300 850L1690 914',{k:'blue',w:1.5,a:.6,i:.1,o:.3});s.r=live;
- // дуги движения с засечками
- const pt=(i,t)=>{const a=D[i-1],b=D[i];return PR(a.X+(b.X-a.X)*t,.05+.2*4*t*(1-t),a.Z+(b.Z-a.Z)*t)};
- for(let i=1;i<=Math.min(step,5);i++){const R=[];for(let j=0;j<=12;j++)R.push(pt(i,j/12));s.ln(cr(R),{k:'blue',w:1.7,a:.66,i:.05,o:.05,re:1.2});for(const t of[.1,.24,.5,.76,.9]){const p=pt(i,t);s.ln(`M${p[0]-1} ${p[1]-8}L${p[0]+1} ${p[1]+8}`,{k:'blue',w:1.5,a:.7})}}
- let p,sx=1,sy=1,ro=0,z;if(land){const d=D[step];z=1/d.Z;const c0=step===5?q(d,.1,.5):null;p=c0?[c0[0],c0[1]-16]:PR(d.X,.03,d.Z);sx=1.28;sy=.74}else if(step===0){z=1;p=[430,250];sx=.84;sy=1.2;ro=.42}else{p=pt(step,.56);z=2/(D[step-1].Z+D[step].Z);sx=.88;sy=1.14;ro=.6}
- const R=62*z;if(land){const c=step===5?q(D[5],.1,.5):PR(D[step].X,0,D[step].Z);s.rub(`M${c[0]-R*1.3} ${c[1]+4}C${c[0]-R} ${c[1]-R*.3} ${c[0]+R} ${c[1]-R*.3} ${c[0]+R*1.3} ${c[1]+4}C${c[0]+R} ${c[1]+R*.36} ${c[0]-R} ${c[1]+R*.36} ${c[0]-R*1.3} ${c[1]+4}Z`,'blue',{a:.4,ang:-10})}
- yDot(s,p[0],p[1],R,{sx,sy,rot:ro});if(land)for(const[a,l]of[[-.25,34],[-.62,28],[3.39,34],[3.76,28]])s.ln(`M${p[0]+Math.cos(a)*R*1.6} ${p[1]+Math.sin(a)*R*1.2}L${p[0]+Math.cos(a)*(R*1.6+l*z*1.4)} ${p[1]+Math.sin(a)*(R*1.2+l*z*1.4)}`,{w:2.1,i:.05,o:.6});
- marks(s,{cel:'D',x:1660,y:560,keys:[k+1],on:0,end:0,chart:0})}
-// ── Кат 6: отвечает вслух ──
-const TALK=[[0,-.05,0],[.5,-.08,0],[1,-.11,0],[.5,-.11,0],[1,-.12,-.1],[.5,-.12,0],[1,-.13,-.1],[0,-.12,.75],[.5,-.13,0],[1,-.14,-.1]];
-function cut6(s,k){const q=TALK[k];head(s,{mouth:q[0],tilt:q[1],lid:q[2],wind:k*.13,lift:.05+.05*Math.min(1,k/3),gust:1.1,dx:-90});s.M=null;
- // голос: столбики записи, растут по мере ответа
- const n=Math.min(26,4+k*3),r=rng(9);for(let i=0;i<26;i++){const e=Math.pow(Math.abs(Math.sin(i*.52+.4)),.7)*(.55+.45*Math.sin(i*2.3)**2),h=(12+128*e)*(i<n?1:0);const x=1250+i*22;if(i<n)s.ln(`M${x} ${700-h/2+(r()-.5)*4}L${x+2} ${700+h/2}`,{k:'blue',w:5,a:.8,i:.04,o:.08,wob:.8});else s.ln(`M${x} 697L${x+1} 703`,{k:'cyan',w:3,a:.6})}
- yDot(s,1250+n*22+22,700,20+3*Math.sin(k*2.1));
- marks(s,{x:1450,y:200,keys:k<5?[1,2,3,4,5]:[6,7,8,9,10],on:k%5,gap:60,end:0,chart:0})}
-// ── Кат 7: точка прыгает по буквам и встаёт в конец слова ──
-// контур буквы → отдельные движения руки: рвём на углах, концы чуть перелетают
-function strokes(d){const t=d.match(/[MLHVCQZ]|-?[\d.]+/g);let i=0,c=null,x=0,y=0,sx=0,sy=0,out=[],S=[];const n=()=>+t[i++],isC=v=>/[A-Z]/.test(v);const push=p=>{S.push({a:[x,y],p,e:p[p.length-1]});[x,y]=p[p.length-1]};const end=()=>{if(S.length)out.push(S);S=[]};
- while(i<t.length){if(isC(t[i]))c=t[i++];if(c==='M'){end();x=sx=n();y=sy=n();c='L'}else if(c==='L')push([[n(),n()]]);else if(c==='H')push([[n(),y]]);else if(c==='V')push([[x,n()]]);else if(c==='C')push([[n(),n()],[n(),n()],[n(),n()]]);else if(c==='Q'){const q=[n(),n()],e=[n(),n()];push([[x+(q[0]-x)*2/3,y+(q[1]-y)*2/3],[e[0]+(q[0]-e[0])*2/3,e[1]+(q[1]-e[1])*2/3],e])}else if(c==='Z'){if(Math.hypot(x-sx,y-sy)>1)push([[sx,sy]]);end();c='M'}}end();
- const R=[];for(const C of out){const dir=(p,q)=>Math.atan2(q[1]-p[1],q[0]-p[0]),N=C.length,brk=C.map((g,j)=>{const h=C[(j+N-1)%N],pa=h.p.length>1?h.p[1]:h.a,A=dir(pa,h.e),B=dir(g.a,g.p[0]);let D=Math.abs(A-B);if(D>Math.PI)D=2*Math.PI-D;return D>.42});let st=brk.indexOf(true);if(st<0){R.push({g:C,loop:1});continue}let cur=[];for(let j=0;j<N;j++){const g=C[(st+j)%N];if(brk[(st+j)%N]&&cur.length){R.push({g:cur});cur=[]}cur.push(g)}R.push({g:cur})}return R}
-function letter(s,d,o={}){for(const{g,loop}of strokes(d)){const j=v=>(s.r()-.5)*v,A=g[0].a,Z=g[g.length-1],b=g[0].p[0],pz=Z.p.length>1?Z.p[1]:Z.a,u=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[0]-p[0])/l,(q[1]-p[1])/l]},ua=u(A,b),uz=u(pz,Z.e),e0=loop?0:2+s.r()*7,e1=loop?0:3+s.r()*9,dx=j(1.6),dy=j(1.6);let q=`M${f1(A[0]-ua[0]*e0+dx)} ${f1(A[1]-ua[1]*e0+dy)}`;for(const h of g){const P=h.p.map((p,i2)=>i2===h.p.length-1?[p[0]+j(1.4),p[1]+j(1.4)]:p);q+=(P.length>1?'C':'L')+P.map(p=>f1(p[0]+dx)+' '+f1(p[1]+dy)).join(' ')}if(!loop)q+=`L${f1(Z.e[0]+uz[0]*e1+dx)} ${f1(Z.e[1]+uz[1]*e1+dy)}`;s.ln(q,{w:2.7,i:.04,o:.06,wob:1.3,m0:.3,m1:.25,re:2.4,...o})}}
-const W7=9;function cut7(s,k){s.M=null;const live=s.r,S=s.S,X0=960-(LOGOW+104)/2,Y0=700;s.r=rng(690);
- s.lns([`M${X0-150} ${Y0}L${X0+LOGOW+270} ${Y0-3}`,`M${X0-120} ${Y0-221}L${X0+LOGOW+230} ${Y0-224}`,`M${X0-150} ${Y0-297}L${X0+LOGOW+230} ${Y0-300}`],{k:'cyan',w:1.5,a:.6,i:.05,o:.1});for(const[x,h]of[[X0+30,340],[X0+354,330],[X0+LOGOW,320]])s.ln(`M${x+16} ${Y0-h}L${x-14} ${Y0+46}`,{k:'cyan',w:1.4,a:.45,i:.1,o:.2});
- // буквы пружинят, когда точка на них падает: [буква, осадка]
- const hit={1:[0,.94],2:[0,1.03],4:[3,.93],5:[3,1.03]}[k];
- LOGO.forEach((d,i)=>{const q=hit&&hit[0]===i?hit[1]:1;s.r=rng(700+i);s.M=[S,0,0,S*q,X0*S,Y0*S];letter(s,d,{k:'blue',w:1.9,a:.6,wob:3,re:2});if(i<[0,1,2,3,4,4,5,5,5][k]){s.r=rng(720+i+(q!==1?k*9:0));letter(s,d)}});s.M=null;s.r=live;
- const mx=X0+316,dx_=X0+BX[3][1]-36,ex=X0+LOGOW+54,ey=Y0-41,T=Y0-297-41;
- const B=[[mx-150,T-190,.84,1.24,.5],[mx,T+30,1.34,.7,0],[(mx+dx_)/2-20,T-168,.96,1.05,.3],[dx_-70,T-92,.86,1.2,-.42],[dx_,T+32,1.32,.72,0],[(dx_+ex)/2+30,T-60,.94,1.08,.5],[ex-14,ey-150,.82,1.26,-.12],[ex,ey+12,1.3,.72,0],[ex,ey,1,1,0]][k];
- const arc=(a,b,h)=>`M${a[0]} ${a[1]}C${a[0]+(b[0]-a[0])*.28} ${a[1]-h} ${b[0]-(b[0]-a[0])*.28} ${b[1]-h} ${b[0]} ${b[1]}`,tick=(a,b,h)=>[.14,.3,.5,.7,.86].map(t=>{const y=a[1]+(b[1]-a[1])*t*t*(3-2*t)-h*3*t*(1-t),q=1-t,x=q*q*q*a[0]+3*q*q*t*(a[0]+(b[0]-a[0])*.28)+3*q*t*t*(b[0]-(b[0]-a[0])*.28)+t*t*t*b[0],yy=q*q*q*a[1]+3*q*q*t*(a[1]-h)+3*q*t*t*(b[1]-h)+t*t*t*b[1];return`M${f1(x-1)} ${f1(yy-8)}L${f1(x+1)} ${f1(yy+8)}`});
- s.r=rng(760);if(k>1){const a=[mx,T],b=[dx_,T];s.ln(arc(a,b,230),{k:'blue',w:1.6,a:.6,i:.05,o:.05,re:1.2});s.lns(tick(a,b,230),{k:'blue',w:1.5,a:.65})}if(k>4){const a=[dx_,T],b=[ex,ey];s.ln(arc(a,b,190),{k:'blue',w:1.6,a:.6,i:.05,o:.05,re:1.2});s.lns(tick(a,b,190),{k:'blue',w:1.5,a:.65})}s.r=live;
- if(k===0||k===3||k===6){const a=k===0?[-.55,-1]:k===3?[-.7,-1]:[-.12,-1],l=Math.hypot(...a),n=[-a[1]/l,a[0]/l];for(let i=-1;i<=1;i++)s.ln(`M${B[0]+a[0]/l*66+n[0]*i*20} ${B[1]+a[1]/l*66+n[1]*i*20}L${B[0]+a[0]/l*(130+20*s.r())+n[0]*i*20} ${B[1]+a[1]/l*(130+20*s.r())+n[1]*i*20}`,{w:2,i:.1,o:.6,a:.8})}
- yDot(s,B[0],B[1],41,{sx:B[2],sy:B[3],rot:B[4]});if(k===1||k===4||k===7)s.lns([`M${B[0]-70} ${B[1]+6}L${B[0]-108} ${B[1]-10}`,`M${B[0]-58} ${B[1]-18}L${B[0]-86} ${B[1]-44}`,`M${B[0]+70} ${B[1]+6}L${B[0]+108} ${B[1]-10}`,`M${B[0]+58} ${B[1]-18}L${B[0]+86} ${B[1]-44}`],{w:2,i:.05,o:.6});
- marks(s,{x:1500,y:888,keys:[k+1],on:0,end:k===8?1:0,chart:0})}
-// хронометраж: [кат, рисунок, кадров при 24 к/с]
-const X=[[1,0,14],[1,1,7],[1,2,12],[1,3,9],[2,0,40],[2,1,6],[2,2,4],[2,3,3],[2,4,4],[3,0,5],[3,1,3],[3,2,3],[3,3,13],[4,0,2],[4,1,2],[4,2,3],[4,3,3],[4,4,4],[4,5,5],[5,0,3],[5,1,4],[5,2,3],[5,3,4],[5,4,3],[5,5,4],[5,6,3],[5,7,4],[5,8,3],[5,9,4],[5,10,3],[5,11,12],[6,0,8],[6,1,3],[6,2,5],[6,3,3],[6,4,5],[6,5,3],[6,6,5],[6,7,4],[6,8,3],[6,9,10],[7,0,3],[7,1,3],[7,2,4],[7,3,2],[7,4,3],[7,5,4],[7,6,2],[7,7,3],[7,8,40]];
-const CUT={1:cut1,2:cut2,3:cut3,4:cut4,5:cut5,6:cut6,7:cut7};
+const FPS=24;
+function kf(t,K){if(t<=K[0][0])return{...K[0][1]};let o={...K[0][1]};for(let i=1;i<K.length;i++){const a={...o},b={...o,...K[i][1]};if(t<K[i][0]){const u=(K[i][2]||sm)((t-K[i-1][0])/(K[i][0]-K[i-1][0]));for(const k in b)o[k]=lerp(a[k],b[k],u);return o}o=b}return o}
+function ik(a,t,l1,l2,sg){let d=V.s(t,a),L=Math.min(l1+l2-.5,Math.max(12,V.l(d)));const n=V.n(d),x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-x*x));return{e:V.a(a,V.a(V.m(n,x),V.m(V.r(n),h*sg))),w:V.a(a,V.m(n,L))}}
+const pose=q=>({by:0,lean:q.lean,head:q.head,R:{t:q.Rt,k:q.Rk,f:q.Rf},L:{t:q.Lt,k:q.Lk,f:q.Lf},aR:{u:q.Ru,e:q.Re},aL:{u:q.Lu,e:q.Le}});
+function man(s,o,S,q,x={}){const J=joints(pose(q),o,S);J.ha=q.head;
+  for(const[a,h]of[['aR','hR'],['aL','hL']])if(x[h]&&x[h][2]>0){const r=ik(J[a].s,x[h],SZ.ua*S,SZ.fa*S,x.es||1),w=x[h][2];J[a].e=V.mix(J[a].e,r.e,w);J[a].w=V.mix(J[a].w,r.w,w)}
+  for(const[a,h]of[['R','fR'],['L','fL']])if(x[h]&&x[h][3]>0){const g=x[h],r=ik(J[a].h,g,SZ.th*S,SZ.sh*S,-1),w=g[3];J[a].k=V.mix(J[a].k,r.e,w);J[a].a=V.mix(J[a].a,r.w,w);J[a].f=lerp(J[a].f,g[2],w)}
+  if(x.hdL)J.aL.hd=x.hdL;if(x.hdR)J.aR.hd=x.hdR;
+  const fl=x.fl||0;drawArm(s,J.aL,S,500,1);drawLeg(s,J.L,S,100,1);if(x.mid)x.mid(J);drawLeg(s,J.R,S,200,0);drawTorso(s,J,S,300,fl);drawHood(s,J,S,340,fl);drawHead2(s,J,S,360,{w:x.w||[0,0],h:x.h||0,fl:x.hf==null?.15:x.hf,...x.face});if(x.pre)x.pre(J);drawArm(s,J.aR,S,560,0);return J}
+const beam=(s,P,id,o={})=>{s.wipe(P);if(o.sh)s.hatch(P,'c',{gap:9,w:6,a:.5,id});for(let i=0;i<P.length;i++)s.ln([P[i],P[(i+1)%P.length]],{w:1.9,ov:3,i:.04,o:.05,id:id+i,...o})};
+const box=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+// ——— 1. Парта
+const A_={G:930,HX:640,S:1.12};
+const DROP=[.35,.8,1.2,1.5,1.75,1.95,2.12,2.27,2.4,2.52,2.63,2.73,2.82,2.9,2.98];
+function cutA(s,t){const{G,HX,S}=A_,hy=G-194*S,top=hy-112*S,dx=HX+92*S,sx=dx+215,D=x=>x;
+  const jolt=DROP.concat([3.3]).reduce((a,d)=>{const u=t-d-.26;return u>0&&u<.3?a+Math.exp(-u*16)*Math.sin(u*60)*(d==3.3?9:2.2):a},0);
+  const head0=[HX+178*S,top-40*S];
+  // ключевые позы
+  const P0={hx:HX,hy,lean:14,head:24,Rt:84,Rk:84,Rf:0,Lt:78,Lk:62,Lf:0,Ru:20,Re:60,Lu:30,Le:50,ar:1,al:1,rx:HX+205*S,ry:top-13*S,lx:HX+246*S,ly:top-9*S};
+  const K=[[0,P0],[1.1,{lean:17,head:27}],[2.1,{lean:24,head:36}],[3.1,{lean:31,head:42}],[3.42,{lean:27,head:20}],[3.72,{lean:52,head:50,rx:HX+300*S,ry:top-12*S,lx:HX+338*S,ly:top-9*S},ei],[3.82,{lean:50,head:46}],[3.95,{lean:52,head:50}],[4.74,{lean:52,head:50}],[4.82,{lean:54,head:54}],[5.02,{lean:44,head:30}],[5.34,{lean:16,head:-12,rx:HX+190*S,lx:HX+236*S}],[5.72,{lean:14,head:-16}],[5.92,{lean:34,head:-6,hx:HX-16,hy:hy+4,ar:1}],
+    [6.12,{lean:30,head:-14,hx:HX+70*S,hy:hy-92*S,Rt:78,Rk:112,Rf:4,Lt:-12,Lk:20,Lf:40,Ru:-30,Re:70,Lu:40,Le:80}],[6.3,{lean:22,head:-12,hx:HX+190*S,hy:top-190*S,Rt:52,Rk:74,Rf:0,Lt:-30,Lk:66,Lf:80,ar:0,al:0,Ru:-60,Re:80,Lu:62,Le:80}],[6.5,{lean:18,head:-12,hx:HX+345*S,hy:top-262*S,Rt:-18,Rk:14,Rf:46,Lt:66,Lk:70,Lf:12,Ru:52,Re:90,Lu:-58,Le:80},x=>x],[6.86,{lean:12,head:-14,hx:HX+720*S,hy:top-330*S,Rt:-38,Rk:48,Rf:70,Lt:76,Lk:36,Lf:-14,Ru:76,Re:50,Lu:-70,Le:60},x=>x],[7.2,{lean:14,hx:HX+1090*S,hy:top-280*S},x=>x]];
+  const q=kf(t,K),br=Math.sin(t*2.6)*(t<5.6?1:0);q.lean+=br*.7;const J0=[q.hx,q.hy+Math.abs(jolt)*.4];
+  const wr=t<3.3?[Math.sin(t*19)*5+((t*34)%46),Math.sin(t*27)*2]:[0,0];
+  // стул
+  const fall=eo(seg(t,6.0,6.5))*-74+(t>6.5?Math.sin((t-6.5)*26)*3*Math.exp(-(t-6.5)*8):0),cr=[HX-66*S,G],rot=p=>{const a=fall*D2,x=p[0]-cr[0],y=p[1]-cr[1];return[cr[0]+x*Math.cos(a)-y*Math.sin(a)-seg(t,5.95,6.3)*40,cr[1]+x*Math.sin(a)+y*Math.cos(a)]},ch=(x,y,w,h,id,o)=>beam(s,box(HX+x*S,G-y*S,w*S,h*S).map(rot),id,o);
+  const cd=s.d;if(t<5.9||t>6.6)s.d=0;ch(48,152,11,152,1000,{sh:1});ch(-52,152,11,152,1010,{sh:1});s.d=cd;
+  // пол
+  const D0=s.d;s.d=0;s.ln([[150,G+2],[700,G],[1300,G+1],[1770,G+3]],{w:1.6,id:990});
+  // дальние ножки парты
+  const dw=380,j=jolt;beam(s,box(dx+26,top+18,13,G-top-18),1020,{sh:1});beam(s,box(dx+dw-54,top+18,13,G-top-18),1025,{sh:1});s.d=t<3.3?D0:t<4.7?1000+Math.floor(D0/6):t>5.36&&t<5.85?2000+Math.floor(D0/4):D0;
+  // стопка
+  const n=6+DROP.filter(d=>t>d+.26).length*2,big=t>3.56,layers=Math.min(46,n+(big?22:0)),th=6.2,fly=t>6.22;const base=top-2+j*.5;
+  const blow=i=>{const u=t-6.22-(layers-i)*.004;return Math.max(0,u)};
+  const drawStack=()=>still(s,()=>{for(let i=0;i<layers;i++){const o=(hash(i*3.1)-.5)*22+(i>26?(i-26)*.9*Math.sin(t*3+.4*i)*.35:0)+(big?Math.sin((t-3.56)*22)*Math.exp(-(t-3.56)*5)*(i/layers)*12:0),y=base-i*th;if(fly&&i>3)continue;const x=sx+o,w=128;s.wipe([[x,y-th],[x+w,y-th],[x+w,y],[x,y]]);if(i%3==1)s.tint([[x,y-th],[x+w*.35,y-th],[x+w*.35,y],[x,y]],'c',.22);s.ln([[x-1,y-th],[x+w*.5,y-th-.8],[x+w+1,y-th]],{w:i==layers-1?2:1.35,dk:i==layers-1?1:.8,ov:1,brk:0,id:1100+i});s.ln([[x,y-th],[x,y]],{w:1.3,brk:0,id:1160+i});s.ln([[x+w,y-th],[x+w,y]],{w:1.3,brk:0,id:1220+i})}});
+  const desk=()=>{drawStack();const dd=s.d;s.d=0;const ty=top+j;beam(s,box(dx-12,ty,dw+24,16),1030);s.ln([[dx+4,ty+30],[dx+dw-10,ty+30]],{w:1.4,id:1036});beam(s,box(dx+4,ty+16,14,G-ty-16),1040);beam(s,box(dx+dw-22,ty+16,14,G-ty-16),1045);
+    // тетрадь
+    if(t<6.1){const nx=dx+42;s.wipe([[nx,ty-6],[nx+112,ty-7],[nx+116,ty],[nx-2,ty]]);s.ln([[nx,ty-6],[nx+56,ty-9],[nx+112,ty-6]],{w:1.6,id:1050});s.ln([[nx-2,ty-1],[nx,ty-6]],{w:1.4,id:1051});s.ln([[nx+112,ty-6],[nx+116,ty-1]],{w:1.4,id:1052})}s.d=dd};
+  const burst=F=>{{for(let i=0;i<26;i++){const u=blow(i*1.6),a=-1.9+hash(i*2.7)*2.3,v=560+620*hash(i*4.1),x=sx+64+Math.cos(a)*v*u+u*380,y=base-i*9+Math.sin(a)*v*u*.8+240*u*u;if(u>0&&(i%3==0)==!!F)sheet(s,x,y,122,158,{rx:u*(4+5*hash(i))+i,ry:u*(3+4*hash(i+.4))+i*.7,rz:u*(2+3*hash(i+.8)),b:.22,bp:u*7+i,id:1700+i*12,txt:TXT(i)})}}};
+  const vault=t>6.0;if(vault)desk();if(fly)burst(0);
+  const sit=1-ss(t,5.85,6.05);
+  const hv=t>5.9?[-.5,.1]:t>4.95&&t<5.3?[-.35,.3]:t>3.42&&t<3.75?[-.1,-.7]:[0,.12+jolt*.05];
+  const sf=1-ss(t,5.9,6.06);const J=man(s,J0,S,q,{fR:t<6.1?[HX+141*S,G-43*S+3,0,sf]:[HX+212*S,top-43*S+2,lerp(0,44,ss(t,6.36,6.56)),ss(t,6.12,6.28)*(1-ss(t,6.52,6.66))],fL:[lerp(HX+176*S,HX-6*S,ss(t,5.68,5.92)),G-43*S-7-20*S*ss(t,5.68,5.92),38*ss(t,5.68,5.92),1-ss(t,6.12,6.24)],hR:[q.rx+wr[0],q.ry+wr[1]+j,q.ar],hL:[q.lx,q.ly+j,q.al],es:1,w:hv,h:t*1.4,hf:t>5.9?1:.12,fl:t>5.9?.8:0,face:{bl:t<3.5?.55:t<4.95?0:1.1,mo:t>5.05?.6:0,br:t>5?3:0},
+    mid:()=>{const cd=s.d;if(t<5.9||t>6.6)s.d=0;ch(-56,170,120,15,1060);ch(-60,330,13,330,1070);ch(44,158,12,158,1080);ch(-52,60,102,10,1090);s.d=cd},
+    pre:J=>{if(!vault){desk();if(t<3.42){const h=J.aR.w;s.ln([[h[0]+26,h[1]-34],[h[0]+16,h[1]-12],[h[0]+4,h[1]+13]],{w:4,i:0,o:.2,id:1097});s.ln([[h[0]+26,h[1]-34],[h[0]+5,h[1]+10]],{w:1.8,k:'g',id:1098})}}}});
+  // падающие листы
+  DROP.forEach((d,i)=>{const u=(t-d)/.26;if(u>-1.2&&u<1){const yy=base-(6+i*2)*th,y=lerp(-80,yy-6,cl((u+1.2)/2.2)**1.5);sheet(s,sx+64+(hash(i)-.5)*24+Math.sin(u*5+i)*10*(1-cl(u)),y,130,170,{rx:1.32+.12*Math.sin(u*6+i),rz:.10*Math.sin(u*4+i*2),b:.07,bp:u*3,id:1300+i*12,txt:0})}});
+  if(t>3.05&&t<3.56){const u=seg(t,3.05,3.56)**2,y=lerp(-160,base-38*th,u);for(let i=0;i<22;i++){const x=sx+(hash(i*5.3)-.5)*20,yy=y-i*th*1.25+66;s.wipe([[x,yy-th],[x+128,yy-th],[x+128,yy],[x,yy]]);s.ln([[x,yy-th],[x+128,yy-th]],{w:1.4,brk:0,id:1500+i});s.ln([[x,yy-th],[x,yy]],{w:1.2,brk:0,id:1530+i});s.ln([[x+128,yy-th],[x+128,yy]],{w:1.2,brk:0,id:1560+i})}}
+  // удар стопки и лба
+  for(const[a,x,y,r]of[[3.56,sx+64,base-40*th*.2,70],[3.72,HX+215*S,top-4,34]]){const u=(t-a)/.28;if(u>0&&u<1)for(let i=0;i<8;i++){const g=Math.PI*(1+(i+.5)/8),r0=r*(1+eo(u)*.9),r1=r0+r*.55*(1-u);s.ln([[x+Math.cos(g)*r0,y+Math.sin(g)*r0*.8],[x+Math.cos(g)*r1,y+Math.sin(g)*r1*.8]],{w:2.2*(1-u*.6),id:1600+i})}}
+  // точка: падает на затылок, на стопку, пружинит и срывается вправо
+  const hd=[HX+168*S,top-86*S],st=[sx+64,base-46*th-13],hop=(a,b,h,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u)-4*h*u*(1-u)];
+  const dp=T=>T<4.3?null:T<4.74?[lerp(hd[0]-50,hd[0],seg(T,4.3,4.74)),lerp(-60,hd[1],seg(T,4.3,4.74)**2)]:T<5.24?hop(hd,st,190,seg(T,4.74,5.24)):T<5.56?hop(st,st,60,seg(T,5.24,5.56)):T<5.7?[st[0],st[1]+4]:hop(st,[2050,300],330,seg(T,5.7,6.5));
+  if(dp(t)&&t<6.5){const p=dp(t),v=V.s(dp(Math.min(6.49,t+.02)),dp(Math.max(4.3,t-.02))||p),sp=V.l(v),near=[4.74,5.24,5.56,5.63].some(a=>Math.abs(t-a)<.035);const tl=[];for(let i=9;i>=0;i--){const z=dp(t-i*.018);if(z)tl.push(z)}dot(s,p,15,near?1.45:1+Math.min(.5,sp/90),near?0:Math.atan2(v[1],v[0]),t>5.7||t<4.74?tl:null)}
+  // листы разлетаются
+  if(fly)burst(1);
+  form(s,{cut:1,time:'7+4'});const ks=[0,.8,1.6,2.4,3.1,3.42,3.72,4.74,5.02,5.34,5.92,6.12,6.3,6.5,6.86];keyNo(s,ks.filter(k=>t>=k).length)}
+// ——— 2. Бег с нижней точки
+function cutB(s,t){const cyc=.60,f=t/cyc+.02,u=t/3.8;const C={pos:[lerp(330,235,sm(u)),lerp(26,42,u),lerp(250,150,sm(u))],at:[lerp(10,30,u),lerp(238,232,u),0],f:lerp(560,500,u),cx:lerp(880,820,u),cy:590+5*Math.sin(f*4*Math.PI),roll:lerp(-6,3,sm(u))};const pr=cam(C);pr.pos=C.pos;
+  // земля: линии разгона и листы, проносящиеся назад
+  const v=760;const G=[];for(let i=0;i<30;i++){const z=-700+hash(i*3.7)*1000,L=1700,x=((hash(i*1.9)*L-v*t)%L+L)%L-1150;if(Math.abs(z)<60)continue;G.push([x,z,i])}
+  for(const[x,z,i]of G){const a=pr([x,0,z]),b=pr([x-150,0,z]);if(a[2]<11.9&&V3.d(V3.s([x,0,z],C.pos),V3.n(V3.s(C.at,C.pos)))>40)s.ln([a,b],{w:Math.min(3,1+a[2]*.4),i:.4,o:.5,m0:0,m1:0,dk:.8,id:2000+i})}
+  const P=[];for(let i=0;i<30;i++){const z=-420+hash(i*5.1)*560,L=1900,x=((hash(i*2.3)*L-v*t*1.0)%L+L)%L-1300,y=8+Math.pow(hash(i*7.7),2)*420+22*Math.sin(t*7+i);P.push([x,y,z,i])}
+  const dirv=V3.n(V3.s(C.at,C.pos)),dep=p=>V3.d(V3.s(p,C.pos),dirv);P.sort((a,b)=>dep(b)-dep(a));const D0=dep([0,250,0]);
+  const S=([x,y,z,i])=>{const q=pr([x,y,z]),d=dep([x,y,z]);if(d<75||q[0]<-500||q[0]>2400)return;sheet(s,q[0],q[1],40*q[2],54*q[2],{rx:t*(3+3*hash(i))+i,ry:t*(2.5+3*hash(i+.3))+i*2,rz:t*2*(hash(i+.6)-.5)+i,b:.22,bp:t*8+i,id:2100+i*12,lw:Math.min(3,1.3+q[2]*.16),pz:40*q[2]*7,txt:TXT(i)})};
+  P.filter(p=>dep(p)>=D0).forEach(S);
+  // точка ведёт за собой
+  const dp=T=>{const z=150+30*Math.sin(T*3),x=250+40*Math.sin(T*4),y=350+62*Math.sin(T*8.4);return pr([x,y,-z])},p=dp(t),tl=[];for(let i=12;i>=0;i--){const a=dp(t-i*.03);tl.push([a[0]-i*i*3.2-i*16,a[1]+i*1.5])}dot(s,p,17,1.12,.2,tl);
+  s.lw=1.05;const R=low(s,f,C,{mo:.35,br:2});s.lw=1;
+  P.filter(p=>dep(p)<D0).forEach(S);
+  form(s,{cut:2,time:'3+20'});keyNo(s,1+Math.floor(f*4)%24)}
+// ——— 3. По листам‑дням
+const DAY=['ПН','ВТ','СР','ЧТ','ПТ','СБ'];
+function cutC(s,t){const S=.92,step=.46,gap=430,f0=.0,k=t/step,f=k/2,GY=880,cam0=k*gap-560;const Y=i=>GY-46*Math.sin(i*1.3)-i*22,X=i=>i*gap;const i0=Math.floor(k),u=k-i0;
+  const base=lerp(Y(i0),Y(i0+1),sm(u)),lift=4*62*u*(1-u);const P=runPose(f);
+  // фон: скорость
+  for(let i=0;i<16;i++){const L=2600,x=((hash(i*2.1)*L-cam0*(.5+.5*hash(i)))%L+L)%L-300,y=190+hash(i*6.3)*640;s.ln([[x,y],[x+130+160*hash(i+.5),y-6]],{w:1.4,i:.4,o:.6,m0:0,m1:0,dk:.55,id:2500+i})}
+  for(let i=0;i<9;i++){const L=2700,x=((hash(i*8.7)*L-cam0*.62)%L+L)%L-350,y=200+hash(i*3.9)*420;sheet(s,x,y,56,74,{rx:t*2+i,ry:t*1.6+i*2,rz:i,b:.2,bp:t*5+i,id:2530+i*12,lw:1.2,txt:TXT(i+3)})}
+  const draw=i=>{const du=k-i,dip=du>0?46*Math.exp(-du*2.6)*Math.sin(Math.min(1,du*3.2)*Math.PI*.9)+du*10:0,wob=du>0?.5*Math.exp(-du*2.2)*Math.sin(du*9):.05*Math.sin(t*3+i),x=X(i)-cam0+18,y=Y(i)+dip+6;if(x<-320||x>2250||i>6)return;const q=sheet(s,x,y,330,250,{rx:1.13+wob*.3,ry:0,rz:-.05+.02*Math.sin(t*2+i)+wob*.05,b:.06+wob*.10,bp:.2,id:2700+i*14,txt:0,lw:2.1,pz:1100});
+    const m=(u,v)=>q.g(u,v);if(i<0||i>6){}else if(i<6){hand(s,DAY[i],(a,b)=>m(.08+a*.17,.12+b*.34),1,{id:2800+i*10,w:2.4});for(let j=0;j<3;j++)s.ln([m(.48,.2+j*.15),m(.66,.2+j*.15),m(.86-.1*j,.2+j*.15)],{w:1.4,dk:.6,tr:1.5,id:2870+i*3+j});if(du>.35)s.ln([m(.50,.52),m(.55,.70),m(.61,.92),m(.72,.52),m(.86,.12),m(.99,-.16)],{raw:1,k:'r',w:5,i:.12,o:.25,brk:0,tr:1.6,part:seg(du,.35,.7),id:2890+i})}
+    else{hand(s,'ЭКЗАМЕН',(a,b)=>m(.09+a*.118,.3+b*.36),1,{id:2920,w:2.6})}};
+  for(let i=-1;i<9;i++)draw(i);
+  const hx=k*gap-cam0,hy=base-lift-300*S+58-P.by*S*0;const fl=.5+.5*Math.sin(f*4*Math.PI-1);
+  const dp=T=>{const kk=T/step;return[hx+300+40*Math.sin(kk*1.7),base-330-150*Math.abs(Math.sin(kk*Math.PI*.5+.4))]},p=dp(t),tl=[];for(let i=12;i>=0;i--){const a=dp(t-i*.026);tl.push([a[0]-i*21,a[1]+i*2])}dot(s,p,16,1.15,-.1,tl);
+  runner(s,[hx,base-lift-286*S],S,f+.02,{mo:.3});
+  form(s,{cut:3,time:'2+23'});keyNo(s,1+Math.floor(f*8)%30)}
+// ——— 4. Прыжок
+function cutD(s,t){const S=1.12,T=2.5,u=t/T;const K=[[0,{hx:520,hy:900,lean:34,head:10,Rt:70,Rk:100,Rf:6,Lt:30,Lk:88,Lf:20,Lu:-70,Le:40,Ru:-60,Re:40}],[.28,{hx:640,hy:760,lean:14,head:-14,Rt:-20,Rk:10,Rf:60,Lt:72,Lk:88,Lf:20,Lu:120,Le:36,Ru:-20,Re:60},ei],[.8,{hx:830,hy:560,lean:4,head:-26,Rt:-40,Rk:34,Rf:84,Lt:62,Lk:98,Lf:46,Lu:152,Le:18,Ru:-40,Re:40},eo],[1.6,{hx:930,hy:530,lean:-4,head:-30,Rt:-46,Rk:56,Rf:96,Lt:48,Lk:88,Lf:50,Lu:160,Le:14,Ru:-52,Re:34}],[2.1,{hx:1010,hy:580,lean:8,head:-10,Rt:-6,Rk:40,Rf:50,Lt:44,Lk:60,Lf:20,Lu:128,Le:30,Ru:-70,Re:30}],[2.5,{hx:1080,hy:800,lean:14,head:6,Rt:14,Rk:26,Rf:16,Lt:34,Lk:40,Lf:4,Lu:100,Le:40,Ru:-90,Re:30},ei]];
+  const q=kf(t,K),z=lerp(1,.9,ss(t,.2,1)),vy=(kf(t+.03,K).hy-kf(t-.03,K).hy)/.06;const ap=ss(t,.3,1)*(1-ss(t,1.9,2.4));
+  // вихрь листов
+  const Sh=[];for(let i=0;i<30;i++){const a=i*2.4+t*(2.6-1.6*ap)+hash(i),r=330+420*hash(i*3.3),y=950-((hash(i*1.7)*1500+t*560*(1-.45*ap))%1500)+140,d=Math.sin(a);Sh.push([q.hx+Math.cos(a)*r*1.25,y+d*60,d,i])}Sh.sort((a,b)=>a[2]-b[2]);
+  const dS=([x,y,d,i])=>{const k=.75+.5*(d*.5+.5);sheet(s,x,y,(80+40*hash(i*6.1))*k,(104+52*hash(i*6.1))*k,{rx:t*(1.6+2*hash(i))+i,ry:t*(1.3+2*hash(i+.2))+i*1.3,rz:t*(hash(i+.7)-.5)+i,b:.22,bp:t*5+i,id:3300+i*12,lw:1.2+.7*k,txt:TXT(i)})};
+  for(let i=0;i<14;i++){const x=180+hash(i*4.4)*1560,y=((hash(i*2.2)*1200+t*900*(vy<0?1:-.6))%1200+1200)%1200-60;s.ln([[x,y],[x+2,y+120+100*hash(i)]],{w:1.5,i:.4,o:.6,m0:0,m1:0,dk:.6*(1-ap*.8),id:3250+i})}
+  const fr=p=>p[2]>=0&&Math.abs(p[0]-q.hx-20)>215;Sh.filter(p=>!fr(p)).forEach(dS);
+  const J=joints(pose(q),[q.hx,q.hy],S),tip=V.a(J.aL.w,V.m(V.n(V.s(J.aL.w,J.aL.e)),33*S));const got=t>=1.2,ball=p=>dot(s,p,16,1.05,0,null);
+  man(s,[q.hx,q.hy],S,q,{w:[-.25*(1-ap)-.1,vy<0?.75*cl(-vy/600):-1.0*cl(vy/500)],hdL:{u:got?lerp(.75,.12,ss(t,1.2,1.34)):.9,s:1,ball:got?ball:null},h:t*.8,hf:.7,fl:cl(-vy/500)*.4+.3+ap*.3,face:{mo:.7,br:3,bl:1.1}});
+  const dp=T=>{const e=ss(T,.2,1.25);return V.mix([1120+90*Math.sin(T*3),240-40*Math.cos(T*4)],tip,e)},p=dp(t),tl=[];if(t<1.15)for(let i=12;i>=0;i--){const a=dp(Math.max(0,t-i*.03));tl.push([a[0]-i*4,a[1]+i*i*1.1])}
+  if(t>1.2&&t<1.6){const v=seg(t,1.2,1.6);for(let i=0;i<9;i++){const a=i/9*6.283+.3,r=26+34*eo(v),e=r+24*(1-v);s.ln([[p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r],[p[0]+Math.cos(a)*e,p[1]+Math.sin(a)*e]],{k:'r',w:2.4*(1-v*.7),id:3700+i})}}
+  if(!got)dot(s,p,16,1.05,0,tl.length?tl:null);
+  Sh.filter(fr).forEach(dS);form(s,{cut:4,time:'2+12'});keyNo(s,K.filter(k=>t>=k[0]).length+Math.floor(t*2))}
+// ——— 5. Приземление и слово
+function cutE(s,t){const G=905,S=.9,X=400;const K=[[0,{hx:X-46,hy:-140,lean:16,head:4,Rt:20,Rk:30,Rf:10,Lt:36,Lk:44,Lf:4,Lu:120,Le:30,Ru:-90,Re:30}],[.32,{hx:X,hy:G-262*S,lean:18,head:6,Rt:16,Rk:24,Rf:0,Lt:34,Lk:42,Lf:0},x=>x*x*.4+x*.6],[.44,{hy:G-128*S,lean:52,head:-8,Rt:88,Rk:122,Rf:0,Lt:52,Lk:112,Lf:34,Lu:46,Le:40,Ru:-70,Re:30},eo],[.8,{hy:G-134*S,lean:46,head:-14}],[1.35,{hy:G-329*S,hx:X+6,lean:5,head:-4,Rt:7,Rk:9,Rf:0,Lt:-7,Lk:5,Lf:0,Lu:12,Le:28,Ru:-4,Re:22}],[1.55,{hy:G-327*S,lean:6}],[1.75,{lean:-3,head:-10,Lu:-46,Le:30}],[1.98,{lean:12,head:-4,Lu:128,Le:16},ei],[2.4,{lean:5,Lu:60,Le:30}],[2.9,{Lu:1,Le:15,head:-8,lean:3}],[5,{}]];
+  const q=kf(t,K);if(t>2.4){q.lean+=.6*Math.sin((t-2.4)*2.4);q.head+=1.2*Math.sin((t-2.4)*2.1)}
+  const jk=t>.36?Math.exp(-(t-.36)*9)*Math.sin((t-.36)*55)*9:0;
+  still(s,()=>s.ln([[150,G+3],[620,G+1],[1200,G+2],[1770,G+4]],{w:1.7,id:3900}));
+  // слово: контуры букв рисуются следом за точкой
+  const k=.8,LX=684,LY=G-12,L=(p)=>[LX+p[0]*k,LY+p[1]*k];
+  const land=[2.42,2.62,2.80,2.97,3.13],WX=LOGO_B.map(b=>L([(b[0]+b[2])/2,b[1]])),DR=39,end=L([LOGOW+44,-DR]);
+  LOGO_P.forEach((g,i)=>{const a=land[i]-.12,p=seg(t,a,a+.62);if(p<=0)return;const sq=t>land[i]?Math.exp(-(t-land[i])*7)*Math.cos((t-land[i])*26)*.07:0,b=LOGO_B[i],m=P=>P.map(([x,y])=>L([x+(x-(b[0]+b[2])/2)*sq,y*(1-sq)]));
+    g.forEach((c,j)=>{const P=m(c);if(j==0&&p>=1)0;s.ln([...P,P[0]],{raw:1,w:3,i:.02,o:.04,tr:1.1,part:eo(p),id:4000+i*20+j});});
+    const f=ss(t,a+.42,a+.8);if(f>0){const cc=s.c,pt=(dx,dy)=>g.forEach(c=>{m(c).forEach((q,n)=>cc[n?'lineTo':'moveTo'](q[0]+dx,q[1]+dy));cc.closePath()});const x0=L([b[0],0])[0]-9,x1=L([b[2],0])[0]+9,y0=L([0,b[1]])[1]-9,y1=L([0,b[3]])[1]+9,X1=lerp(x0,x1,f);cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0-40,y0-40,x1-x0+80,y1-y0+80);pt(-15,-9);cc.clip('evenodd');s.hatch([[x0,y0],[X1,y0],[X1,y1],[x0,y1]],'c',{ang:-60,gap:9,w:7,a:.7,id:4200+i*40});cc.restore();cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0,y0,X1-x0,y1-y0);cc.clip();g.forEach((c,j)=>s.ln([...m(c),m(c)[0]].map(p=>[p[0]-15,p[1]-9]),{raw:1,k:'b',w:1.7,i:.02,o:.02,brk:0,id:4300+i*20+j}));s.c.restore()}});
+  // пыль
+  if(t>.36)for(let i=0;i<12;i++){const u=(t-.36-.02*(i%3))/.95;if(u<=0||u>1)continue;const d=i%2?1:-1,h=hash(i*2.9),x=X+20+d*(40+(170+220*h)*eo(u)),y=G-10-(20+60*h)*eo(u)*u-8*h;puff(s,x,y,(16+34*h)*(.5+.9*eo(u)),1-u,3920+i*9)}
+  if(t>.36&&t<.7){const u=seg(t,.36,.7);for(let i=0;i<9;i++){const a=Math.PI*(1+(i+.5)/9),r=120+150*eo(u),e=r+90*(1-u);s.ln([[X+20+Math.cos(a)*r*1.4,G-6+Math.sin(a)*r*.62],[X+20+Math.cos(a)*e*1.4,G-6+Math.sin(a)*e*.62]],{w:2.4*(1-.6*u),id:3980+i})}}
+  const vy=t<.36?1:0,cr=ss(t,.3,.44)*(1-ss(t,.85,1.3)),gw=ss(t,.26,.33),hu=t<1.96?.12:t<2.3?lerp(.12,.95,ss(t,1.96,2.02)):lerp(.95,.16,ss(t,2.3,2.9));s.d=t>3.0?500+Math.floor(s.d/4):s.d;const J=man(s,[q.hx,q.hy+(t>.36&&t<.8?0:0)],S,q,{fR:[X+22*S,G-43*S+3,0,gw],fL:[X+lerp(4,-58,cr)*S,G-43*S-6-22*S*cr,46*cr,gw],hdL:{u:hu,s:1,ball:t<2?p=>dot(s,p,14,1,0,null):null},w:vy?[-.05,-1]:t<.75?[.05,.9*Math.exp(-(t-.36)*6)]:[-.12*Math.sin(t*1.7)-.05,.05],h:t*.5,hf:vy?.8:.18,fl:vy?.7:.05*Math.sin(t*2)+.05,face:{mo:t>1.95&&t<2.9?.4:0,br:1,bl:(t>3.5&&t<3.62)?.1:1}});
+  // точка из руки по буквам в конец слова
+  const hop=(a,b,h,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u)-4*h*u*(1-u)],hw=V.a(J.aL.w,V.m(V.n(V.s(J.aL.w,J.aL.e)),33*S));const R=DR*k;
+  const relJ=joints(pose(kf(2.0,K)),[kf(2.0,K).hx,kf(2.0,K).hy],S),rel=V.a(relJ.aL.w,V.m(V.n(V.s(relJ.aL.w,relJ.aL.e)),36*S));
+  const pts=[[2.0,rel],...land.map((a,i)=>[a,[WX[i][0],WX[i][1]-R*.8]]),[3.42,end]];const dp=T=>{if(T<2.0)return null;for(let i=1;i<pts.length;i++)if(T<pts[i][0]){const a=pts[i-1],b=pts[i];return hop(a[1],b[1],i==1?120:i==pts.length-1?150:64,seg(T,a[0],b[0]))}const v=T-3.42;return[end[0],end[1]-Math.abs(Math.sin(Math.min(v,.5)/.5*Math.PI*2))*26*Math.exp(-v*7)]};
+  let p=t<2.0?hw:dp(t),r=t<2?14:lerp(14,R,ss(t,2.0,3.3));const v=t>2?V.s(dp(t+.015),dp(Math.max(2,t-.015))):[0,0],hit=pts.slice(1).some(a=>Math.abs(t-a[0])<.03),tl=[];if(t>2.02&&t<3.4)for(let i=8;i>=0;i--){const z=dp(Math.max(2.0,t-i*.016));tl.push(z)}
+  if(t>=2.0)dot(s,p,r,hit?1.35:1+Math.min(.28,V.l(v)/160),hit?0:Math.atan2(v[1],v[0]),tl.length>3?tl:null);
+  if(t>3.42&&t<3.8){const u=seg(t,3.42,3.8);for(let i=0;i<7;i++){const a=-.2-i/6*2.7,r0=R*1.5+30*eo(u),r1=r0+26*(1-u);s.ln([[end[0]+Math.cos(a)*r0,end[1]+Math.sin(a)*r0],[end[0]+Math.cos(a)*r1,end[1]+Math.sin(a)*r1]],{k:'r',w:2.6*(1-.6*u),id:3990+i})}}
+  form(s,{cut:5,time:'5+0'});keyNo(s,K.filter(k=>t>=k[0]).length+land.filter(a=>t>=a).length)}
+const CUTS=[[cutA,4.58],[cutH,1.75],[cutA,2.09,5.01],[cutB,3.8],[cutC,2.96],[cutD,2.5],[cutE,5.4]];
