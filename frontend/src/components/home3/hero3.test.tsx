@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import indexHtml from '../../../index.html?raw';
 import themeInit from '../../../public/theme-init.js?raw';
 import HeroTop from './HeroTop';
-import { LANDING_ORAL, STAND_RUN } from '../../lib/footage';
-import { TILES, bind } from './copy3';
+import { LANDING_FILM_END, LANDING_FILM_PHONE, LANDING_FILM_WIDE, LANDING_ORAL, STAND_RUN } from '../../lib/footage';
+import { FILM, HEADLINE, TILES, bind } from './copy3';
 
 interface NodeFs {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -64,6 +64,21 @@ describe('the static first screen (index.html #static-hero)', () => {
     expect(proj).not.toContain('loading="lazy"');
     expect(html).not.toMatch(/<video|h3-reel/);
     expect(indexHtml).not.toMatch(/reel/i);
+  });
+
+  it('opens on the film’s first drawing at the film’s own size, the last one with reduced motion, the headline in view', async () => {
+    const html = staticHero();
+    const film = html.match(/<div class="h3-film">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    expect(film).toContain(`<source media="(prefers-reduced-motion: reduce)" srcSet="${LANDING_FILM_END}"/>`);
+    expect(film).toContain(`<source media="(max-width: 640px)" srcSet="${LANDING_FILM_PHONE.poster}"/>`);
+    expect(film.indexOf('reduced-motion')).toBeLessThan(film.indexOf('max-width'));
+    expect(film).toContain(`src="${LANDING_FILM_WIDE.poster}" alt="${FILM.alt}" width="${LANDING_FILM_WIDE.width}" height="${LANDING_FILM_WIDE.height}"`);
+    expect(html).toContain(`class="h3-h1">${bind(HEADLINE)}</h1>`);
+    expect(await heroCss()).not.toMatch(/clip-path/);
+    // where the page asks for the last drawing, it is the only picture
+    const end = renderToStaticMarkup(<HeroTop filmEnd />);
+    expect(end).toContain(`src="${LANDING_FILM_END}"`);
+    expect(end).not.toContain('<source');
   });
 
   it('has no shadow, blur or backdrop filter in the first screen’s styles', async () => {

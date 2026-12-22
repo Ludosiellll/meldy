@@ -234,12 +234,15 @@ interface NetworkInformationLike {
   effectiveType?: string;
 }
 
-function mayFetchAhead(): boolean {
-  if (import.meta.env.MODE === 'test') return false;
+/** The visitor saves data or is on a 2G line (Chrome and Android say so; elsewhere false). */
+export function onThinConnection(): boolean {
+  if (typeof navigator === 'undefined') return false;
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
-  if (connection?.saveData) return false;
-  if (connection?.effectiveType && /(^|-)2g$/.test(connection.effectiveType)) return false;
-  return true;
+  return Boolean(connection?.saveData) || /(^|-)2g$/.test(connection?.effectiveType ?? '');
+}
+
+function mayFetchAhead(): boolean {
+  return import.meta.env.MODE !== 'test' && !onThinConnection();
 }
 
 /**

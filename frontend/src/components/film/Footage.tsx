@@ -18,6 +18,8 @@ export interface FootageProps {
   /** What shows around the frame (any CSS background): the footage's own backdrop by default. */
   background?: string;
   className?: string;
+  /** Plays to its end once and stays on the last frame, also when the player comes back on screen. A loop by default. */
+  once?: boolean;
   /** The video has its first frame (it may be sought now). */
   onReady?: (video: HTMLVideoElement) => void;
 }
@@ -62,7 +64,7 @@ function forward<T>(ref: ForwardedRef<T>, value: T | null) {
  * `currentTime` itself with `play={false}`.
  */
 const Footage = forwardRef<HTMLVideoElement, FootageProps>(function Footage(
-  { footage, play = true, still, fit = 'contain', background, className, onReady },
+  { footage, play = true, still, fit = 'contain', background, className, once = false, onReady },
   ref,
 ) {
   const box = useRef<HTMLDivElement>(null);
@@ -120,13 +122,15 @@ const Footage = forwardRef<HTMLVideoElement, FootageProps>(function Footage(
   useEffect(() => {
     if (!video) return;
     if (running) {
+      // play() would start an ended film again.
+      if (once && video.ended) return;
       const started = video.play();
       // Refused (a power saver, a browser that will not start a video by itself): the poster stays.
       if (started && typeof started.catch === 'function') started.catch(() => undefined);
     } else if (!video.paused) {
       video.pause();
     }
-  }, [video, running]);
+  }, [video, running, once]);
 
   const showVideo = !posterOnly && !broken && url !== null;
   const shown = showVideo && video !== null && shownOn === video;
@@ -160,7 +164,7 @@ const Footage = forwardRef<HTMLVideoElement, FootageProps>(function Footage(
           width={footage.width}
           height={footage.height}
           muted
-          loop
+          loop={!once}
           playsInline
           preload="auto"
           onLoadedData={(event) => onReady?.(event.currentTarget)}

@@ -205,4 +205,21 @@ describe('Footage', () => {
     fireEvent.seeked(ref.current!);
     expect(root()).toHaveAttribute('data-shown', '');
   });
+
+  it('with `once` plays to its end and stays there, also when it comes back on screen', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    render(<Footage footage={footage()} once />);
+    show('300px', true);
+    show('0px', true);
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+    const el = video()!;
+    expect(el.loop).toBe(false);
+    show('0px', false);
+    show('0px', true);
+    expect(play).toHaveBeenCalledTimes(2); // left in the middle: it goes on
+    Object.defineProperty(el, 'ended', { configurable: true, value: true });
+    show('0px', false);
+    show('0px', true);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
 });

@@ -4,6 +4,21 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-22 — Release 61.2: the drawn film at the top of the landing (from the commit of this entry)
+
+- **Why**: the owner, 22.12: «Поставить ролик на сайт» (the film in the manner of an animator's key drawings, `deck/genga`).
+- **What**:
+  - **The first screen** of `/`: the film (23 s, 554 drawings, no sound), under it the headline, now in view, with
+    «Попробовать на примере» and «Пройти тест без входа»; the two doors stand below, unchanged. On a phone the links
+    «Я учусь» and «Я преподаю» stand under the headline, as they stood above the doors.
+  - The film plays once and stays on «Meldy.». One round button stops it, lets it go on and shows it again. With reduced
+    motion, on a 2G line or with data saving, the last drawing stands and the film is fetched only when asked for.
+  - 1.8 MB for a computer, 0.97 MB for a phone, fetched after the page's own load event; before that its first drawing
+    (18 and 12 KB) is in the page as HTML.
+  - In the film, the run seen from the ground: the hood's collar and cords are drawn; the line across the chest is gone.
+- **Checks**: the full Vitest run (7608), the type check, the build; the built page in Chrome at 360, 390, 768, 1024,
+  1532 and 1920 px, light and dark, with reduced motion, to the film's end.
+
 ## 2026-12-22 — Release 61.1: to a question by its number in the studio, quicker first pages (from the commit of this entry)
 
 - **Why**: the owner, 22.12, after release 61: «продолжай дальше». The screens the first pass had not reached were opened

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { LANDING_ORAL, STAND_RUN } from '../../lib/footage';
-import { CTA, DOORS, HEADLINE, NAV, SAMPLE_TEST_URL, TILES, bind } from './copy3';
+import { LANDING_FILM_END, LANDING_FILM_PHONE, LANDING_FILM_WIDE, LANDING_ORAL, STAND_RUN } from '../../lib/footage';
+import { CTA, DOORS, FILM, HEADLINE, NAV, SAMPLE_TEST_URL, TILES, bind } from './copy3';
 
 export function ArrowIcon() {
   return (
@@ -10,21 +10,34 @@ export function ArrowIcon() {
   );
 }
 
+interface HeroTopProps {
+  film?: ReactNode;
+  filmEnd?: boolean;
+  oral?: ReactNode;
+  game?: ReactNode;
+  step?: number;
+  children?: ReactNode;
+}
+
 /**
- * The landing's first screen: the top line, then two doors of one size (advice at the final of 20.11; owner, 21.11) —
+ * The landing's first screen: the top line, the drawn film (owner, 22.12) with the headline and two pills right under
+ * it, then two doors of one size (advice at the final of 20.11; owner, 21.11) —
  * «Я учусь» with a phone answering a ticket aloud, «Я преподаю» with the game on the projector. Each door says who it
  * is for, what they come to do and three things they get, and has one pill and one link. On a phone the doors stand
  * one under the other, and two short links above them lead to each, so a teacher sees theirs without scrolling.
  *
  * index.html carries the same markup as plain HTML (#static-hero, painted before any script; hero3.test.tsx compares
- * the two), so it is links, text and the two posters only: each poster is an <img> with its size, and the page lays
- * its video over it (`oral`, `game`, after the window's load event) once it has taken the static screen's place. The
+ * the two), so it is links, text and the posters only: each poster is an <img> with its size, and the page lays
+ * its video over it (`film`, `oral`, `game`, after the window's load event) once it has taken the static screen's place. The
  * page turns the links into the app's navigation by one click handler on its root.
+ *
+ * The film's picture is its first drawing, so the film starts from what is seen; with reduced motion, and where the
+ * page says so (`filmEnd`), it is the last one, with the name.
  *
  * The phone (owner 19.11): under it the step it plays now — its number and its name, with the four steps as dots. All
  * four names are in the page (a list); the one that plays is shown (`step`; the static screen shows the first).
  */
-export default function HeroTop({ oral, game, step = 0, children }: { oral?: ReactNode; game?: ReactNode; step?: number; children?: ReactNode }) {
+export default function HeroTop({ film, filmEnd = false, oral, game, step = 0, children }: HeroTopProps) {
   return (
     <>
       <header className="h3-nav">
@@ -51,9 +64,48 @@ export default function HeroTop({ oral, game, step = 0, children }: { oral?: Rea
       </header>
       <main>
         <section className="h3-wrap h3-hero" aria-labelledby="h3-title">
-          <h1 id="h3-title" className="h3-h1">
-            {bind(HEADLINE)}
-          </h1>
+          <div className="h3-top">
+            <div className="h3-film">
+              <picture>
+                {filmEnd ? null : (
+                  <>
+                    <source media="(prefers-reduced-motion: reduce)" srcSet={LANDING_FILM_END} />
+                    <source media="(max-width: 640px)" srcSet={LANDING_FILM_PHONE.poster} />
+                  </>
+                )}
+                <img
+                  className="h3-film-poster"
+                  src={filmEnd ? LANDING_FILM_END : LANDING_FILM_WIDE.poster}
+                  alt={FILM.alt}
+                  width={LANDING_FILM_WIDE.width}
+                  height={LANDING_FILM_WIDE.height}
+                  decoding="async"
+                />
+              </picture>
+              {film}
+            </div>
+            <div className="h3-top-row">
+              <h1 id="h3-title" className="h3-h1">
+                {bind(HEADLINE)}
+              </h1>
+              {/* On a phone the two short links to the doors stand here instead, the doors' own pills being on the same
+                screen (hero3.css). */}
+              <div className="h3-acts">
+                <a className="h3-pill h3-pill--blue" href="/try">
+                  {CTA.example}
+                  <i>
+                    <ArrowIcon />
+                  </i>
+                </a>
+                <a className="h3-pill h3-pill--white" href={SAMPLE_TEST_URL}>
+                  {CTA.test}
+                  <i>
+                    <ArrowIcon />
+                  </i>
+                </a>
+              </div>
+            </div>
+          </div>
           {/* A phone's way to each door (hero3.css shows it there only). */}
           <p className="h3-jump">
             <a href="#door-student">{DOORS.student.who}</a>

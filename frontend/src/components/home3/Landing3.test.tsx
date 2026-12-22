@@ -3,9 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Landing3, { PHONE_QUERY } from './Landing3';
 import { BUILD_URL } from './Builder';
-import { BUILDER_SECTION, CTA, DOORS, FINAL, GAME_SECTION, HEADLINE, NAV, SAMPLE_TEST_URL, TILES, bind } from './copy3';
+import { BUILDER_SECTION, CTA, DOORS, FILM, FINAL, GAME_SECTION, HEADLINE, NAV, SAMPLE_TEST_URL, TILES, bind } from './copy3';
 import { GAME_ALT, GAME_URL } from './Sections';
-import { LANDING_EXAM_PHONE, LANDING_EXAM_WIDE, LANDING_LECTURE_PHONE, LANDING_LECTURE_WIDE, LANDING_ORAL, STAND_RUN, STAND_RUN_PHONE } from '../../lib/footage';
+import { LANDING_FILM_END, LANDING_FILM_WIDE, LANDING_EXAM_PHONE, LANDING_EXAM_WIDE, LANDING_LECTURE_PHONE, LANDING_LECTURE_WIDE, LANDING_ORAL, STAND_RUN, STAND_RUN_PHONE } from '../../lib/footage';
 import { returnToFromSearch } from '../../lib/returnTo';
 
 interface NodeFs {
@@ -122,6 +122,29 @@ describe('the landing «D — Плитки»', () => {
     ]);
   });
 
+  it('has the drawn film above the doors, with the example and the sample test right under it (owner, 22.12)', () => {
+    renderLanding();
+    const top = document.querySelector('.h3-top') as HTMLElement;
+    expect(top.compareDocumentPosition(document.getElementById('door-student')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(top).getByRole('img', { name: FILM.alt })).toHaveAttribute('src', LANDING_FILM_WIDE.poster);
+    expect(within(top).getByRole('heading', { level: 1 })).toHaveTextContent(HEADLINE);
+    expect(within(top).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [CTA.example, '/try'],
+      [CTA.test, SAMPLE_TEST_URL],
+    ]);
+    expect(top.querySelector('.fo-poster')).toHaveAttribute('src', LANDING_FILM_WIDE.poster);
+  });
+
+  it('on a thin connection shows the film’s last drawing and fetches the film only when asked', () => {
+    vi.stubGlobal('navigator', Object.create(navigator, { connection: { value: { saveData: true } } }));
+    renderLanding();
+    const top = document.querySelector('.h3-top') as HTMLElement;
+    expect(within(top).getByRole('img', { name: FILM.alt })).toHaveAttribute('src', LANDING_FILM_END);
+    expect(top.querySelector('.fo')).toBeNull();
+    fireEvent.click(within(top).getByRole('button', { name: FILM.watch }));
+    expect(top.querySelector('.fo')).not.toBeNull();
+  });
+
   it('takes the static first screen’s place and unhides the app', () => {
     const shell = document.createElement('div');
     shell.id = 'static-hero';
@@ -134,7 +157,7 @@ describe('the landing «D — Плитки»', () => {
   it('follows its inner links through the router', () => {
     renderLanding();
     const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    fireEvent.click(within(hero).getByRole('link', { name: CTA.example }));
+    fireEvent.click(within(hero).getAllByRole('link', { name: CTA.example })[0]);
     expect(screen.getByText('Адрес: /try')).toBeInTheDocument();
   });
 

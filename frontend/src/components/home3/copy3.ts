@@ -40,6 +40,15 @@ export const NAV = [
   { id: 'teacher', label: 'Преподавателям' },
 ] as const;
 
+/** The drawn film at the top: what it shows, for who does not see it, and the names of its one button. */
+export const FILM = {
+  alt: 'Рисованный ролик. Студент засыпает над стопкой конспектов, просыпается и бежит за жёлтой точкой по дням недели до экзамена. Он ловит точку, и она встаёт в конец слова «Meldy.».',
+  watch: 'Посмотреть ролик',
+  stop: 'Остановить ролик',
+  go: 'Продолжить ролик',
+  again: 'Посмотреть ролик ещё раз',
+} as const;
+
 /**
  * The first screen's two doors (owner, 21.11: «делай как лучше всего» of the three sketches; the one with two equal
  * doors). Who it is for, what they come to do, three things they get, one thing to press. A teacher reads their door

@@ -54,7 +54,7 @@ function low(s,f,C,o={}){ // f фаза, C камера
   const da=(q,id,far)=>{const j=J2(q);drawArm(s,j,j.e[2],id,far,[24*j.s[2],20*j.e[2],18*j.w[2]])};
   const lw=s.lw;const dR=pr(R.a)[2],dL=pr(L.a)[2];
   s.lw=.8;da(aL,500,1);s.lw=1;dl(L,100,1);const fl=.5+.5*Math.sin(f*4*Math.PI-1);
-  const upper=()=>{s.lw=.8;drawTorso(s,Jt,St*.98,300,fl);drawHood(s,Jt,t[2],340,fl);drawHead2(s,Jt,t[2]*.98,360,{w:[-.6,-.1-.2*fl],h:f,...o});da(aR,560,0);s.lw=1};
+  const upper=()=>{s.lw=.8;drawTorso(s,Jt,St*.98,300,fl);drawHood(s,Jt,t[2],340,fl,1);drawHead2(s,Jt,t[2]*.98,360,{w:[-.6,-.1-.2*fl],h:f,...o});collar(s,Jt,t[2]*.98,460,Math.sin(f*4*Math.PI));da(aR,560,0);s.lw=1};
   const front=dR>St*1.05;if(front){upper();dl(R,200,0)}else{dl(R,200,0);upper()}s.lw=lw;return{pr,R,L,hip}}
 function sock(s,q3,pr,id,far){const d=V3.n(V3.s(q3.a,q3.k)),e=V3.n(V3.x(d,[0,0,1])),R=(o,r)=>{const P=[];for(let i=0;i<14;i++){const t=i/14*6.2832;P.push(pr(V3.a(V3.a(q3.a,V3.m(d,o)),V3.a(V3.m([0,0,1],r*Math.cos(t)),V3.m(e,r*Math.sin(t))))))}return P};const a=R(-14,17),b=R(20,16),h=hull([...a,...b]);s.wipe(h);if(far)s.hatch(h,'c',{gap:12,w:8,a:.6,id});inkLoop(s,resamp([...h,h[0]].map(p=>[p[0],p[1]]),4),{w:1.9,id:id+1})}
 function shA(){}

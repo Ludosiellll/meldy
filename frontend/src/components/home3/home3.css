@@ -28,6 +28,48 @@
   --p3-band-line: #262e3b;
 }
 
+/* ——— the film's button: a white round on the film's white sheet, in both themes ——— */
+.p3-film-btn {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #d9d9d3;
+  border-radius: 50%;
+  background: #fff;
+  color: #0b121c;
+  cursor: pointer;
+}
+.p3-film-btn:hover {
+  border-color: #0b121c;
+}
+.p3-film-btn svg {
+  width: 20px;
+  height: 20px;
+}
+/* On a phone the picture is small: a smaller round, the finger's place as large as before. */
+@media (max-width: 640px) {
+  .p3-film-btn {
+    bottom: 8px;
+    left: 8px;
+    width: 32px;
+    height: 32px;
+  }
+  .p3-film-btn::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  .p3-film-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 /* ——— the tiles ——— */
 .p3-tiles {
   display: flex;

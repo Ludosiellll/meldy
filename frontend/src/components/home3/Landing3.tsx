@@ -1,6 +1,6 @@
 /**
- * The landing, the layout «D — Плитки» (owner, 2026-10-22): the first screen as two tiles (the headline with its links,
- * and a phone answering a ticket aloud), then tiles of what Meldy does, each with the real screen recorded: the lecture,
+ * The landing, the layout «D — Плитки» (owner, 2026-10-22): the first screen (a drawn film, the headline with its links and
+ * two doors, HeroTop), then tiles of what Meldy does, each with the real screen recorded: the lecture,
  * the exam, the game in class beside two facts, then the test constructor with a small studio to touch, the end and the
  * footer. The first screen is also in index.html as plain HTML (#static-hero), so it paints before any script; this page
  * takes its place without a visible change.
@@ -9,10 +9,11 @@ import { startTransition, useEffect, useLayoutEffect, useState, type MouseEvent,
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { LANDING_ORAL, LANDING_ORAL_STEPS, STAND_RUN, footageStep } from '../../lib/footage';
-import { prefetchLink } from '../../lib/prefetch';
+import { onThinConnection, prefetchLink } from '../../lib/prefetch';
 import Footage from '../film/Footage';
 import Builder from './Builder';
 import { CTA, FINAL, FOOTER, FOOTER_NOTE, FOOTER_PRIVACY, bind } from './copy3';
+import HeroFilm from './HeroFilm';
 import HeroTop, { ArrowIcon } from './HeroTop';
 import { Tiles } from './Sections';
 import './hero3.css';
@@ -104,6 +105,10 @@ export default function Landing3() {
     if (href?.startsWith('/') && !href.startsWith('//')) prefetchLink(href);
   };
 
+  // The film goes over its first drawing, once; on a thin connection its last drawing and a button stand instead.
+  const [thin] = useState(onThinConnection);
+  const film = loaded ? <HeroFilm phone={phone} thin={thin} /> : null;
+
   // The phone's video goes over the static poster after the window's load event (its own poster is the same file,
   // already there, and the video fades in over it once it plays).
   // The blue tile's steps follow the phone: the one whose part of the video plays is lit (LANDING_ORAL_STEPS).
@@ -122,7 +127,7 @@ export default function Landing3() {
 
   return (
     <div className="h3" onClick={follow} onPointerOver={intent} onTouchStart={intent} onFocus={intent}>
-      <HeroTop oral={oral} game={game} step={oralStep}>
+      <HeroTop film={film} filmEnd={thin} oral={oral} game={game} step={oralStep}>
         {rest ? (
           <>
             <Tiles phone={phone} still={!loaded} />

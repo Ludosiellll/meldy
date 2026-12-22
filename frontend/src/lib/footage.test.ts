@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nginxConf from '../../../nginx.conf?raw';
 import {
   ALL_FOOTAGE,
+  LANDING_FILM_END,
+  LANDING_FILM_PHONE,
+  LANDING_FILM_WIDE,
   LANDING_EXAM_PHONE,
   LANDING_EXAM_WIDE,
   LANDING_LECTURE_PHONE,
@@ -87,8 +90,8 @@ describe('STAND_RUN, the class running to the answers on the projector', () => {
   it('is on disk: joined, the parts are the video the hash names, each under the Space’s 100 KB', async () => {
     const fs = (await import(/* @vite-ignore */ NODE_FS)) as NodeFs;
     const files = fs.readdirSync(`${PUBLIC}/game/footage`).sort();
-    // Only the cuts in use are shipped: the game's two and the landing's five.
-    const used = new Set(ALL_FOOTAGE.flatMap((cut) => [...cut.parts, cut.poster]).map((name) => name.split('/').pop()));
+    // Only the cuts in use are shipped: the game's two, the landing's five, the drawn film's two and its last drawing.
+    const used = new Set([...ALL_FOOTAGE.flatMap((cut) => [...cut.parts, cut.poster]), LANDING_FILM_END].map((name) => name.split('/').pop()));
     expect(files).toEqual([...used].sort());
     await expectOnDisk(STAND_RUN, '46f8c5a7ae');
   });
@@ -179,6 +182,21 @@ describe('the landing’s tiles (layout «D — Плитки», owner 22.10)', (
     }
     expect(LANDING_LECTURE_WIDE.width / LANDING_LECTURE_WIDE.height).toBeGreaterThan(1.5);
     expect(LANDING_ORAL.height / LANDING_ORAL.width).toBeGreaterThan(2);
+  });
+});
+
+describe('the drawn film at the top of the landing (owner, 22.12)', () => {
+  const hashOf = (cut: Footage) => /-([0-9a-f]{10})-poster\.webp$/.exec(cut.poster)![1];
+
+  it('is one film in two sizes, light enough for a first screen, served as the other footage', async () => {
+    const served = new RegExp(/location ~ "(\^\/game\/[^"]+)" \{/.exec(nginxConf)![1]);
+    for (const cut of [LANDING_FILM_WIDE, LANDING_FILM_PHONE]) {
+      for (const file of [...cut.parts, cut.poster, LANDING_FILM_END]) expect(file).toMatch(served);
+      expect(cut.width / cut.height).toBeCloseTo(16 / 9, 3);
+      expect(cut.duration).toBe(LANDING_FILM_WIDE.duration);
+    }
+    expect(await expectOnDisk(LANDING_FILM_WIDE, hashOf(LANDING_FILM_WIDE))).toBeLessThan(1.9 * 1024 * 1024);
+    expect(await expectOnDisk(LANDING_FILM_PHONE, hashOf(LANDING_FILM_PHONE))).toBeLessThan(1024 * 1024);
   });
 });
 
