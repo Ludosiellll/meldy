@@ -168,6 +168,8 @@ export interface RoundScene {
   actor(a: ActorView, pose: EntityPose, f: RoundFrame, out: ActorDraw): boolean;
   /** The room's events: a catch, a volley of snowballs. */
   event(e: RoundEvent): void;
+  /** The phone's round button was pressed for this option: drawn at once, the room hears of it a moment later. */
+  press?(option: number): void;
   /** null: the screen's own camera (the whole arena on the projector, behind the own character on the phone). */
   camera(f: RoundFrame, band: Band): CameraSpec | null;
   /**
@@ -196,7 +198,8 @@ export interface Band {
 export interface FlatRound {
   /** The part of the map on the screen: its centre and its width. */
   view(st: StandState, me: { x: number; y: number }): { x: number; y: number; w: number };
-  under(c: CanvasRenderingContext2D, st: StandState, t: number): void;
-  over(c: CanvasRenderingContext2D, st: StandState, t: number): void;
+  /** Under the characters and over them, in map units. `t`: room ms; `poses`: everyone as drawn in this frame. */
+  under(c: CanvasRenderingContext2D, st: StandState, t: number, poses: ReadonlyMap<number, EntityPose>): void;
+  over(c: CanvasRenderingContext2D, st: StandState, t: number, poses: ReadonlyMap<number, EntityPose>): void;
   event(e: RoundEvent, t: number): void;
 }
