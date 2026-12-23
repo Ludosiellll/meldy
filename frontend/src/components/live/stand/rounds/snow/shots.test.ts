@@ -66,4 +66,18 @@ describe('the camera of the yard', () => {
       }
     }
   });
+
+  it('the phone at the blow has the boss over its own hero, both whole', () => {
+    const band = { top: 0.22, bottom: 0.8, aspect: 390 / 844 };
+    for (const x of [40, 370, 800, 1560]) {
+      const me = { x, y: 640 };
+      const place = follow(me, band, 1);
+      const feet = seen(place, band.aspect, { ...me, z: 0 });
+      const [crown, boots] = [seen(place, band.aspect, CROWN), seen(place, band.aspect, MOUND)];
+      for (const p of [feet, crown, boots]) expect(p.x).toBeCloseTo(0.5, 1);
+      expect(crown.y).toBeGreaterThan(band.top);
+      expect(boots.y).toBeLessThan(seen(place, band.aspect, { ...me, z: 115 }).y);
+      expect(feet.y).toBeLessThan(band.bottom);
+    }
+  });
 });

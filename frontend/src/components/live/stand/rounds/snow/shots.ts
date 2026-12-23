@@ -127,15 +127,26 @@ const PHONE: Lens & { tilt: number } = { tilt: 24, fov: 44, least: 1120, low: 0.
 /** The view leans to the middle of the yard, but never so far that the character leaves the middle of the screen. */
 const LEAN = { eye: 24, target: 56 };
 
-/** Behind the phone's own character, looking over its head at the train; `boss`: 0…1, how far it turns to him. */
+/**
+ * Behind the phone's own character, looking over its head at the train. `boss`, 0…1: the camera goes round it and back
+ * until he stands over its head, so that the blow is seen together with whoever threw.
+ */
 export function follow(me: { x: number; y: number }, band: Band, boss: number): CameraPlace {
-  const off = 800 - me.x;
-  const lean = (share: number, most: number) => me.x + Math.max(-most, Math.min(most, off * share));
+  const [over, ahead] = [MOUND.x - me.x, me.y - MOUND.y];
+  // counted as if the character stood at 0, 0 and looked along -y, then turned about it
   const place = fit(
-    { tilt: PHONE.tilt, aim: { x: 0, y: me.y - 250 }, top: { y: TRACK_Y, z: TRACK_Z + mix(140, 215, boss) }, bottom: { y: me.y + 14, z: 0 }, half: 0 },
+    {
+      tilt: PHONE.tilt,
+      aim: { x: 0, y: -250 },
+      top: { y: mix(TRACK_Y - me.y, -Math.hypot(over, ahead), boss), z: mix(TRACK_Z + 140, HEAD_Z - 30, boss) },
+      bottom: { y: 14, z: 0 },
+      half: 0,
+    },
     band, PHONE,
   );
-  place.eye.x = lean(0.06, LEAN.eye);
-  place.target.x = mix(lean(0.2, LEAN.target), 800, boss * 0.6);
-  return place;
+  const turn = Math.atan2(over, ahead) * boss;
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const lean = (share: number, most: number) => Math.max(-most, Math.min(most, over * share)) * (1 - boss);
+  const about = (p: At, aside: number) => ({ x: me.x + p.x * cos - p.y * sin + aside, y: me.y + p.x * sin + p.y * cos, z: p.z });
+  return { ...place, eye: about(place.eye, lean(0.06, LEAN.eye)), target: about(place.target, lean(0.2, LEAN.target)) };
 }

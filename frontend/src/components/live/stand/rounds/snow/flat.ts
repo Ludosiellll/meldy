@@ -23,6 +23,7 @@ const HELD = F_FROZEN | F_CAUGHT;
 /** The result is played this long after zero, ms, as the phone's other flat rounds do. */
 const BLOW_MS = 850;
 const TURN_MS = 320;
+const BURY_MS = 260;
 
 interface Throw {
   x: number;
@@ -65,9 +66,11 @@ export class FlatSnow implements FlatRound {
 
   over(c: Canvas, st: StandState, t: number, poses: ReadonlyMap<number, Pose>): void {
     const fell = t >= this.blow && st.floor === 'down' ? st.res?.fell : undefined;
+    const buried = settle((t - this.blow) / BURY_MS);
     for (const [id, p] of poses) {
       if (kindOf(p.flags) !== KIND_PLAYER) continue;
-      if ((p.flags & HELD) === HELD || fell?.includes(id)) heap(c, p.x, p.y);
+      if (fell?.includes(id)) heap(c, p.x, p.y, buried);
+      else if ((p.flags & HELD) === HELD) heap(c, p.x, p.y, 1);
     }
     for (const b of this.throws) {
       const k = share((t - b.at) / train.THROW_MS);
@@ -240,19 +243,23 @@ function ball(c: Canvas, x: number, y: number, r: number): void {
   c.stroke();
 }
 
-/** Snow up to the neck of whoever stands at this place. */
-function heap(c: Canvas, x: number, y: number): void {
+/** Snow up to the neck of whoever stands at this place, `k` 0…1 of its size. */
+function heap(c: Canvas, x: number, y: number, k: number): void {
+  c.save();
+  c.translate(x, y + 14);
+  c.scale(k, k);
   c.fillStyle = '#ffffff';
   c.strokeStyle = '#8fa6cc';
   c.lineWidth = 4;
   c.beginPath();
-  c.moveTo(x - 66, y + 14);
-  c.quadraticCurveTo(x - 62, y - 34, x - 30, y - 38);
-  c.quadraticCurveTo(x - 4, y - 66, x + 26, y - 42);
-  c.quadraticCurveTo(x + 60, y - 38, x + 66, y + 14);
+  c.moveTo(-66, 0);
+  c.quadraticCurveTo(-62, -48, -30, -52);
+  c.quadraticCurveTo(-4, -80, 26, -56);
+  c.quadraticCurveTo(60, -52, 66, 0);
   c.closePath();
   c.fill();
   c.stroke();
+  c.restore();
 }
 
 function oval(c: Canvas, x: number, y: number, rx: number, ry: number): void {
