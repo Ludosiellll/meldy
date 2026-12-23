@@ -1,13 +1,14 @@
 /**
- * The players: one InstancedMesh per body model and per accessory (and one more set for ghosts), so 40 players cost
- * about 15 draw calls whatever they wear. Each player owns a slot in its body's batch and in its accessory's batch, and
- * a row in the pose texture; a frame writes a matrix and the colour into the slots and the joints into the row.
+ * The players: one InstancedMesh per body model and per pair of hats (and one more set for ghosts), so 40 players cost
+ * at most 22 draw calls whatever they wear, 38 when some of them are ghosts. Each player owns a slot in its body's batch
+ * and in its hat's, and a row in the pose texture; a frame writes a matrix and the colour into the slots and the joints
+ * into the row.
  */
 import * as THREE from 'three';
 import { accessoryIndex, ACCESSORIES, clothesHex, MODELS, modelIndex, type PlayerLook } from '../look';
-import { isGait, type Pose } from '../pose';
+import { isGait, smoothstep, type Pose } from '../pose';
 import type { Motion } from '../types';
-import { accessoryGeometry } from './accessories';
+import { accessoryPair } from './accessories';
 import { JOINTS, jointIndex } from './bake';
 import { Batch, MAX_PLAYERS, type Slot } from './batch';
 import type { BakedBodies } from './bodies';
@@ -30,6 +31,9 @@ const TAG_Y = 2.95;
 /** How long a ghost takes to come out of the body, and to go back into it, s. */
 const GHOST_IN_S = 0.25;
 const GHOST_OUT_S = 0.15;
+/** How long it takes from where the body was last drawn to where it is told to be, s, and the most of a pit it climbs, m. */
+const RISE_S = 0.5;
+const RISE_MOST = 4;
 /** A foot raises dust above this speed, units/s. */
 const DUST_SPEED = 150;
 /** A landing from this height raises all the dust there is, units. */
@@ -46,7 +50,7 @@ export type Footfall = (kind: 'step' | 'land', x: number, y: number, hard: numbe
 export class Crowd {
   readonly group = new THREE.Group();
   readonly batches: Batch[] = [];
-  /** [layer][model] body batches; layer 0 solid, 1 ghost. */
+  /** [layer][model] body batches; layer 0 solid, 1 ghost. Hats go in pairs: [layer][index >> 1]. */
   private readonly bodyBatches: Batch[][] = [[], []];
   private readonly accBatches: Batch[][] = [[], []];
   private readonly materials: THREE.Material[] = [];
@@ -95,12 +99,13 @@ export class Crowd {
     const accSolid = make('acc', 'solid');
     const accOutline = make('acc', 'outline');
     const accGhost = make('acc', 'ghost');
-    ACCESSORIES.forEach((id, i) => {
-      const geometry = accessoryGeometry(id);
+    for (let i = 0; i < ACCESSORIES.length; i += 2) {
+      const ids = ACCESSORIES.slice(i, i + 2);
+      const geometry = accessoryPair(ids);
       this.accGeometries.push(geometry);
-      this.accBatches[0][i] = new Batch(`hat ${id}`, { geometry, material: accSolid }, { outline: { geometry, material: accOutline } });
-      this.accBatches[1][i] = new Batch(`ghost hat ${id}`, { geometry, material: accGhost });
-    });
+      this.accBatches[0].push(new Batch(`hats ${ids.join(', ')}`, { geometry, material: accSolid }, { outline: { geometry, material: accOutline } }));
+      this.accBatches[1].push(new Batch(`ghost hats ${ids.join(', ')}`, { geometry, material: accGhost }));
+    }
     // Draw order: solid bodies and hats, their outlines, then the ghosts: first the depth of all their bodies, then the
     // hats (they keep their own depth), then the bodies. Only the nearest side of the nearest ghost shows: a crowd of
     // them stays a crowd of characters, see-through against the floor but not against each other.
@@ -124,7 +129,7 @@ export class Crowd {
   }
 
   accBatch(ghost: boolean, acc: number): Batch {
-    return this.accBatches[ghost ? 1 : 0][acc];
+    return this.accBatches[ghost ? 1 : 0][acc >> 1];
   }
 
   /** A row of the pose texture for a new player. */
@@ -145,7 +150,7 @@ export class Crowd {
   }
 
   finish(): void {
-    for (const b of this.batches) b.finish(this.outlines);
+    for (let i = 0; i < this.batches.length; i++) this.batches[i].finish(this.outlines);
     if (this.players.length > 0) this.poseTexture.needsUpdate = true;
   }
 
@@ -169,6 +174,7 @@ const _air = new THREE.Quaternion();
 const _ground = new THREE.Euler(0, 0, 0, 'YXZ');
 /** In the air: the turn about the body's own long axis is the innermost, so a screw stays a screw in a somersault. */
 const _inAir = new THREE.Euler(0, 0, 0, 'XZY');
+const _at = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _v = new THREE.Vector3();
@@ -207,6 +213,11 @@ export class CrowdPlayer implements Motion {
   private ghost = false;
   /** 0 in the body … 1 all ghost. */
   private spirit = 0;
+  /** Where the player was last drawn (metres; NaN: not yet), and where a new ghost left its body. */
+  private readonly drawn = new THREE.Vector3(NaN, 0, 0);
+  private readonly left = new THREE.Vector3();
+  /** When it became a ghost, this player's time. */
+  private ghostAt = -1e9;
   private away = false;
   private iced = false;
   /** This player's time of the last ice change (−∞: drawn as it is, no growing or breaking). */
@@ -303,6 +314,8 @@ export class CrowdPlayer implements Motion {
     this.detach();
     this.ghost = on;
     this.attach();
+    this.left.copy(this.drawn);
+    this.ghostAt = on && !Number.isNaN(this.drawn.x) ? this.time : -1e9;
   }
 
   /** Map angle the player faces: 0 = towards +y (down the map, to the viewer), π/2 = towards +x. */
@@ -355,12 +368,16 @@ export class CrowdPlayer implements Motion {
     const at = this.row * JOINTS.length * MATRIX_STRIDE;
     this.posed.write(crowd.poses, at);
     const { fit, hips } = crowd.baked.bodies[this.model];
-    const wx = this.x / UNITS;
-    const wz = this.y / UNITS;
+    _at.set(this.x / UNITS, this.z / UNITS, this.y / UNITS);
+    const risen = (this.time - this.ghostAt) / RISE_S;
+    if (ghost && risen < 1) this.rise(risen);
+    this.drawn.copy(_at);
+    const wx = _at.x;
+    const wz = _at.z;
     // out of the body it comes smaller and grows; back in it, it sinks to the floor
     const spirit = 1 - (1 - this.spirit) * (1 - this.spirit);
     const hover = spirit * (0.3 + 0.14 * Math.sin(this.time * 3 + this.phase * 6.28));
-    const wy = this.z / UNITS + hover;
+    const wy = _at.y + hover;
     const size = ghost ? 0.6 + 0.4 * spirit : 1;
     const dip = motion.dip + this.squash;
     const wide = size * (1 + dip / 2);
@@ -381,7 +398,7 @@ export class CrowdPlayer implements Motion {
     _m.compose(_p, _q, _s);
     const solid = ghost ? this.alpha * spirit : 1;
     this.writeSlot(this.body, solid, this.acc >= 0 ? 1 : 0);
-    this.writeSlot(this.hat, solid, this.model);
+    this.writeSlot(this.hat, solid, this.model + 8 * (this.acc & 1));
     if (this.foot >= 0) this.stepAt(at);
     if (motion.landed > 0 && !ghost) crowd.onFootfall?.('land', this.x, this.y, Math.min(1, motion.landed / HARD_LANDING));
     if (!seen) return;
@@ -389,6 +406,13 @@ export class CrowdPlayer implements Motion {
     if (!falling) this.writeBlobs(wx, wz);
     if (!falling || ghost) crowd.tags.push(this.tag, wx, wy + crowd.tagY, wz, ghost ? TAG_GHOST : this.away ? TAG_AWAY : TAG_LIVING);
     this.writeIce(wx, Math.min(0, this.z / UNITS), wz, falling);
+  }
+
+  /** A new ghost leaves the body where it was last seen, deep in the pit or not, and glides to where it is told to be. */
+  private rise(k: number): void {
+    const { left } = this;
+    left.y = Math.max(left.y, _at.y - RISE_MOST);
+    _at.lerp(left, smoothstep(1 - k));
   }
 
   /** The shadow and the rings round the feet. In a jump the shadow stays on the floor, smaller and fainter. */

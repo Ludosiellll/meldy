@@ -1,5 +1,5 @@
 /**
- * The players of one body model or one accessory: an InstancedMesh, with its outline or a ghost's depth pass drawn from
+ * The players of one body model or one pair of hats: an InstancedMesh, with its outline or a ghost's depth pass drawn from
  * the same instances. A player holds a slot; when one leaves, the last takes its place.
  */
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ export class Batch {
   readonly depth: THREE.InstancedMesh | null;
   /** The player's row in the pose texture, and how solid a ghost is. */
   readonly anim = new Float32Array(MAX_PLAYERS * 2);
-  /** The clothes' colour (linear); in w a body says whether a hat replaces its own, a hat which body wears it. */
+  /** The clothes' colour (linear); in w a body says whether a hat replaces its own, a hat who wears it (materials.ts). */
   readonly tint = new Float32Array(MAX_PLAYERS * 4);
   private readonly animAttr = new THREE.InstancedBufferAttribute(this.anim, 2);
   private readonly tintAttr = new THREE.InstancedBufferAttribute(this.tint, 4);
