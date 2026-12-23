@@ -52,7 +52,7 @@ export interface Bounds {
 
 /**
  * The canvas (CSS px) and the part of it the arena may use: free from the top card and the bottom controls, on a phone
- * on its side from the card on the left.
+ * on its side from the card on the left and the small map or the round button on the right.
  */
 export interface Screen {
   width: number;
@@ -60,6 +60,7 @@ export interface Screen {
   top: number;
   bottom: number;
   left: number;
+  right: number;
 }
 
 export interface Shot {
@@ -160,7 +161,7 @@ export class FollowCam {
     }
     const run = Math.sign(this.vx) * Math.max(0, Math.abs(this.vx) - IDLE_SPEED);
     // map units across the free part of the picture
-    const free = span * (1 - screen.left / screen.width);
+    const free = span * (1 - (screen.left + screen.right) / screen.width);
     // half of that at the hero's depth (perspective: nearer rows show fewer units)
     const half = (free / 2) * ((DISTANCE - (hy - cy) * Math.cos(TILT * RAD)) / DISTANCE);
     let goal = hx + run * LEAD;
@@ -214,7 +215,7 @@ export class FollowCam {
     shot.eye.y = cy + DISTANCE * c;
     shot.eye.z = DISTANCE * s;
     shot.fov = fov;
-    shot.shift.x = screen.left / screen.width / 2;
+    shot.shift.x = (screen.left - screen.right) / screen.width / 2;
     shot.shift.y = move / H;
     return shot;
   }

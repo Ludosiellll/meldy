@@ -263,8 +263,11 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
         restRef.current = rest;
         placeRef.current?.();
       }
-      if (beside) scene.setBand(floor.top, floor.bottom, card.right);
-      else scene.setBand(card.bottom, Math.min(side.getBoundingClientRect().top, floor.bottom - REST.y - REST.half));
+      if (beside) {
+        const line = statusRef.current?.getBoundingClientRect();
+        const small = (buttonRef.current ?? boxRef.current)?.getBoundingClientRect();
+        scene.setBand(line?.bottom ?? floor.top, floor.bottom, card.right, small && small.width > 0 ? small.left : floor.right);
+      } else scene.setBand(card.bottom, Math.min(side.getBoundingClientRect().top, floor.bottom - REST.y - REST.half));
     };
     b.measure();
     if (b.seen !== above || !b.ro) {
