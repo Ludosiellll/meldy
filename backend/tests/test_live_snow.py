@@ -154,14 +154,15 @@ def test_a_press_of_one_command_two_in_one_tick_and_presses_at_zero():
         w.step()
         throws.append(bool(w.room.flags(b) & rounds.F_THROW))
     assert answer(w, a) == (1, 2000) and answer(w, b) == (1, 2000) and sum(throws) == rounds.THROW_TICKS
-    # the last millisecond counts, the first one after zero does not, whenever the tick comes
+    # the last millisecond counts; one that was on its way at zero too, for as long as a step may be, and no later one
     w.to(w.closes - 50)
     under(w, c, 1)
     under(w, d, 1)
     throw(w, c, 1, w.closes - 1)
-    throw(w, d, 1, w.closes + 1)
+    throw(w, d, 1, w.closes + rounds.LATE_MS - 1)
+    throw(w, b, 2, w.closes + rounds.LATE_MS)
     got = {x["p"]: (x["c"], x["e"]) for x in w.play()}
-    assert got[pid(2)] == (1, 14_999) and pid(3) not in got
+    assert got[pid(2)] == (1, 14_999) and got[pid(3)] == (1, 15_000) and got[pid(1)] == (1, 2000)
     assert not any(w.room.flags(p) & rounds.F_THROW for p in w.players)     # no arm stays up in the result
 
 
