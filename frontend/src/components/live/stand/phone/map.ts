@@ -48,6 +48,9 @@ export class ArenaMap {
   private sy = 1;
   private look: FloorLook = { options: 4, keep: null };
   private floorDirty = true;
+  /** The open zones' letters, canvas px. */
+  private readonly letters: Array<{ text: string; x: number; y: number }> = [];
+  private font = 0;
   private readonly colours = new Map<number, string>();
   private map: GameMap | null = null;
 
@@ -82,7 +85,7 @@ export class ArenaMap {
     this.floorDirty = true;
   }
 
-  /** Draws one frame: the floor, everyone else, then the own character on top. */
+  /** Draws one frame: the floor, everyone else, the zones' letters over them, then the own character on top. */
   draw(poses: ReadonlyMap<number, Pose>, me: { id: number; x: number; y: number; flags: number } | null, roster: ReadonlyMap<number, RosterEntry>, myColour: string): void {
     const g = this.ctx;
     if (!g) return;
@@ -113,6 +116,12 @@ export class ArenaMap {
       g.fill();
     }
     g.globalAlpha = 1;
+    // a crowd in a zone would leave half of its letter: «В» turned into «3»
+    g.fillStyle = 'rgba(11, 18, 28, 0.8)';
+    g.font = `800 ${this.font}px Onest, system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const z of this.letters) g.fillText(z.text, z.x, z.y);
     if (me) {
       // The own character: a halo, a white ring with a dark edge, the clothes colour inside.
       const x = (me.x - VIEW.x) * sx;
@@ -183,6 +192,8 @@ export class ArenaMap {
     }
     const radius = 10 * dpr;
     const font = Math.round(Math.min(34 * dpr, 110 * Math.min(sx, sy * 1.2)));
+    this.font = font;
+    this.letters.length = 0;
     this.map.zones.forEach((z, i) => {
       if (!z.rect) return;
       if (down && !this.look.keep?.includes(i)) return;
@@ -204,12 +215,7 @@ export class ArenaMap {
         g.stroke();
         g.setLineDash([]);
       }
-      if (!live) return;
-      g.fillStyle = 'rgba(11, 18, 28, 0.8)';
-      g.font = `800 ${font}px Onest, system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(LETTERS[i] ?? z.id, x + w / 2, y + h / 2 + font * 0.06);
+      if (live) this.letters.push({ text: LETTERS[i] ?? z.id, x: x + w / 2, y: y + h / 2 + font * 0.06 });
     });
     // The boss's stage: a solid circle nobody passes.
     for (const c of this.map.circles) {
