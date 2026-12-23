@@ -103,10 +103,13 @@ export interface QuizRunProps {
   onResult: (result: QuizResult) => void;
   /** The attempt is gone on the server (the author reset it): the page goes back to its start with these words. */
   onLost: (message: string) => void;
+  /** The same attempt from the server once more: its questions as the author has them now (useAttempt says when). */
+  again?: () => Promise<QuizAttempt>;
 }
 
-export default function QuizRun({ attempt, token, accent = 'blue', dark = false, onResult, onLost }: QuizRunProps) {
-  const run = useAttempt(attempt, token, { onResult, onLost });
+export default function QuizRun({ attempt: opened, token, accent = 'blue', dark = false, onResult, onLost, again }: QuizRunProps) {
+  const run = useAttempt(opened, token, { onResult, onLost, again });
+  const attempt = useMemo(() => ({ ...opened, items: run.items }), [opened, run.items]);
   const doc = useMemo(() => designDoc(attempt.design), [attempt.design]);
   // The short answer's field stays in sight when the keyboard comes up (phone audit 47.3), in both ways of drawing.
   useFieldInView(!run.ending);
@@ -226,7 +229,7 @@ function ClassicRun({
       <RunBar where={where(place, run.timeText, run.stage)} onExit={() => setFinishOpen(true)}>
         <TimeStrip run={run} />
       </RunBar>
-      <RefusedNote run={run} numbers={numbers} reachable={(itemId) => attempt.allow_back || (numbers.get(itemId) ?? 0) > pos} />
+      <RefusedNote run={run} numbers={numbers} here={item?.id} reachable={(itemId) => attempt.allow_back || (numbers.get(itemId) ?? 0) > pos} />
       <main className="sf-page ct-study qt-run">
         <p className="qt-low" role="status">
           {run.lowNote}

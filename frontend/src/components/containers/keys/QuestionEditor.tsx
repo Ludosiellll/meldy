@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { isPictureFile, pictureFromFile, picturePath, uploadPicture } from '../../../api/itemPictures';
 import { PICTURE_LIMITS, type BankPicture, type TestItem } from '../../../types/container';
 import { EDITOR, letter, nb } from '../copyImport';
@@ -63,6 +63,10 @@ export interface EditorHandle {
    * already on its way) or the page's save failed (its error shown in the editor).
    */
   save: () => Promise<boolean>;
+  /** The draft as it is now. */
+  draft: () => Draft;
+  /** Another draft in its place: a change the server did not take, put back (RuleEditor). */
+  put: (draft: Draft) => void;
 }
 
 interface Props {
@@ -99,6 +103,8 @@ interface Props {
   onDraft?: (draft: Draft) => void;
   /** «Баллы»: the question's points in a quiz of the exam's subjects («Вопросы и ключи»; the studio has the block's). */
   points?: boolean;
+  /** What the save waits for (RuleEditor): in place of the buttons until it is answered. */
+  waits?: ReactNode;
 }
 
 const GROWS = 'textarea.qe-text';
@@ -362,6 +368,7 @@ export default function QuestionEditor({
   initialDraft = null,
   onDraft,
   points = false,
+  waits = null,
 }: Props) {
   const id = useId();
   // The draft lives in a store (draftStore.tsx): the editor renders for a change it draws, never for a key typed.
@@ -545,7 +552,17 @@ export default function QuestionEditor({
     const result = await onSave(now);
     return result !== false;
   };
-  useImperativeHandle(handle, () => ({ save: () => pressSave.current() }), []);
+  useImperativeHandle(handle, () => ({ save: () => pressSave.current(), draft: store.get, put: (next) => store.update(() => next) }), [store]);
+
+  // What the save waited for is answered: the focus its button had goes to the editor's own, not to the top of the page.
+  const waiting = Boolean(waits);
+  const waited = useRef(waiting);
+  useEffect(() => {
+    if (waited.current && !waiting && (document.activeElement === null || document.activeElement === document.body)) {
+      formRef.current?.querySelector<HTMLButtonElement>('.qe-actions button:enabled')?.focus();
+    }
+    waited.current = waiting;
+  }, [waiting]);
 
   // The page asks about the changes: the answer's first button takes the focus (it brings the line into view).
   useEffect(() => {
@@ -673,7 +690,7 @@ export default function QuestionEditor({
       aria-label={EDITOR.label}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!canSave()) return;
+        if (waits || !canSave()) return;
         const now = store.get();
         if (onSaveNext && !unsaved) onSaveNext(now);
         else onSave(now);
@@ -918,22 +935,24 @@ export default function QuestionEditor({
 
       <Notes store={store} facts={facts} noKeyNote={noKeyNote} error={error} />
 
-      <Actions
-        id={id}
-        store={store}
-        facts={facts}
-        base={base.draft}
-        open={open}
-        busy={busy}
-        item={Boolean(item)}
-        saveNext={Boolean(onSaveNext)}
-        unsaved={unsaved}
-        guardRef={guardRef}
-        discardRef={discardRef}
-        onSave={() => onSave(store.get())}
-        onCancel={onCancel}
-        onDiscard={onDiscard}
-      />
+      {waits ?? (
+        <Actions
+          id={id}
+          store={store}
+          facts={facts}
+          base={base.draft}
+          open={open}
+          busy={busy}
+          item={Boolean(item)}
+          saveNext={Boolean(onSaveNext)}
+          unsaved={unsaved}
+          guardRef={guardRef}
+          discardRef={discardRef}
+          onSave={() => onSave(store.get())}
+          onCancel={onCancel}
+          onDiscard={onDiscard}
+        />
+      )}
     </form>
   );
 }

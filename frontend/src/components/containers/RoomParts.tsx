@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TestItem } from '../../types/container';
-import { containerErrorText, doubtKey, updateItem } from '../../api/containers';
+import { containerErrorText, doubtKey, type ItemKeyPatch } from '../../api/containers';
 import { Sheet } from './ui';
 import * as copy from './copy';
 import { shortNorm } from './model';
-import { withoutAiKey } from './aiKey';
+import type { KeyWait } from './keys/FixBox';
+import { changeKey, type Agreed } from './keys/sendChange';
 import './room.css';
 
 /**
@@ -30,15 +31,21 @@ export function RoomBar({ long, short, exitLabel, onExit }: { long: string; shor
   );
 }
 
+type FixBoxFile = typeof import('./keys/FixBox');
+/** The box of a key that waits: only an author who opened the panel needs it (FixBox.tsx says why it is apart). */
+const loadBox = (): Promise<FixBoxFile> => import('./keys/FixBox');
+
 /**
  * «Ключ неверный?» in place (the author; decision 14): the options in the file's order with the file's letters; a tap
  * on the right one changes the key (container_item_update, a new rev: everyone's count of this question starts again).
- * Several correct: tick and save. A short answer: the forms accepted now, and the student's own one to add.
+ * Several correct: tick and save. A short answer: the forms accepted now, and the student's own one to add. Where
+ * pupils have met the question in a test the server asks first (keys/sendChange.ts), and the panel shows its question.
  */
 export function KeyFix({
-  item,
+  item: opened,
   typed,
   group,
+  exam = true,
   onFixed,
   onCancel,
 }: {
@@ -46,31 +53,55 @@ export function KeyFix({
   /** The short answer the student typed, to add to the key. */
   typed: string | null;
   group: boolean;
+  /** Its people are «участники» of an exam, not «ученики» of a test. */
+  exam?: boolean;
   onFixed: (patch: Pick<TestItem, 'correct' | 'answers' | 'rev' | 'flags'>) => void;
   onCancel: () => void;
 }) {
+  // The question as it is known now: another tab may have changed it since the panel opened.
+  const [item, setItem] = useState(opened);
   const [ticked, setTicked] = useState<number[]>(item.correct);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [wait, setWait] = useState<KeyWait | null>(null);
+  const [Box, setBox] = useState<FixBoxFile['default'] | null>(null);
+  useEffect(() => {
+    void loadBox().catch(() => undefined);
+  }, []);
   const no = item.file_no || String(item.position);
 
-  const save = async (patch: { correct?: number[]; answers?: string[] }) => {
+  const back = (row: TestItem) => {
+    setWait(null);
+    setItem(row);
+    setTicked(row.correct);
+  };
+  const save = async (patch: ItemKeyPatch, agreed: Agreed = new Map(), from = item, also = '') => {
     if (busy) return;
     const same =
-      (patch.correct && [...patch.correct].sort().join(',') === [...item.correct].sort().join(',')) ||
-      (patch.answers && patch.answers.length === item.answers.length);
+      (patch.correct && [...patch.correct].sort().join(',') === [...from.correct].sort().join(',')) ||
+      (patch.answers && patch.answers.length === from.answers.length);
     if (same) {
-      setDone(copy.KEY_SAME);
+      if (!wait) setDone(copy.KEY_SAME);
+      else {
+        back(from);
+        if (from !== item) onFixed(from);
+      }
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const result = await updateItem(item.id, patch);
-      setDone(copy.keyChanged(group));
-      // the key is the author's now: the database took the AI's mark off (migration 20261107090300_ai_key_flag)
-      onFixed({ correct: patch.correct ?? item.correct, answers: patch.answers ?? item.answers, rev: result.rev, flags: withoutAiKey(item.flags) });
+      const { row, saved, hold } = await changeKey(from, patch, agreed);
+      if (hold) {
+        const box = (await loadBox()).default;
+        setBox(() => box);
+      }
+      setItem(row);
+      setWait(hold ? { hold, patch, agreed } : null);
+      if (!saved) return;
+      setDone(also ? `${copy.keyChanged(group)} ${also}` : copy.keyChanged(group));
+      onFixed(row);
     } catch (failure) {
       setError(containerErrorText(failure) || copy.SAVE_FAILED);
     } finally {
@@ -90,7 +121,7 @@ export function KeyFix({
             <li key={answer}>{answer}</li>
           ))}
         </ul>
-        {own && !done ? (
+        {own && !done && !wait ? (
           <div className="ct-panel-acts">
             <button type="button" className="sf-primary" aria-busy={busy || undefined} onClick={() => void save({ answers: [...item.answers, own].slice(0, 10) })}>
               {copy.ADD_YOUR_ANSWER}
@@ -106,20 +137,30 @@ export function KeyFix({
         <p>{multiple ? copy.keyFixPromptMultiple(no) : copy.keyFixPrompt(no)}</p>
         <div className="ct-opts" role="group" aria-label="Варианты в порядке файла">
           {item.options.map((option, index) => {
-            const on = ticked.includes(index);
+            const on = (wait?.patch.correct ?? ticked).includes(index);
             return (
               <button
                 key={index}
                 type="button"
                 className="ct-opt"
                 aria-pressed={on}
-                data-state={!multiple && item.correct.includes(index) ? 'file' : undefined}
+                data-multi={multiple ? '' : undefined}
+                // The one that waits for a yes has an outline; the green one is still the right answer.
+                data-state={multiple ? undefined : item.correct.includes(index) ? 'file' : wait && on ? 'picked' : undefined}
                 disabled={busy || Boolean(done)}
                 onClick={() => {
+                  setWait(null);
                   if (multiple) setTicked((list) => (on ? list.filter((value) => value !== index) : [...list, index]));
                   else void save({ correct: [index] });
                 }}
               >
+                {multiple ? (
+                  <span className="ct-box" aria-hidden="true">
+                    <svg viewBox="0 0 16 16">
+                      <path d="M3.5 8.5l3 3 6-7" />
+                    </svg>
+                  </span>
+                ) : null}
                 <span className="ct-opt-l">{copy.OPTION_LETTERS[index] ?? String(index + 1)}</span>
                 <span className="ct-opt-t">
                   {option}
@@ -129,7 +170,7 @@ export function KeyFix({
             );
           })}
         </div>
-        {multiple && !done ? (
+        {multiple && !done && !wait ? (
           <div className="ct-panel-acts">
             <button
               type="button"
@@ -159,7 +200,21 @@ export function KeyFix({
           {error}
         </p>
       ) : null}
-      {!done ? (
+      {wait && Box ? (
+        <Box
+          item={item}
+          wait={wait}
+          exam={exam}
+          busy={busy}
+          onSave={(patch, agreed, from, also) => void save(patch, agreed, from, also)}
+          onBack={() => back(item)}
+          onTheirs={(row) => {
+            back(row);
+            onFixed(row);
+          }}
+        />
+      ) : null}
+      {!done && !wait ? (
         <div className="ct-panel-acts">
           <button type="button" className="sf-link" data-muted="" onClick={onCancel}>
             {copy.CANCEL}

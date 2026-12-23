@@ -159,6 +159,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
   const sheetClass = `qt-accent qt-design${typeof page.theme.accent === 'string' ? ` qt-accent-${page.theme.accent}` : ''}`;
   const canList = back || layout === 'one_page';
   const currentIds = new Set(steps[place]?.blocks.map((block) => block.id) ?? []);
+  const onScreen = questions.filter((question) => question.step === place);
 
   const top = (
     <>
@@ -193,7 +194,12 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
       >
         <TimeStrip run={run} />
       </RunBar>
-      <RefusedNote run={run} numbers={numbers} reachable={(itemId) => back || (questions.find((question) => question.itemId === itemId)?.step ?? -1) >= place} />
+      <RefusedNote
+        run={run}
+        numbers={numbers}
+        here={onScreen.length === 1 ? onScreen[0].itemId : null}
+        reachable={(itemId) => back || (questions.find((question) => question.itemId === itemId)?.step ?? -1) >= place}
+      />
       <main className="qt-docmain">
         <DocView
           mode="take"

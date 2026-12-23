@@ -118,14 +118,21 @@ export const RUN = {
   saved: 'Сохранено',
   offline: 'Нет связи. Ответы сохранятся, когда связь вернётся',
   failing: 'Ответы пока не сохранились. Пробуем ещё раз',
-  /** An answer the server did not take: the author changed the question during the attempt. `again` — it can still be answered. */
+  /** An answer that no longer fits its question, changed during the attempt; the question is on the page as it is now. */
+  changed: (numbers: number[]): string =>
+    numbers.length > 1
+      ? `Учитель поправил вопросы ${listed(numbers)}. Ответьте на них ещё раз.`
+      : `Учитель поправил вопрос ${listed(numbers)}. Ответьте на него ещё раз.`,
+  /** The same about the one question on the screen. */
+  changedHere: 'Учитель поправил этот вопрос. Ответьте на него ещё раз.',
+  /** …when it is not on the page as it is now, or cannot be answered any more. `again` — after a reload it can. */
   refusedChanged: (numbers: number[], again: boolean): string =>
     numbers.length > 1
-      ? `Ответы на вопросы ${listed(numbers)} не приняты: автор изменил эти вопросы.${again ? ' Обновите страницу и ответьте на них ещё раз.' : ''}`
-      : `Ответ на вопрос ${listed(numbers)} не принят: автор изменил этот вопрос.${again ? ' Обновите страницу и ответьте на него ещё раз.' : ''}`,
+      ? `Ответы на вопросы ${listed(numbers)} не приняты: учитель поправил эти вопросы.${again ? ' Обновите страницу и ответьте на них ещё раз.' : ''}`
+      : `Ответ на вопрос ${listed(numbers)} не принят: учитель поправил этот вопрос.${again ? ' Обновите страницу и ответьте на него ещё раз.' : ''}`,
   /** …or deleted it: it is not in the score at all. */
   refusedGone: (numbers: number[]): string =>
-    numbers.length > 1 ? `Вопросы ${listed(numbers)} автор удалил. На результат они не влияют.` : `Вопрос ${listed(numbers)} автор удалил. На результат он не влияет.`,
+    numbers.length > 1 ? `Вопросы ${listed(numbers)} учитель удалил. На результат они не влияют.` : `Вопрос ${listed(numbers)} учитель удалил. На результат он не влияет.`,
   refresh: 'Обновить страницу',
   refusedSeen: 'Понятно',
   resumed: (pos: number, total: number, left: string | null) =>
