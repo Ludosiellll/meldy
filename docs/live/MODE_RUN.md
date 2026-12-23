@@ -36,12 +36,17 @@ with 4 pupils, 6.0 with 24, 12.9 with 60; nobody more than twice; 95–99 % in t
 
 ## 3. Screens
 
-- Projector (scene.ts `huntFrame`): the boss model runs where the first hunter is, smaller copies (0.62 of its height)
-  where the others are (`stand/bossCopies.ts`: the kit gives a loaded skeleton to one boss only, so a skeleton copy is
-  loaded in advance and a hunter is drawn once its copy is there; before 31.10 the second hunter's copy threw on every
-  frame and froze the chase with 13 players or more); with none out it runs back to its stage. Cues `hunt` (it leaves: a roar) and `caught` (a
-  slam; the caught character plays its hit pose). The board says «Убегайте от Дедлайна и встаньте на верный ответ.»
-  and a pill «Поймал N».
+- Projector (`stand/rounds/run/pack.ts`): the boss model runs where the first hunter is, smaller copies (0.62 of its
+  height) where the others are (`stand/bossCopies.ts`: the kit gives a loaded skeleton to one boss only, so a skeleton
+  copy is loaded in advance and a hunter is drawn once its copy is there; before 31.10 the second hunter's copy threw on
+  every frame and froze the chase with 13 players or more). The boss leaps off its stage to where the hunter is in
+  0.45 s (`leap.ts`; it lands with a jolt and a ring of dust), and leaps back when the room calls the hunters off; a copy
+  grows and shrinks in 0.3 s in a puff. Cues `hunt` (it leaves: a roar) and `caught` (a slam). The board says «Убегайте от
+  Дедлайна и встаньте на верный ответ.» and a pill «Поймал N».
+- A catch (`stand/actors.ts` `thrown`), from the frame in which the character's own position begins to fly: 0.45 s in the
+  air, 70 units high, once over with its face to the hunter, down on its back, a slide to a stop with dust under it, up
+  again before the room lets it run (1.5 s). The room moves it in a straight line and stops it dead; the picture follows
+  that with a lag, so it slides.
 - What a hunter does with its body is the same on both screens (`stand/hunt.ts`, release 59.6): the room says only
   where it is. Each hunter of a chase runs its own way (`Boss.setGait`: the boss sprints, the copies stomp with their
   fists up or leap); within `LUNGE_RANGE` of a character it may catch it deals a blow (`Boss.strike`, a different one

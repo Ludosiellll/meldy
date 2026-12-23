@@ -1,7 +1,7 @@
 /** A kit for the scene's tests: no WebGL, every call that matters is written down. */
 import { ZONE_COLOURS, type Arena, type Boss, type BossBody, type BossPhase, type Kit, type MoveMap, type Player, type View, type WorldId } from '../../../lib/live/three';
 import { KIND_PLAYER, STAND_ARENA, STAND_LETTERS, ZONE_SHIFT, type Pose, type StandHello, type StandState } from '../../../lib/live/move';
-import { newDraw, newWalk } from './actors';
+import { newDraw, newWalk, seedOf } from './actors';
 import type { ActorView, RoundCtx, RoundFrame } from './rounds/types';
 
 export const HELLO: StandHello = {
@@ -42,7 +42,7 @@ export function fakeBoss() {
     },
     setGait() {},
     strike: (landed) => void log.push(landed ? 'blow' : 'lunge'),
-    setPosition: (x, y) => void log.push(`at ${x} ${y}`),
+    setPosition: (x, y, z) => void log.push(`at ${x} ${y} ${z}`),
     setFacing() {},
     setBody: (b) => void log.push(`body ${JSON.stringify(b)}`),
     update() {},
@@ -61,7 +61,7 @@ export function fakeArena(map: MoveMap = STAND_ARENA as unknown as MoveMap) {
   const fallsAt = (x: number, y: number) => (stays(x, y) ? Infinity : dropAt + 0.5);
   const arena: Arena = {
     map,
-    stage: { x: 800, y: 520 },
+    stage: { x: 800, y: 520, z: 25 },
     setZoneLabels: (labels) => void log.push(`labels ${Object.values(labels).join()}`),
     setClosedZones: (ids) => void log.push(`closed ${ids.join()}`),
     collapse(ids, at = 0) {
@@ -117,8 +117,11 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
   const { arena, log: arenaLog, dropAt } = fakeArena();
   const made: ReturnType<typeof fakeBoss>[] = [];
   const worlds = new Map<WorldId, Map<string, unknown[]>>();
+  const kitLog: string[] = [];
   const kit = {
     now: () => clock.now,
+    setTension: (k: number) => void kitLog.push(`tension ${k.toFixed(2)}`),
+    burst: (kind: string, _at: unknown, n: number) => void kitLog.push(`${kind} ${n}`),
     createBoss: () => {
       const b = fakeBoss();
       made.push(b);
@@ -131,15 +134,19 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
       return Promise.resolve(world);
     },
   } as unknown as Kit;
+  const view = {
+    shake: (k: number) => void kitLog.push(`shake ${k}`),
+    framing: () => ({ eye: { x: 800, y: 1900, z: 1500 }, target: { x: 800, y: 520, z: 0 }, fov: 38, shift: { x: 0, y: 0 } }),
+  };
   const ctx: RoundCtx = {
-    side: 'projector', kit, view: {} as View, arena, boss, bossKind: 'clock', mixed: false, calm: false, hello: HELLO, actors, you: null,
+    side: 'projector', kit, view: view as unknown as View, arena, boss, bossKind: 'clock', mixed: false, calm: false, hello: HELLO, actors, you: null,
     serverNow: () => clock.now * 1000, kitAt: (ms) => ms / 1000, letters: STAND_LETTERS, colours: ZONE_COLOURS,
     cue: (name) => void cues.push(name),
     ...over,
   };
   /** A character drawn at x, y. */
   const place = (id: number, x: number, y: number, flags: number) => {
-    const a = { ...newWalk(x, y), id, flags, zone: (flags >> ZONE_SHIFT) - 1, hitAt: -1, seed: 0, ...fakePlayer() };
+    const a = { ...newWalk(x, y), id, flags, zone: (flags >> ZONE_SHIFT) - 1, hitAt: -1, seed: seedOf(id), ...fakePlayer() };
     actors.set(id, a);
     return a;
   };
@@ -147,5 +154,5 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
     clock.now = at;
     return { dt, now: at - dt, at, t: at * 1000, state: st, poses };
   };
-  return { ctx, clock, cues, bossLog, arenaLog, dropAt, made, worlds, actors, place, frame, draw: newDraw };
+  return { ctx, clock, cues, kitLog, bossLog, arenaLog, dropAt, made, worlds, actors, place, frame, draw: newDraw };
 }

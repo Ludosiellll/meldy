@@ -1,6 +1,6 @@
 /** The hunters' copies of the boss (mode B): a skeleton copy needs a loaded skeleton of its own; a clock does not. */
 import { describe, expect, it } from 'vitest';
-import type { Boss, BossKind } from '../../../lib/live/three';
+import type { Boss, BossBody, BossKind } from '../../../lib/live/three';
 import { BossCopies, type CopyKit } from './bossCopies';
 
 /** The kit's rule: one loaded skeleton per boss; createBoss of a skeleton with none loaded throws. */
@@ -13,7 +13,7 @@ function fakeKit() {
         k.loaded = false;
       }
       k.made++;
-      return {} as Boss;
+      return {} as Boss & BossBody;
     },
     loadBoss() {
       k.loads++;

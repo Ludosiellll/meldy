@@ -26,13 +26,13 @@ export function isPrey(flags: number): boolean {
   return (flags & 3) === KIND_PLAYER && (flags & (F_AWAY | F_CAUGHT | F_GHOST)) === 0;
 }
 
-export class Hunter {
+export class Hunter<B extends Boss = Boss> {
   private still = 0;
   private clock = 0;
   private struck = -Infinity;
 
   constructor(
-    readonly model: Boss,
+    readonly model: B,
     gait: number,
     public x: number,
     public y: number,

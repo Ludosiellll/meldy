@@ -15,8 +15,9 @@
  */
 import { Breath, STAGE_BOSS_HEIGHT, ZONE_COLOURS, loadKit, type Arena, type Boss, type BossBody, type BossKind, type Kit, type MoveMap, type View } from '../../../lib/live/three';
 import { F_AWAY, F_GHOST, F_ICE, KIND_PLAYER, STAND_LETTERS, type MapJson, type Pose, type StandHello, type StandState, type WorldId } from '../../../lib/live/move';
-import { PROJECTOR_WALK, newDraw, walkDrawn, walkTo } from './actors';
+import { PROJECTOR_WALK, walkDrawn, walkTo } from './actors';
 import { benchFrames, drawFrame, type Bench } from './bench';
+import { arenaSpec } from './camera';
 import { Crowd, type Actor, type BattleRow, type Shown } from './crowd';
 import type { SceneCue } from './cues';
 import { tally, timerFace, type TimerFace } from './plan';
@@ -24,7 +25,8 @@ import { Ring } from './ring';
 import type { StandRoom } from './room';
 import { RoundSwitch } from './roundSwitch';
 import { kindsOf } from './rounds/registry';
-import type { ActorDraw, Band, RoundCtx, RoundFrame, RoundId } from './rounds/types';
+import type { Band, RoundCtx, RoundFrame, RoundId } from './rounds/types';
+import { Spread } from './spread';
 import { STAND_WORLD, type StandWorld } from './world';
 
 /** What the screen shows outside the 3D picture, told only on change. */
@@ -57,8 +59,6 @@ export interface SceneOptions {
   world?: StandWorld;
 }
 
-/** How steeply the camera looks down at the arena, degrees: steep enough that the boss hides little behind it. */
-const TILT = 52;
 /** Ice breaks this long after the blow that thaws it, seconds. */
 const THAW_AFTER_BLOW_S = 0.25;
 /** Ice changed while the picture was away is shown as it is for this long after its return, seconds. */
@@ -75,6 +75,9 @@ function kitMap(map: MapJson): MoveMap {
     npc_spawns: map.npc_spawns,
   };
 }
+
+/** The body of one the round does not show. */
+const HIDDEN = { alpha: 0 };
 
 const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -107,7 +110,9 @@ export class StandScene {
   // reused every frame
   private readonly poses = new Map<number, Pose>();
   private readonly frameInfo: RoundFrame = { dt: 0, now: 0, at: 0, t: null, state: null, poses: this.poses };
-  private readonly draw: ActorDraw = newDraw();
+  /** Who is drawn in this frame, and how far aside the crowded ones. */
+  private readonly shown: Shown[] = [];
+  private readonly spread = new Spread();
   private readonly flags: number[] = [];
   private readonly band: Band = { top: 0, bottom: 1, aspect: 16 / 9 };
   private readonly sizes: ResizeObserver | null;
@@ -130,6 +135,7 @@ export class StandScene {
   ) {
     this.hooks = {
       onWelcome: () => {
+        this.mapped();
         this.rounds.setWorld(room.world);
         this.rebuild();
       },
@@ -142,6 +148,7 @@ export class StandScene {
       onWorld: (world) => {
         this.cut = true;
         this.crowd.lift();
+        this.mapped();
         this.rounds.setWorld(world);
       },
       onEvent: (e) => this.rounds.active?.event(e),
@@ -149,6 +156,7 @@ export class StandScene {
     room.sceneHooks.add(this.hooks);
     const { stand } = room.client;
     this.hello = stand.hello;
+    this.mapped();
     this.rounds.setWorld(room.world);
     if (stand.state) this.onState(stand.state, null);
     this.sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.measure()) : null;
@@ -319,6 +327,12 @@ export class StandScene {
 
   // ── the world ──
 
+  /** The room's map of now: where its answers are. */
+  private mapped(): void {
+    const { map } = this.room.client;
+    if (map) this.spread.setMap(map);
+  }
+
   private rebuild(): void {
     this.build().catch((e: unknown) => console.error('live: the projector’s arena was not built', e));
   }
@@ -410,8 +424,8 @@ export class StandScene {
   /** The projector's camera: the whole arena between the board and the buttons. */
   private frameArena(): void {
     this.ownCamera = false;
-    const { top, bottom } = this.options.margins;
-    if (this.view && this.arena) this.view.setCamera({ arena: this.arena.map, margins: { top, bottom, left: 0.01, right: 0.01 }, tilt: TILT });
+    this.measure();
+    if (this.view && this.arena) this.view.setCamera(arenaSpec(this.arena.map, this.band));
   }
 
   private measure(): void {
@@ -457,6 +471,8 @@ export class StandScene {
     const waits = this.waitsForBlow(at);
     this.tellTimer(t);
     this.flags.length = 0;
+    this.shown.length = 0;
+    this.spread.begin();
     let froze = false;
     let thawed = false;
     for (const [id, pose] of this.poses) {
@@ -465,10 +481,14 @@ export class StandScene {
       const known = this.crowd.get(id) ?? this.introduce(id);
       const a = known && this.crowd.show(known, pose.x, pose.y);
       if (!a) continue;
-      const ice = this.drawActor(a, pose, f);
+      const ice = this.move(a, pose, f);
       if (ice === 'formed') froze = true;
       else if (ice === 'broke') thawed = true;
+      this.spread.add(a, a.draw, at);
+      this.shown.push(a);
     }
+    this.spread.solve(dt);
+    for (const a of this.shown) this.put(a);
     // the room has the fallen as ghosts with the result, the picture not before the blow
     if (this.poses.size > 0) this.cut = false;
     if (!waits && !this.cut) this.tellTally();
@@ -489,10 +509,9 @@ export class StandScene {
     return this.crowd.get(id);
   }
 
-  /** One character: walking as the room moves it, then as the round has it. Says when ice formed or broke in sight. */
-  private drawActor(a: Shown, pose: Pose, f: RoundFrame): 'formed' | 'broke' | null {
-    const p = a.player;
-    const out = this.draw;
+  /** One character's place and pose: walking as the room moves it, then as the round has it. Says when ice formed or broke. */
+  private move(a: Shown, pose: Pose, f: RoundFrame): 'formed' | 'broke' | null {
+    const out = a.draw;
     const isNew = !a.placed;
     this.crowd.flags(a, pose.flags, f.at);
     walkTo(a, pose.x, pose.y, f.dt, PROJECTOR_WALK, out);
@@ -500,20 +519,25 @@ export class StandScene {
     if (out.pose === 'idle' && f.at >= a.cheerFrom && f.at < a.cheerUntil) out.pose = 'cheer';
     this.rounds.active?.actor(a, pose, f, out);
     walkDrawn(a, out, out.x !== pose.x || out.y !== pose.y);
-    const ice = this.options.mixed ? this.ice(a, isNew || f.now - this.backAt < RETURN_S, f.at) : null;
+    return this.options.mixed ? this.ice(a, isNew || f.now - this.backAt < RETURN_S, f.at) : null;
+  }
+
+  /** The same character on the screen, a little aside where others stand on its spot. */
+  private put(a: Shown): void {
+    const p = a.player;
+    const out = a.draw;
     p.setGhost(out.ghost);
-    p.setAway((pose.flags & F_AWAY) !== 0);
+    p.setAway((a.flags & F_AWAY) !== 0);
     if (out.facing !== null) p.setFacing(out.facing);
-    p.setPosition(out.x, out.y, out.z);
+    p.setPosition(out.x + this.spread.dx(a.id), out.y + this.spread.dy(a.id), out.z);
     p.setSpeed(a.speed);
-    p.setBody(out.hidden ? { ...out, alpha: 0 } : out);
+    p.setBody(out.hidden ? HIDDEN : out);
     if (out.upper !== a.upper) {
       a.upper = out.upper;
       p.playUpper(out.upper);
     }
     // in ice a character slides, it does not run
     p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose, out.rate);
-    return ice;
   }
 
   /**
@@ -524,7 +548,7 @@ export class StandScene {
   private ice(a: Shown, instant: boolean, at: number): 'formed' | 'broke' | null {
     const want = (a.flags & F_ICE) !== 0;
     if (want === a.iced) return null;
-    if (!instant && want && (this.draw.ghost || !this.draw.ice)) return null;
+    if (!instant && want && (a.draw.ghost || !a.draw.ice)) return null;
     if (!instant && !want && at < (this.rounds.active?.blowAt() ?? -Infinity) + THAW_AFTER_BLOW_S) return null;
     a.iced = want;
     a.player.setIce(want, instant);

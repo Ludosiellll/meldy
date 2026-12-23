@@ -8,7 +8,7 @@
  */
 import { toPlayerLook, type Kit, type Player, type PlayerLook } from '../../../lib/live/three';
 import { F_CAUGHT, KIND_PLAYER, ZONE_SHIFT, type RosterEntry } from '../../../lib/live/move';
-import { cheerDelay, newWalk, seedOf, type Walk } from './actors';
+import { cheerDelay, newDraw, newWalk, seedOf, type Walk } from './actors';
 import type { ActorDraw, ActorView } from './rounds/types';
 
 /** A battle's player as the database has it (the host's roster, in joining order): the class round the boss. */
@@ -38,7 +38,8 @@ export interface Actor extends Walk {
   iced: boolean;
   /** Kit second a battle's hit leaps at the boss (-Infinity: none). */
   leapAt: number;
-  /** What its arms do over the legs, as last asked for. */
+  /** How this frame draws it, and what its arms do over the legs as last asked for. */
+  readonly draw: ActorDraw;
   upper: ActorDraw['upper'];
   /** Drawn from the database's roster alone: its phone is not in the room. */
   puppet: boolean;
@@ -76,7 +77,7 @@ export class Crowd {
 
   private make(id: number, pid: string | null, name: string, look: unknown): Actor {
     const drawn = toPlayerLook(pid && this.looks.has(pid) ? this.looks.get(pid) : look);
-    return { ...newWalk(), id, pid, name, look: drawn, lookKey: JSON.stringify(drawn), player: null, flags: 0, zone: -1, hitAt: -1, seed: seedOf(id), cheerFrom: 0, cheerUntil: 0, iced: false, leapAt: -Infinity, upper: null, puppet: id < 0 };
+    return { ...newWalk(), id, pid, name, look: drawn, lookKey: JSON.stringify(drawn), player: null, flags: 0, zone: -1, hitAt: -1, seed: seedOf(id), cheerFrom: 0, cheerUntil: 0, iced: false, leapAt: -Infinity, draw: newDraw(), upper: null, puppet: id < 0 };
   }
 
   /** A character of the room's roster. */

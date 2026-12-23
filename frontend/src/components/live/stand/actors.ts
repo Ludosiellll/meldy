@@ -1,11 +1,17 @@
 /**
  * How a character moves, on the projector and on the phone alike: a walk, a run or standing told from the room's
- * positions, the fall with its tile, the climb out of the pit as a ghost. One set of rules for both screens; what the
- * two need differently (how fast is a run, how it is measured) is a WalkRule. Pure, tested in actors.test.ts.
+ * positions, a hop, the flight of a caught one, the fall with its tile, the climb out of the pit as a ghost. One set of
+ * rules for both screens; what the two need differently (how fast is a run, how it is measured) is a WalkRule. Pure,
+ * tested in actors.test.ts.
  */
 import { COLLAPSE, dropHeight } from '../../../lib/live/three/arenaPlan';
-import { easeOutBack } from './plan';
 import type { ActorDraw } from './rounds/types';
+
+/** 0…1 with a soft start and end. */
+export function smooth(k: number): number {
+  const u = Math.min(1, Math.max(0, k));
+  return u * u * (3 - 2 * u);
+}
 
 /** When a character runs, turns and jumps. */
 export interface WalkRule {
@@ -99,6 +105,68 @@ export function seedOf(id: number): number {
 /** Up to 0.36 s by the id: a class that cheers all at once looks like one character copied. */
 export const cheerDelay = (id: number): number => ((Math.abs(id) * 7) % 10) * 0.04;
 
+// ── hops ──
+
+/** On the floor before each hop: the landing of the last one, then a crouch. */
+const HOP_GROUND_S = 0.2;
+/** How deep the crouch is, and how much taller the body is as it leaves the floor (shares of its height). */
+const CROUCH = 0.13;
+const STRETCH = 0.06;
+
+/** Seconds from one landing to the next for hops this high (map units). */
+export const hopSeconds = (height: number): number => HOP_GROUND_S + 2 * Math.sqrt((2 * height) / COLLAPSE.gravity);
+
+/**
+ * Hops on the spot, one after another, `t` seconds after the first crouch began: a crouch, a stretch as it leaves the
+ * floor, a free fall back (the kit bends the knees at the landing). Sets the height and the shape; true: the legs are off
+ * the floor or about to be.
+ */
+export function hop(t: number, height: number, out: ActorDraw): boolean {
+  const all = hopSeconds(height);
+  const s = Math.max(0, t) % all;
+  if (s < HOP_GROUND_S) {
+    const g = s / HOP_GROUND_S;
+    out.squash = CROUCH * smooth((g - 0.25) / 0.4) - (CROUCH + STRETCH) * smooth((g - 0.7) / 0.3);
+    return g > 0.7;
+  }
+  const u = (s - HOP_GROUND_S) / (all - HOP_GROUND_S);
+  out.z = height * 4 * u * (1 - u);
+  out.squash = -STRETCH * (1 - smooth(u / 0.6));
+  return u < 0.85;
+}
+
+// ── a catch ──
+
+/** Seconds after the hunter's blow: in the air, going down on its back, getting up, on its feet by itself. */
+export const THROWN = { fly: 0.45, back: 0.2, up: 0.85, over: 1 } as const;
+/** How high it is thrown, map units. */
+const THROW_HEIGHT = 70;
+/** How closely it follows the room's place, 1/s: the room stops it dead, on the screen it slides to a stop. */
+const SLIDE = 9;
+
+/**
+ * A caught character `u` seconds after the blow, on its way to where the room has it: thrown with its face to the hunter,
+ * once over in the air, down on its back, a slide, up again. False: it is on its feet, the room moves it. `w`: where it
+ * was drawn last; `out` comes as the walk left it. `calm`: no somersault.
+ */
+export function thrown(u: number, w: { readonly x: number; readonly y: number }, dt: number, calm: boolean, out: ActorDraw): boolean {
+  if (!(u >= 0) || u >= THROWN.over) return false;
+  const k = 1 - Math.exp(-SLIDE * Math.max(0, dt));
+  out.x = w.x + (out.x - w.x) * k;
+  out.y = w.y + (out.y - w.y) * k;
+  if (out.facing !== null) out.facing += Math.PI;
+  out.ice = false;
+  if (u < THROWN.fly) {
+    const f = u / THROWN.fly;
+    out.z = THROW_HEIGHT * 4 * f * (1 - f);
+    if (!calm) out.lean = -2 * Math.PI * f;
+  }
+  out.pose = u < THROWN.back ? 'fall' : u < THROWN.up ? 'lie' : 'getup';
+  // on its back by the time it lands; up before the room lets it run
+  out.rate = out.pose === 'getup' ? 2.2 : u < THROWN.fly ? 2 : 1;
+  return true;
+}
+
 // ── the fall ──
 
 /** A fallen character drops this long before it rises as a ghost, seconds. */
@@ -142,10 +210,10 @@ export function fallFrame(f: FallPlan, at: number): FallFrame {
   return { pit: true, z: Math.max(COLLAPSE.gone, z), falling: true };
 }
 
-/** The climb at `k` (0…1): from where it fell to where the room has it now, up through the floor. */
+/** The climb at `k` (0…1): from where it fell to where the room has it now, up through the floor and no higher. */
 export function climbTo(from: { x: number; y: number }, to: { x: number; y: number }, k: number, out: ActorDraw): void {
-  const m = Math.min(1, k * 1.4);
+  const m = smooth(k * 1.4);
   out.x = from.x + (to.x - from.x) * m;
   out.y = from.y + (to.y - from.y) * m;
-  out.z = -CLIMB_FROM + CLIMB_FROM * easeOutBack(k);
+  out.z = -CLIMB_FROM * (1 - Math.min(1, k)) ** 3;
 }

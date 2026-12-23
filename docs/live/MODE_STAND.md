@@ -253,12 +253,17 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
   sends `{"t":"cmd","op":"sync"}` (useHostGame's `onMoved`); a kick is also sent to the room (`kick`).
 - The 3D arena is the welcome's map with the hello's `floor` and `stage` (KIT_3D.md): the boss stands on the stage in
   the middle; the frame and the stage's column are exactly the server's solids.
-- Timeline of a question: the zones light (closed zones plain) at `countdown`; the timer counts `closes −
-  serverNow()`; the live counts per zone come from the snapshot flags; at `closes − alarm_ms` the boss rings and the
-  timer shakes; at `closes` (room clock) the boss jumps; its blow drops the floor at once if the `reveal` is already
+- Timeline of a question (`rounds/run/scene.ts`): the zones light (closed zones plain) at `countdown`; the boss jumps in
+  time to land on its stage at `opens`, the zones' edges light up from the middle outwards and it points at the class; the
+  timer counts `closes − serverNow()`; the live counts per zone come from the snapshot flags; at `closes − alarm_ms` the
+  boss rings, the timer shakes, the floor trembles, the light goes down, the camera moves in by 8 %, whoever stands is on
+  guard and looks at the boss, whoever is on no answer hops; at `closes` (room clock) the boss jumps; its blow drops the floor at once if the `reveal` is already
   here (usually: closes + 0.25 s + the call), else as soon as it comes. Each character in `res.fell` stays where it
-  stood, drops with its tile, and rises out of the pit as a ghost (about 1.7 s), then follows the room again. Survivors
-  on the right zone cheer. `floor: up` raises the tiles and brings `res.back` back to life. A `reveal` older than 1 s
+  stood, totters for the last 0.3 s, hangs in the air a moment after its tile has gone, drops, and rises out of the pit
+  as a ghost (about 1.8 s), then follows the room again. Those on the right zone turn to the class and hop (`cheers.ts`:
+  each at its own pace, every third in its own way, the fastest twice as high under paper) until the floor is back; the
+  camera steps 12 % towards the zone when there is one right one. `floor: up` raises the tiles and brings `res.back` back
+  to life, out of the ghost with a hop in a puff of dust. A `reveal` older than 1 s
   is drawn as it is (the floor down, ghosts floating).
 - Any frame rate (`stand/plan.ts`, `FloorShow` and `fallFrame`; the kit's clock is real time, KIT_3D §4): the floor is
   drawn down at least once between the stomp and its return. The room's `floor: up` waits for a frame that has shown
@@ -266,6 +271,11 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
   itself, and the next frame raises the floor; meanwhile those standing stay where they stood. Each fallen character
   is drawn in its fall at least once (a frame that would skip it shows it ~70 units down, its climb starts after).
   Checked at 2, 0.22 and 0.15 frames a second and with the loop stopped through the reveal (scratch probe, 21.10).
+- A crowd on one spot is drawn apart (`stand/spread.ts`), for every kind of round: up to 22 units aside, never in another
+  zone than the one the room counts a character in; those who run, fly or fall are where the room has them.
+- The camera (`stand/camera.ts`): the whole arena from 44° above the floor, the lowest at which a question with six
+  answers leaves its far signs clear of the pills; every move from there is a share of the way to a point of the floor.
+  A viewer who asks for less motion gets the still view, no hops, no somersaults, no tottering.
 - A character is drawn from the room's first position of it (the model is made then): a mixed game's lobby sends no
   positions, and a character drawn before them stood in the arena's corner for the first second of a round.
 - Per frame: positions straight into the scene in the kit's requestAnimationFrame; the timer's second, the zone counts

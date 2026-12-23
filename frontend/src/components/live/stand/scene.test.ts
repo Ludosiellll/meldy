@@ -3,8 +3,8 @@
  * round the boss and its ice, what the board hears, another world's round. The rounds' own pictures: rounds/.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { F_CAUGHT, F_GHOST, F_ICE, STAND_ARENA, type Pose, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
-import type { CameraSpec } from '../../../lib/live/three';
+import { F_CAUGHT, F_GHOST, F_ICE, STAND_ARENA, mapFromJson, type GameMap, type Pose, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
+import type { CameraPlace, CameraSpec } from '../../../lib/live/three';
 import { HELLO, fakeArena, fakeBoss, fakePlayer, flagsIn, revealed, state } from './fakeKit';
 import type { SceneHooks, StandRoom } from './room';
 import { ROUNDS } from './rounds/registry';
@@ -18,6 +18,8 @@ vi.mock('../../../lib/live/three', async (importOriginal) => ({
   loadKit: () => Promise.resolve(loaded.kit),
 }));
 
+/** Where the fake view stands for the whole arena. */
+const WHOLE: CameraPlace = { eye: { x: 800, y: 1900, z: 1500 }, target: { x: 800, y: 520, z: 0 }, fov: 38, shift: { x: 0, y: 0 } };
 const NAMES = ['Аня', 'Боря', 'Вера'];
 const roster: RosterEntry[] = NAMES.map((name, i) => [i + 1, 0, `p${i + 1}`, name, null]);
 const welcome = (over: object = {}) => ({ t: 'welcome', map: STAND_ARENA, roster, ...over }) as unknown as Welcome;
@@ -41,10 +43,13 @@ function world() {
     createArena: () => arena,
     loadBoss: () => Promise.resolve(),
     setWorld: (id: string) => void worlds.push(id),
+    setTension() {},
+    burst() {},
     mount: () => ({
       start: (f: typeof onFrame) => void (onFrame = f),
       stop: () => void (onFrame = () => {}),
       setCamera: (spec: CameraSpec) => void cameras.push(spec),
+      framing: () => WHOLE,
       warmUp: () => Promise.resolve(),
       shake() {},
     }),
@@ -56,6 +61,7 @@ function world() {
   const hooks = new Set<SceneHooks>();
   const client = {
     welcome: null as Welcome | null,
+    map: null as GameMap | null,
     roster: new Map<number, RosterEntry>(),
     stand: { hello: null as StandHello | null, state: null as StandState | null },
     serverNow: () => clock.room,
@@ -86,6 +92,7 @@ function world() {
     scene: (options = {}) => new StandScene(document.createElement('canvas'), room, hud, 'clock', { margins: { top: 0.2, bottom: 0.1 }, ...options }),
     join(w = welcome()) {
       client.welcome = w;
+      client.map = mapFromJson(w.map);
       client.roster = new Map(w.roster.map((e) => [e[0], e]));
       hooks.forEach((h) => h.onWelcome?.(w));
       client.stand.hello = HELLO;
@@ -134,6 +141,25 @@ describe('the projector’s characters', () => {
     expect(w.log('Аня').slice(-1)).toEqual(['pose run']);
     expect(w.log('Аня')).toContain(`facing ${Math.PI / 2}`);
     expect(w.heard).toContain('tally 1,0,0,0 1 1 0');
+  });
+
+  it('those on one spot are drawn apart, in the zone they are counted in', async () => {
+    const w = world();
+    const scene = w.scene();
+    w.join();
+    w.say(state());
+    await scene.start();
+    // on the lower edge of А: the only way to part is along it or into it
+    for (const id of [1, 2, 3]) w.poses.set(id, { x: 300, y: 458, flags: flagsIn(0) });
+    for (let i = 0; i < 60; i++) w.frame();
+    const at = NAMES.map((n) => w.log(n).filter((l) => l.startsWith('at ')).pop()!.split(' ').slice(1, 3).map(Number));
+    for (const [x, y] of at) {
+      expect(y).toBeLessThan(460);
+      expect(Math.hypot(x - 300, y - 458)).toBeLessThan(22.1);
+    }
+    expect(Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1])).toBeGreaterThan(15);
+    expect(w.log('Аня')).toContain('pose idle');
+    expect(w.log('Аня')).not.toContain('pose run');
   });
 
   it('a kicked player is gone, a new one has a line in the roster first', async () => {
@@ -314,7 +340,7 @@ describe('another world’s round', () => {
     w.say(state());
     w.frame();
     const whole = w.cameras[w.cameras.length - 1];
-    expect(whole.arena).toBeDefined();
+    expect(whole).toMatchObject(WHOLE);
     w.poses.set(1, { x: 1200, y: 300, flags: flagsIn(1) });
     w.frame();
     w.heard.length = 0;

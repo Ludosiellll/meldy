@@ -31,7 +31,7 @@ const lock: Play = (s) => {
 const ALL: Table = {
   tick: (s) => s.tick(false),
   tickLast: (s) => s.tick(true),
-  start: (s) => s.whoosh(0),
+  start: (s) => s.count(0),
   warn: (s, _n, c) => {
     s.hurry(true);
     if (c.battle) s.roll(true);
