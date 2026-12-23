@@ -81,4 +81,17 @@ describe('the phone’s shots', () => {
     expect(x1 - x0).toBeGreaterThan(0);
     expect(x1 - x0).toBeLessThan(8);
   });
+
+  it('on its side, the park beside the question’s card is still drawn', () => {
+    const at = (band: Band) => {
+      const camera = new PhoneCamera();
+      camera.fit(1100, band);
+      camera.begin();
+      camera.frame(scene(), { x: 600, y: 1400 });
+      return camera;
+    };
+    const bush = [-1000, 700] as const;
+    expect(at({ top: 0.1, bottom: 0.9, aspect: 844 / 390 }).sees(...bush)).toBe(true);
+    expect(at({ top: 0.24, bottom: 0.76, aspect: 0.46 }).sees(...bush)).toBe(false);
+  });
 });

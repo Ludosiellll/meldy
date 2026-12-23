@@ -147,6 +147,8 @@ class Stand {
   private readonly spec: Spec;
   private readonly shot: Shot = { y: 0, dist: 1000, shift: 0 };
   aspect = 1;
+  /** How far aside is still in the picture, half widths of it: more where the shell moves the picture aside. */
+  edge = 1;
 
   constructor(private readonly fov: number) {
     this.spec = { eye: { x: 600, y: 0, z: 0 }, target: { x: 600, y: 0, z: 0 }, fov, shift: { x: 0, y: 0 } };
@@ -168,7 +170,7 @@ class Stand {
     const { spec, shot, aspect, fov } = this;
     const aside = Math.max(0, Math.abs(x - spec.eye.x) - AROUND);
     const top = onScreen([aside, y, TALL], shot, aspect, 0, fov);
-    return y < spec.eye.y && top.y > -1 && Math.min(top.x, onScreen([aside, y, 0], shot, aspect, 0, fov).x) < 1;
+    return y < spec.eye.y && top.y > -1 && Math.min(top.x, onScreen([aside, y, 0], shot, aspect, 0, fov).x) < this.edge;
   };
 }
 
@@ -341,6 +343,8 @@ export class PhoneCamera implements TrackCamera {
     if (key === this.key) return;
     this.key = key;
     this.stand.aspect = band.aspect;
+    // held on its side: the question's card stands at the left, the picture goes to the right of it
+    this.stand.edge = band.aspect > 1 ? 1.5 : 1;
     this.shots = [];
     for (let y = PEN_TOP; y <= GATE + length + 200; y += STEP) this.shots.push(phoneShot(y, band));
   }
