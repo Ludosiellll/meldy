@@ -157,13 +157,14 @@ export const LANDING_BATTLE_PHONE: Footage = {
 };
 
 /**
- * An answer aloud on a phone, the landing's oral exam. 600 × 1298, 16.16 s, 383 KB in 5 parts.
+ * An answer aloud on a phone, the landing's oral exam. 600 × 1298, 16.16 s, 335 KB in 4 parts.
  * Re-cut 19.11 (the owner: «мне нравится концепция экрана телефона, но что-то тут не так» — the cut that stood here
  * showed one moment of an answer, the lower third of its screen empty): the whole phone screen of the take the deck's
- * slide 10 is cut from, in four steps (deck/cf11/motion/landing-oral.html).
+ * slide 10 is cut from, in four steps (deck/cf11/motion/landing-oral.html). 23.12: straight cuts between the screens, the
+ * dissolves laid one text over another.
  */
 export const LANDING_ORAL: Footage = {
-  ...files('landing-oral', '83701ed45b', 5),
+  ...files('landing-oral', '343e6fd20a', 4),
   width: 600,
   height: 1298,
   duration: 16.16,
