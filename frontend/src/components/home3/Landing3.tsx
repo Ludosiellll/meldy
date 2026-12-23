@@ -95,12 +95,13 @@ function Header() {
           </a>
         ))}
       </nav>
-      <a className="h3-quiet p3-bar-in" href="/login">
-        {CTA.signIn}
-      </a>
       <a className="h3-btn h3-btn--blue p3-bar-try" href="/try" aria-label={CTA.example}>
         {CTA.exampleShort}
         <span>{CTA.exampleRest}</span>
+      </a>
+      {/* The last one: where the first screen has it, and still at the edge when the button beside it is away. */}
+      <a className="h3-quiet p3-bar-in" href="/login">
+        {CTA.signIn}
       </a>
     </header>
   );

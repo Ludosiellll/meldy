@@ -67,10 +67,8 @@
   display: flex;
   gap: 24px;
 }
-.p3-bar-in {
-  margin-left: auto;
-}
 .p3-bar .p3-bar-try {
+  margin-left: auto;
   min-height: 44px;
   padding: 0 20px;
   font-size: 16px;
@@ -709,6 +707,28 @@
   .p3-btn-stage {
     min-height: 50px;
     margin-top: 14px;
+  }
+}
+/* the narrowest phones: the end's heading stays in two lines, its button beside the student */
+@media (max-width: 374px) {
+  .p3-end .p3-h2 {
+    font-size: 9.1vw;
+  }
+}
+@media (max-width: 359px) {
+  .p3-end {
+    --him: 84px;
+  }
+  .p3-end-acts {
+    margin: 0 0 calc(var(--him) * 0.558 - 22px) 5px;
+  }
+  .p3-end .h3-btn {
+    min-height: 44px;
+    font-size: 13.8px;
+  }
+  .p3-end .h3-link {
+    min-height: 24px;
+    font-size: 14.5px;
   }
 }
 @media (max-width: 699px) {
