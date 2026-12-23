@@ -28,7 +28,7 @@ BEGIN
     RAISE EXCEPTION 'test_docs_size_512_kb';
   END IF;
   IF (SELECT pg_catalog.count(*) FROM pg_catalog.pg_constraint k
-       WHERE k.conrelid = 'public.test_docs'::regclass AND k.contype = 'c' AND pg_catalog.pg_get_constraintdef(k.oid) LIKE '%octet_length%') <> 1 THEN
+       WHERE k.conrelid = 'public.test_docs'::regclass AND k.contype = 'c' AND pg_catalog.pg_get_constraintdef(k.oid) LIKE '%octet_length((doc)::text)%') <> 1 THEN
     RAISE EXCEPTION 'test_docs_one_size_check';
   END IF;
 

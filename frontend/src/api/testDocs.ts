@@ -7,6 +7,8 @@
  *   (0 for the first save). Another tab saved since → MC020 (detail «stale», the message carries nothing: the page
  *   reads the document again); a document the server refuses → 22023 with the broken rule as the detail (or «size»);
  *   an exam that is not the caller's → P0002.
+ * - `test_doc_save(p_container_id, p_doc, p_rev, p_drafts)` (20261223120000_constructor_drafts.sql): the page and the
+ *   author's unfinished work under one revision; test_doc_get then gives `drafts` too.
  *
  * Errors come as ContainerApiError (api/containers.ts), MC020 with its own words. The stored document is returned as
  * it came (`doc: unknown`): the studio passes it through lib/studio/doc.ts normalizeDoc before showing it.
@@ -26,7 +28,14 @@ export interface StoredDoc {
   doc: unknown;
   rev: number;
   updated_at: string;
+  /** The unfinished work as it was saved ({} for none); absent from a database before 20261223120000. */
+  drafts?: unknown;
 }
+
+/** Unfinished work as the server takes it: an object of version 1 up to DRAFTS_MAX_BYTES, its inside is the page's own. */
+export type StoredDrafts = Record<string, never> | ({ v: 1 } & Record<string, unknown>);
+/** Of the text jsonb gives back, which has a space after every colon and comma: a little more than JSON.stringify makes. */
+export const DRAFTS_MAX_BYTES = 262_144;
 
 export interface DocSaved {
   rev: number;
@@ -82,15 +91,27 @@ export async function fetchTestDoc(containerId: Uuid): Promise<StoredDoc | null>
     doc: raw.doc,
     rev,
     updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : '',
+    ...('drafts' in raw ? { drafts: raw.drafts } : {}),
   };
 }
 
 /** Saves the whole page over revision `rev` (0 — the first save); the new revision comes back. */
 export async function saveTestDoc(containerId: Uuid, doc: TestDoc, rev: number): Promise<DocSaved> {
-  const raw = await rpc('test_doc_save', { p_container_id: containerId, p_doc: doc, p_rev: rev });
+  return saved(await rpc('test_doc_save', { p_container_id: containerId, p_doc: doc, p_rev: rev }));
+}
+
+function saved(raw: unknown): DocSaved {
   const next = isRecord(raw) ? revOf(raw.rev) : null;
   if (!isRecord(raw) || next === null) throw badShape('test_doc_save');
   return { rev: next, updated_at: typeof raw.updated_at === 'string' ? raw.updated_at : '' };
+}
+
+/**
+ * The page and the unfinished work over revision `rev`, both or neither. `drafts` null leaves the stored ones; `doc`
+ * null leaves the page (a pause in typing then sends a few hundred bytes, not 960 questions) and needs a saved page.
+ */
+export async function saveTestWork(containerId: Uuid, doc: TestDoc | null, rev: number, drafts: StoredDrafts | null): Promise<DocSaved> {
+  return saved(await rpc('test_doc_save', { p_container_id: containerId, p_doc: doc, p_rev: rev, p_drafts: drafts }));
 }
 
 /** Another tab saved the page after this one read it (MC020). */

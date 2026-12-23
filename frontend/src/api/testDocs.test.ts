@@ -4,7 +4,7 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock('../lib/supabase', () => ({ supabase: { rpc }, supabaseAnonKey: 'anon-key' }));
 
 import { ContainerApiError } from './containers';
-import { STALE_CODE, STALE_TEXT, fetchTestDoc, isStale, refusedRule, saveTestDoc } from './testDocs';
+import { STALE_CODE, STALE_TEXT, fetchTestDoc, isStale, refusedRule, saveTestDoc, saveTestWork } from './testDocs';
 import { emptyDoc } from '../lib/studio/doc';
 
 const EXAM = '11111111-2222-4333-8444-555555555555';
@@ -80,5 +80,29 @@ describe('api/testDocs: test_doc_save', () => {
   it('refuses an answer without a revision', async () => {
     rpc.mockResolvedValue({ data: { updated_at: 'x' }, error: null });
     await expect(saveTestDoc(EXAM, emptyDoc('Химия'), 1)).rejects.toBeInstanceOf(ContainerApiError);
+  });
+});
+
+describe('api/testDocs: the unfinished work', () => {
+  const drafts = { v: 1 as const, parts: [{ id: 'abcdefgh1', after: null }] };
+
+  it('comes with the page, as it was saved', async () => {
+    rpc.mockResolvedValue({ data: { container_id: EXAM, doc: {}, rev: 3, updated_at: '', drafts }, error: null, status: 200 });
+    expect((await fetchTestDoc(EXAM))?.drafts).toEqual(drafts);
+  });
+
+  it('goes alone, with the page, or stays: null is said, never left out', async () => {
+    rpc.mockResolvedValue({ data: { rev: 4, updated_at: '' }, error: null, status: 200 });
+    await expect(saveTestWork(EXAM, null, 3, drafts)).resolves.toEqual({ rev: 4, updated_at: '' });
+    expect(rpc).toHaveBeenLastCalledWith('test_doc_save', { p_container_id: EXAM, p_doc: null, p_rev: 3, p_drafts: drafts });
+    const doc = emptyDoc('Химия');
+    await saveTestWork(EXAM, doc, 4, null);
+    expect(rpc).toHaveBeenLastCalledWith('test_doc_save', { p_container_id: EXAM, p_doc: doc, p_rev: 4, p_drafts: null });
+  });
+
+  it('names what the server refused', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'invalid drafts', details: 'drafts_size' }, status: 400 });
+    const error = await saveTestWork(EXAM, null, 3, drafts).catch((caught: unknown) => caught);
+    expect(refusedRule(error)).toBe('drafts_size');
   });
 });

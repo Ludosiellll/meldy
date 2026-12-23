@@ -9,6 +9,7 @@ import { supabase, supabaseAnonKey } from '../lib/supabase';
 import { CONTAINER_ERROR_TEXT, ContainerApiError, containerError } from './containers';
 import { QUIZ_ERRORS } from '../components/quiz/copyQuiz';
 import type { Uuid } from '../types/container';
+import type { SkippedAnswer } from '../types/itemRule';
 import type { GuardEvent } from '../lib/quizzes/guard';
 import type {
   AttemptAnswer,
@@ -303,11 +304,16 @@ export async function startQuiz(code: string, name: string, token: string | null
   return { ...raw, items: rows(raw.items, 'id'), answers: rows(raw.answers, 'item_id') };
 }
 
+/**
+ * The answers given since the last call. `skipped`: those that no longer fit their question (the author changed it); the
+ * others are saved, and what was saved for these before stays (20261223120000_constructor_drafts; before it one such
+ * answer refused the whole call with 22023).
+ */
 export async function sendAnswers(
   attemptId: Uuid,
   answers: QuizAnswerInput[],
   token: string | null = null,
-): Promise<{ saved: number; server_now: string; deadline_at: string | null }> {
+): Promise<{ saved: number; server_now: string; deadline_at: string | null; skipped?: SkippedAnswer[] }> {
   return token
     ? shaped(await rpc('quiz_guest_answer', { p_attempt_id: attemptId, p_token: token, p_answers: answers }), 'quiz_guest_answer', 'saved')
     : shaped(await rpc('quiz_answer', { p_attempt_id: attemptId, p_answers: answers }), 'quiz_answer', 'saved');
