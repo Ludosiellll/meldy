@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import live_move as lm  # noqa: E402
 import live_move_mixed as mixed  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
 import live_move_stand as stand  # noqa: E402
 from live_mixed_fake import FakeMixedDb  # noqa: E402
 
@@ -86,8 +87,8 @@ def test_a_void_round_changes_nobody():
 
 def test_the_line_up_is_out_of_every_zone_and_off_the_stage():
     m = stand.arena_map()
-    assert len(mixed.LINE) >= lm.MAX_PLAYERS and len(set(mixed.LINE)) == len(mixed.LINE)
-    for x, y in mixed.LINE:
+    assert len(rounds.LINE) >= lm.MAX_PLAYERS and len(set(rounds.LINE)) == len(rounds.LINE)
+    for x, y in rounds.LINE:
         assert m.zone_index(x, y) == 0
         assert lm.move_circle(m, x, y, 0.0, 0.0, lm.PLAYER_R) == (x, y)       # free: no wall, no stage
         assert math.hypot(x - stand.STAGE[0], y - stand.STAGE[1]) >= stand.STAGE[2] + lm.PLAYER_R
@@ -105,7 +106,7 @@ class World:
         self.db = FakeMixedDb(GAME, HOST, list(questions), every=3, time_s=time_s, clock=lambda: self.t[0])
         st = self.db.host_state_sync()
         self.game = mixed.MixedGame(time_s=time_s, q_count=len(questions), every=3, rounds=st["mixed"]["rounds"])
-        self.room = lm.Room(GAME, stand.arena_map(), hooks=self.game)
+        self.room = lm.Room(GAME, stand.arena_map(), hooks=self.game, world="arena")
         self.game.room = self.room
         self.decided: list[tuple[int, list]] = []
         self.game.on_decide = lambda qi, answers: self.decided.append((qi, answers))
@@ -211,7 +212,7 @@ def test_a_movement_round_lines_up_tracks_and_stomps_and_the_floor_brings_everyo
     assert me["frozen"] and me["last"]["froze"] and me["last"]["fell"] and me["last"]["choice"] is None and not me["ghost"]
     me = w.game.me_of(pid(0))
     assert me["last"]["ok"] and me["last"]["pts"] == res["hits"][0]["dmg"] and not me["last"]["fell"] and me["pts"] == w.db.players[pid(0)]["dmg"]
-    w.run_ms(stand.FLOOR_MS + 100)
+    w.run_ms(rounds.FLOOR_MS + 100)
     assert w.game.floor == "up" and not any(flags(w.room, p) & lm.F_GHOST for p in w.ps)    # nobody stays a ghost
     assert flags(w.room, w.ps[1]) & mixed.F_ICE and flags(w.room, w.ps[3]) & mixed.F_ICE   # the battle's freeze stays
     w.next()

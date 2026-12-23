@@ -4,9 +4,10 @@ A room without a mode is the bare movement sandbox. A mode brings its map, its `
 its own JSON messages and the link to the live game's state in the database. ``make_mode`` picks it from the game's
 settings, as ``live_host_state`` returns them when the host's screen opens the room.
 
-Modes: ``"stand"`` — A «Встань на ответ» (``live_move_stand.py``, docs/live/MODE_STAND.md); a battle (``"boss"``)
-with ``stand_every`` > 0 — the battle with movement rounds (``live_move_mixed.py``, docs/live/MODE_MIXED.md). Mode B
-«Убеги от Дедлайна» (``"run"``) will be a new module and one more branch in ``make_mode``.
+Modes: ``"stand"`` — «Встань на ответ», every question a movement round (``live_move_stand.py``,
+docs/live/MODE_STAND.md); ``"boss"`` — the battle, with ``stand_every`` > 0 every Nth question a movement round
+(``live_move_mixed.py``, docs/live/MODE_MIXED.md). What a movement round is played as («Встань на ответ», «Убеги от
+Дедлайна», «Полоса препятствий», «Снежки») is no mode: both take it from ``live_move_rounds.py``.
 """
 
 from __future__ import annotations
@@ -74,5 +75,4 @@ def make_mode(host_state: dict[str, Any] | None, runner: "RoomRunner", source: G
         from live_move_mixed import MixedMode
 
         return MixedMode(runner, host_state or {}, source)
-    # Mode B «Убеги от Дедлайна» ("run") goes here.
     return None

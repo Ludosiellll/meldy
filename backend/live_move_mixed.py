@@ -1,11 +1,11 @@
 """A battle with movement rounds on top of a movement room (contract: docs/live/MODE_MIXED.md).
 
 The live game is the battle «Битва с монстром»: phones answer with buttons, the class fights «Дедлайн» (HP, freezes,
-heals). In a mixed game (``settings.stand_every`` 3, 5 or 10) every Nth question is a movement round of «Встань на
-ответ»: the question is played in the arena, the room reads the zones at the deadline and writes them with
-``live_stand_close``, and the database closes the round with the battle's own close (the same damage, freezes, thaws,
-heal and phases). The database says which question is a movement round (``question.stand`` in ``live_host_state``);
-the room never computes the rule.
+heals). In a mixed game (``settings.stand_every`` 3, 5 or 10) every Nth question is a movement round: the question is
+played in the room, as one of the four kinds of ``live_move_rounds.py``, the room reads the answers at the deadline
+and writes them with ``live_stand_close``, and the database closes the round with the battle's own close (the same
+damage, freezes, thaws, heal and phases). The database says which question is a movement round (``question.stand`` in
+``live_host_state``); the room never computes that rule.
 
 The room runs the stand rules only while a movement round is on screen (its countdown, open and reveal): zone
 tracking each tick, the decision at ``closes + 250 ms``, the write, the stomp, 10 snapshots a second. Between movement
@@ -25,30 +25,12 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 import live_move as lm
+import live_move_rounds as rounds
 import live_move_stand as stand
 
 # A character frozen in the battle (a wrong answer, or none from phase 1): drawn with ice. A right zone thaws it.
 # Bits 5-7 belong to the room's mode; F_GHOST (bit 5) is the fall of this round only.
 F_ICE = 1 << 6
-
-# Where everyone stands when a movement round is announced: two rows along the corridor between the zones (y 490 and
-# 550 are outside every zone), clear of the stage, the nearest to the stage first. Every character starts as far from
-# every zone as the others: nobody keeps a zone from an earlier round.
-LINE_ROWS = (490.0, 550.0)
-LINE_STEP = 40.0
-LINE_CLEAR = 100.0           # |x − stage x| below this is the stage (radius 80 + a character's 18)
-
-
-def line_spots() -> list[tuple[float, float]]:
-    xs = [60.0 + LINE_STEP * k for k in range(int((1540.0 - 60.0) / LINE_STEP) + 1)]
-    xs = [x for x in xs if abs(x - stand.STAGE[0]) >= LINE_CLEAR]
-    spots = [(x, y) for x in xs for y in LINE_ROWS]
-    spots.sort(key=lambda s: (abs(s[0] - stand.STAGE[0]), s[0], s[1]))
-    return spots
-
-
-LINE = line_spots()
-
 
 # ─────────────────────────────────────────── The battle's numbers (mirror) ───────────────────────────────────────────
 
@@ -190,13 +172,12 @@ class MixedGame(stand.StandGame):
     lobby); ``live`` says whether the arena is on (a movement round's countdown, open or reveal)."""
 
     def __init__(self, *, time_s: int = 20, speed: bool = True, q_count: int = 0, boss: str = "clock", every: int = 0,
-                 rounds: Iterable[int] = ()) -> None:
-        super().__init__(time_s=time_s, speed=speed, q_count=q_count, boss=boss)
+                 rounds: Iterable[int] = (), game_id: str = "", round_kind: str = rounds.MIX) -> None:
+        super().__init__(time_s=time_s, speed=speed, q_count=q_count, boss=boss, game_id=game_id, round_kind=round_kind)
         self.every = every
         self.rounds = [int(r) for r in rounds]
         self.round: str | None = None
         self.iced: set[str] = set()                    # live_players.id frozen in the battle (the database's word)
-        self.placed: set[int] = set()                  # entity ids lined up for this movement round
 
     @property
     def live(self) -> bool:
@@ -205,22 +186,26 @@ class MixedGame(stand.StandGame):
     # ── the game's state (from the database) ──
 
     def begin(self, qi: int, q: dict[str, Any], opens_ms: float, closes_ms: float, now_ms: float) -> None:
-        """A movement round is announced (or found running: the room learned it late): the arena is on and everyone
-        lines up, so nobody starts on a zone kept from an earlier round. A round found already closed (the reveal of a
-        room that came late) moves nobody."""
+        """A movement round is announced (or found running: the room learned it late): its place is on and everyone
+        lines up. A round found already closed (the reveal of a room that came late) moves nobody."""
         self.round = "stand"
         self.ghosts = set()
-        self.placed = set()
         super().begin(qi, q, opens_ms, closes_ms, now_ms)
         if self.room is not None:
             for p in self.room.players.values():
-                if now_ms < closes_ms:
-                    self._line_up(p)
                 self._ice(p)
 
-    def chase_round(self, qi: int) -> bool:
-        """The second, fourth, … movement round of the game is a chase («Убеги от Дедлайна», MODE_RUN.md)."""
-        return qi in self.rounds and self.rounds.index(qi) % 2 == 1
+    def round_no(self, qi: int) -> int:
+        """Which of the battle's movement rounds question qi is, from 0."""
+        return sum(r < qi for r in self.rounds)
+
+    def round_total(self) -> int:
+        return len(self.rounds)
+
+    @property
+    def lines_up(self) -> bool:
+        """Always: the buttons came before, and nobody starts on a zone kept from an earlier round."""
+        return True
 
     def tap(self, qi: int, phase: str) -> None:
         """A button question (countdown, open or reveal): the arena is off; nothing is tracked."""
@@ -228,8 +213,7 @@ class MixedGame(stand.StandGame):
             self.ghosts = set()
             self._floor_up()
         self._release()
-        self._call_off()
-        self.chase = False
+        self._leave()
         self.round = "tap"
         self.qi = qi
         self.q = None
@@ -259,8 +243,8 @@ class MixedGame(stand.StandGame):
         if self.floor == "up":
             self._paint(p, False)
         self._ice(p)
-        if self.round == "stand" and self.phase in ("countdown", "open") and not self.decided and p.id not in self.placed:
-            self._line_up(p)
+        if self.round == "stand":
+            self._line_up_late(p)
 
     # ── each tick ──
 
@@ -284,10 +268,10 @@ class MixedGame(stand.StandGame):
         fall_ticks = max(1, math.ceil(stand.FALL_MS * room.tick_hz / 1000))
         fell: list[int] = []
         for p in room.players.values():
-            on_island = self.at_decision.get(p.id, room.map.zone_index(p.x, p.y)) - 1 in keys
+            on_island = self.at_decision.get(p.id, room.zone_of(p)) - 1 in keys
             if void or on_island:
                 self._paint(p, False)
-                p.frozen_until = stand.HOLD if not void else 0
+                p.frozen_until = rounds.HOLD if not void else 0
             else:
                 fell.append(p.id)
                 self._paint(p, True)
@@ -336,7 +320,9 @@ class MixedGame(stand.StandGame):
         self.applied_qi = qi
         self.phase = "reveal"
         self.floor = "up" if void else "down"
-        self.back_at = now_ms if void else now_ms + stand.FLOOR_MS
+        if not void:
+            self.rule.apply(self, fell_set, now_ms)
+        self.back_at = now_ms if void else now_ms + self.rule.hold_ms
         by_pid = {pid: p.id for pid, p in room.by_pid.items()}
         boss = res.get("boss") if isinstance(res.get("boss"), dict) else {}
         self.res = {
@@ -367,19 +353,15 @@ class MixedGame(stand.StandGame):
             st["res"] = dict(st["res"], pts=[h[:2] for h in self.res_pts], hits=self.res_pts)
         return st
 
+    def round_fields(self) -> dict[str, Any]:
+        """Only while a movement round is on: between them the battle is drawn on its own floor, whatever place the
+        room still holds."""
+        return super().round_fields() if self.live else {}
+
     # ── inside ──
 
     def _ice(self, p: lm.Player) -> None:
         p.mode_flags = (p.mode_flags | F_ICE) if p.pid in self.iced else (p.mode_flags & ~F_ICE)
-
-    def _line_up(self, p: lm.Player) -> None:
-        room = self.room
-        if room is None:
-            return
-        k = len(self.placed) % len(LINE)
-        x, y = LINE[k]
-        p.x, p.y = lm.move_circle(room.map, x, y, 0.0, 0.0, lm.PLAYER_R)
-        self.placed.add(p.id)
 
 
 # ─────────────────────────────────────────── The glue ───────────────────────────────────────────
@@ -394,21 +376,18 @@ class MixedMode(stand.StandMode):
         super().__init__(runner, host_state, source)
         settings = host_state.get("settings") or {}
         mixed = host_state.get("mixed") if isinstance(host_state.get("mixed"), dict) else {}
-        self.game = MixedGame(time_s=int(settings.get("time_s") or 20), speed=bool(settings.get("speed", True)),
-                              q_count=int(host_state.get("q_count") or 0), boss=str(settings.get("boss") or "clock"),
-                              every=int(mixed.get("every") or settings.get("stand_every") or 0),
-                              rounds=[r for r in mixed.get("rounds") or [] if isinstance(r, int)])
+        self.play(MixedGame(time_s=int(settings.get("time_s") or 20), speed=bool(settings.get("speed", True)),
+                            q_count=int(host_state.get("q_count") or 0), boss=str(settings.get("boss") or "clock"),
+                            every=int(mixed.get("every") or settings.get("stand_every") or 0),
+                            rounds=[r for r in mixed.get("rounds") or [] if isinstance(r, int)],
+                            game_id=self.game_id, round_kind=str(settings.get("round_kind") or rounds.MIX)))
         self.game.players = int(host_state.get("players") or 0)
-        self.game.on_decide = self._on_decide
-        self.game.on_change = self.broadcast
-        self.hooks = self.game
 
     def snapshots(self) -> bool:
         return self.game.live
 
     def on_join(self, conn: Any) -> None:
-        if conn.player is not None:
-            self.game.on_player(conn.player)
+        self.greet(conn)
         conn.send_text(stand._dumps(self.game.hello()))
         conn.send_text(stand._dumps(self.game.state(conn.role == "host")))
         if conn.player is not None and self.game.live and self.game.applied_qi == self.game.qi:
@@ -441,14 +420,14 @@ class MixedMode(stand.StandMode):
             if (g.qi != qi or g.round != "stand" or g.phase not in ("countdown", "open")) and g.applied_qi != qi and self.clock.ready:
                 opens, closes = stand.iso_ms(q.get("opens_at")), stand.iso_ms(q.get("closes_at"))
                 if opens is not None and closes is not None:
-                    g.begin(qi, q, self.clock.to_room(opens), self.clock.to_room(closes), self.room_now())
+                    g.begin(qi, q, self.clock.to_room(opens), self.clock.to_room(closes), self.runner.now_ms())
                     changed = True
         elif state == "reveal" and movement:
             if g.applied_qi != qi and self.writing is None:
                 # The room did not close this round (it came late, restarted, or its write gave up): read the stored
                 # result (live_stand_close of a closed question writes nothing) and show it.
                 if g.qi != qi or g.round != "stand":
-                    g.begin(qi, q, self.room_now(), self.room_now(), self.room_now())
+                    g.begin(qi, q, self.runner.now_ms(), self.runner.now_ms(), self.runner.now_ms())
                 g.decided = True
                 self._spawn(self._write(qi, []))
         elif state in ("countdown", "open", "reveal"):

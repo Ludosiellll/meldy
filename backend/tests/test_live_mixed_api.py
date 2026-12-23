@@ -2,11 +2,13 @@
 (live_mixed_fake.FakeMixedDb): a whole game of 30 bots and 6 questions with every 3rd a movement round — taps on the
 button questions, running to the zones over the socket on the movement rounds — then the database's HP and points
 against the mirror replayed over the stored answers; no snapshots between movement rounds; nobody a ghost after the
-floor returns; the ice; a write that never comes (a void round); a battle without movement rounds left plain."""
+floor returns; the ice; a write that never comes (a void round); a battle without movement rounds left plain; a battle
+whose movement rounds go by turns to the track and into the snow."""
 import asyncio
 import contextlib
 import json
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -21,8 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_move as lm  # noqa: E402
 import live_move_api as api  # noqa: E402
 import live_move_mixed as mixed  # noqa: E402
-import live_move_stand as stand  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
 from live_mixed_fake import FakeMixedDb  # noqa: E402
+from live_rounds_fake import Phone as Runner, Pupil  # noqa: E402
 
 GAME = "11111111-2222-4333-8444-555555555555"
 HOST = "H" * 43
@@ -57,7 +60,7 @@ class DbVerifier:
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
-    monkeypatch.setattr(stand, "FLOOR_MS", 1200)
+    monkeypatch.setattr(rounds.RoundRule, "hold_ms", 1200)
     monkeypatch.setattr(mixed.MixedMode, "poll_s", 0.25)
 
 
@@ -178,9 +181,10 @@ class Phone:
         self.reader.cancel()
 
 
-async def join(url, tok, role="player") -> Phone:
+async def join(url, tok, role="player", worlds=0) -> Phone:
     ws = await connect(url, max_queue=None)
-    await ws.send(json.dumps({"t": "hello", "v": 1, "game": GAME, "token": tok, "role": role}))
+    hello = {"t": "hello", "v": 1, "game": GAME, "token": tok, "role": role, **({"worlds": worlds} if worlds else {})}
+    await ws.send(json.dumps(hello))
     welcome = json.loads(await asyncio.wait_for(ws.recv(), 5))
     assert welcome["t"] == "welcome", welcome
     return Phone(ws, welcome)
@@ -211,8 +215,8 @@ def replay(db: FakeMixedDb) -> tuple[int, int, dict[str, dict]]:
 
 def test_a_whole_mixed_game_with_30_bots_6_questions_every_3rd_a_movement_round(monkeypatch):
     n = 30
-    # the plumbing of mode A's rounds: «Дедлайн» stays on its stage (mode B's hunt: test_live_run.py)
-    monkeypatch.setattr(mixed.MixedGame, "chase_round", lambda self, qi: False)
+    # the plumbing of the rounds: «Дедлайн» stays on its stage (the hunt: test_live_run.py)
+    monkeypatch.setattr(mixed.MixedGame, "kind_for", lambda self, qi: "stand")
 
     async def scenario():
         db = FakeMixedDb(GAME, HOST, QUESTIONS, every=3, time_s=20, countdown_s=1.0, open_s=5.0)
@@ -356,4 +360,58 @@ def test_a_battle_without_movement_rounds_gets_the_battle_room_with_no_rounds():
             assert isinstance(mode, mixed.MixedMode) and mode.game.every == 0 and mode.game.rounds == []
             assert host.stand("hello")[0]["mixed"] == {"every": 0, "rounds": []}
             assert not mode.game.live
+    run(scenario())
+
+
+def test_the_movement_rounds_of_a_battle_go_by_turns_to_the_track_and_into_the_snow():
+    n = 24
+
+    async def scenario():
+        db = FakeMixedDb(GAME, HOST, [(4, 1), (4, 2), (4, 0), (3, 1)], every=2, time_s=10, countdown_s=2.0, open_s=10.0,
+                         round_kind="mix")
+        for i in range(n):
+            db.join(pid(i), f"p{i}")
+        async with serving(db) as (url, _hub):
+            host = await join(url, HOST, "host", worlds=1)
+            phones = [await join(url, token(i), worlds=1) for i in range(n)]
+            wants = {(qi, i): None if i % 8 == 7 else i % db.questions[qi]["n"] for qi in (1, 3) for i in range(n)}
+            pupils = [Runner(p, Pupil(random.Random(i), keen=True, sees=400), lambda qi, i=i: wants[qi, i])
+                      for i, p in enumerate(phones)]
+            await host.wait(lambda c: bool(c.stand("hello")), what="hello")
+            assert host.stand("hello")[0]["mixed"]["rounds"] == [1, 3]
+            turn = [rounds.kind_of(i, "mix", GAME, True) for i in (0, 1)]
+            assert turn == ["track", "snow"] and host.stand("hello")[0]["kinds"] == turn
+            for qi in range(4):
+                db.next()
+                await host.ws.send(json.dumps({"t": "cmd", "op": "sync"}))
+                await host.wait(lambda c: c.state()["qi"] == qi and c.state()["phase"] in ("countdown", "open"), within=3, what=f"question {qi}")
+                if qi % 2 == 0:
+                    assert host.state()["round"] == "tap" and "kind" not in host.state()
+                    await asyncio.sleep(2.05)
+                    for i in range(n):
+                        db.answer(pid(i), i % 4)
+                    await host.ws.send(json.dumps({"t": "cmd", "op": "sync"}))
+                    await host.wait(lambda c: c.state()["phase"] == "reveal", within=3, what=f"taps {qi}")
+                else:
+                    kind = turn[qi // 2]
+                    assert host.state()["round"] == "stand" and host.state()["kind"] == kind
+                    await host.wait(lambda c: c.state()["phase"] == "reveal" and c.state()["qi"] == qi, within=20, what=f"the result {qi}")
+                    assert [e["world"] for e in host.events if e.get("t") == "map"] == turn[: qi // 2 + 1]
+                    stored = {k[1]: a["c"] for k, a in db.answers.items() if k[0] == qi}
+                    meant = {pid(i): o for (q, i), o in wants.items() if q == qi and o is not None}
+                    # ten seconds are short: one or two may be a step from their gate at zero (test_live_track.py)
+                    assert len(meant.items() - stored.items()) <= 2 and stored.keys() <= meant.keys()
+                    res = host.state()["res"]
+                    assert res["hp"] == db.hp and sorted(res["fell"]) == sorted(
+                        p.you for i, p in enumerate(phones) if stored.get(pid(i)) != db.questions[qi]["key"])
+                    await host.wait(lambda c: c.state()["floor"] == "up", within=4, what="the floor")
+                db.next()
+                await host.ws.send(json.dumps({"t": "cmd", "op": "sync"}))
+                await host.wait(lambda c: c.state()["phase"] in ("leaderboard", "podium"), within=3, what=f"after {qi}")
+            hp, hp_max, _ = replay(db)
+            assert (db.hp, db.hp_max) == (hp, hp_max)
+            for p in pupils:
+                p.stop()
+            for p in phones:
+                p.driver.cancel()
     run(scenario())
