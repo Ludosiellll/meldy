@@ -160,27 +160,27 @@ export const LANDING_BATTLE_PHONE: Footage = {
 
 /**
  * «Полоса препятствий» on the projector: 24 players past the turning bars and the balls to «Кто написал „Капитанскую
- * дочку“?», the wrong gates shut, «Верно 15 из 24». 985 KB in 11 parts.
+ * дочку“?», the wrong gates shut, «Верно 15 из 24». 982 KB in 11 parts.
  */
 export const LANDING_TRACK: Footage = {
-  ...files('landing-track', '6ec9927bc9', 11),
+  ...files('landing-track', '3c2ff91561', 11),
   width: 1280,
   height: 720,
   duration: 10.08,
   type: 'video/mp4; codecs="avc1.640028"',
-  backdrop: 'linear-gradient(#2956bb 50%, #797fa6 50%)',
+  backdrop: 'linear-gradient(#2956bb 50%, #7b7ea7 50%)',
 };
 
 /**
- * The same run on the phone of one player: the stick, the gates, «Верно». 421 KB in 5 parts.
+ * The same run on the phone of one player: the stick, the gates, «Верно». 443 KB in 5 parts.
  */
 export const LANDING_TRACK_PHONE: Footage = {
-  ...files('landing-track-phone', '2375964fdd', 5),
+  ...files('landing-track-phone', 'ffbf4423da', 5),
   width: 400,
   height: 866,
   duration: 10.08,
   type: 'video/mp4; codecs="avc1.64001f"',
-  backdrop: 'linear-gradient(#2855b8 50%, #bfbfb3 50%)',
+  backdrop: 'linear-gradient(#2654b6 50%, #bfc0b4 50%)',
 };
 
 /**
