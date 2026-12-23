@@ -142,7 +142,7 @@ export class Bars {
 function pieceGeometry(): THREE.BufferGeometry {
   const half = LONG / 2;
   const seam = 0.12;
-  const sides = 12;
+  const sides = 9;
   const profile = [[0, -half], [0.8, -half], [1, -half + seam], [1, half - seam], [0.8, half], [0, half]].map(([r, y]) => new THREE.Vector2(r, y));
   const g = new THREE.LatheGeometry(profile, sides);
   // of the squares round both poles half is a triangle without a surface: left out

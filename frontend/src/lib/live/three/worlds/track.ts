@@ -49,11 +49,11 @@ const SKY_TOP = '#2f56b8';
 const ROOM = 42;
 /** Trees, rocks and bushes: how many, how near to the track and how far out, the radius of their shade. */
 const NATURE: readonly (readonly [PropId, number, number, number, number])[] = [
-  ['tree-round', 12, 300, 1100, 1.9],
-  ['tree-tall', 8, 420, 1200, 2.2],
-  ['tree-pine', 14, 280, 1300, 1.4],
-  ['rock', 6, 260, 700, 2],
-  ['bush', 10, 215, 520, 0.9],
+  ['tree-round', 9, 300, 1100, 1.9],
+  ['tree-tall', 5, 420, 1200, 2.2],
+  ['tree-pine', 9, 280, 1300, 1.4],
+  ['rock', 5, 260, 700, 2],
+  ['bush', 7, 215, 520, 0.9],
 ];
 
 const _m = new THREE.Matrix4();
@@ -126,7 +126,7 @@ export class TrackWorld extends Place implements World {
     this.narrow = props('arch', LETTERS, { outline: true });
     this.wide = props('arch-wide', 3, { outline: true });
     this.rails = props('railing', RAILS);
-    this.flags = props('flag', 4, { outline: true });
+    this.flags = props('flag', 4);
     this.nature = NATURE.map(([id, capacity, near, far, shadow]) => ({ batch: props(id, capacity, { shadow }), capacity, near, far, room: shadow * ROOM }));
     this.balls.commit(0);
   }
