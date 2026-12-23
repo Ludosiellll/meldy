@@ -283,7 +283,12 @@ export class SpriteView implements Backdrop {
     f.down = 0;
     f.up = 1;
     const res = this.state?.phase === 'reveal' && this.state.floor === 'down' ? this.state.res : null;
-    if (!res?.fell.includes(id) || this.world !== 'arena') return f;
+    if (!res?.fell.includes(id)) return f;
+    if (this.world !== 'arena') {
+      // what befalls them there the round draws itself: they are whole until the question is over
+      f.ghost = false;
+      return f;
+    }
     const u = t - this.blowAt;
     if (u < FALL_MS) {
       f.ghost = false;

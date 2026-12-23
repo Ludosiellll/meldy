@@ -123,6 +123,18 @@ describe('another world from above', () => {
     expect(floor().texts).toEqual(['А', 'да', 'Б', 'нет']);
   });
 
+  it('makes nobody a ghost before the question is over: at zero that would tell who was wrong', () => {
+    world = 'snow';
+    const lost: [number, Pose] = [1, { ...me[1], flags: flagsIn(-1, F_GHOST) }];
+    const shadows = (st: StandState, t: number) => {
+      view.setState(st, t);
+      return draw(input(t, [lost])).circles.filter((c) => c === 'rgba(17, 19, 38, 0.22)').length;
+    };
+    expect(shadows(revealed({ kind: 'snow' }, [1]), 20_050)).toBe(1);
+    expect(shadows(revealed({ kind: 'snow' }, [1]), 21_500)).toBe(1);
+    expect(shadows(revealed({ kind: 'snow', floor: 'up' }, [1]), 24_200)).toBe(0);
+  });
+
   it('or the round’s own, under and over the characters', async () => {
     const calls: string[] = [];
     const flat: FlatRound = { view: () => ({ x: 600, y: 1000, w: 1200 }), under: () => void calls.push('under'), over: () => void calls.push('over'), event() {} };
