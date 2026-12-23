@@ -9,6 +9,7 @@
  *     &look=phone              the phone's arena: smaller signs, simpler tiles (stand/phone/scene3d.ts)
  *   ?scene=chase&boss=clock    mode B's hunters up close: three bosses, one of each run (Boss.setGait), running on
  *                              the spot; each deals a blow in turn, the first a catch (it comes down at once)
+ *   ?scene=motion&act=stop     strips of consecutive frames of a character's movement (motion.ts lists the acts)
  *   ?scene=thumbs              renders the phone's pictures (scripts/game-thumbs.mjs drives it)
  *   ?scene=bossthumbs          renders the bosses' pictures for the game's setup (game-kit.mjs bosses)
  *   &capture                   no loop: window.__render(t) draws the state at t seconds (screenshots)
@@ -25,6 +26,7 @@ import type { Boss, BossKind, Player, View } from '../types';
 import type { ColourId } from '../../types';
 import { paintThumb, thumbUrl } from '../thumbs';
 import { STAGE_BOSS_HEIGHT } from '../constants';
+import { drawStrip } from './motion';
 
 const Q = new URLSearchParams(location.search);
 const SCENE = Q.get('scene') ?? 'lineup';
@@ -43,6 +45,7 @@ declare global {
     __thumb?: (model: string, hat: string) => string;
     __bossThumb?: (kind: BossKind) => Promise<string>;
     __kit?: KitImpl;
+    __strip?: () => string;
   }
 }
 
@@ -214,7 +217,8 @@ async function hats(): Promise<void> {
   window.__kit = kit;
   const view = kit.mount(canvas, { preserveDrawingBuffer: CAPTURE, quality: 0 });
   kit.scene.fog = null;
-  const hatIds = HAT_OPTIONS.map((h) => h.id);
+  // bare heads are in the lineup: with them the sheet would not fit a room (MAX_PLAYERS)
+  const hatIds = HAT_OPTIONS.map((h) => h.id).filter((id) => id !== 'none');
   BODY_OPTIONS.forEach((b, row) => {
     hatIds.forEach((hat, col) => {
       const p = kit.createPlayer({ body: b.id, colour: PALETTE[(row + col) % PALETTE.length].id, hat }, hat);
@@ -476,6 +480,17 @@ async function thumbSheet(): Promise<void> {
   window.__ready = true;
 }
 
+// ------------------------------------------------------------------ strips of movement
+async function motion(): Promise<void> {
+  const kit = (await KitImpl.load()) as KitImpl;
+  window.__kit = kit;
+  const view = kit.mount(canvas, { preserveDrawingBuffer: true, quality: 0, tagHeight: 2.75 });
+  kit.createArena(SERVER_MAP, SERVER_SHAPE);
+  await view.warmUp();
+  window.__strip = () => drawStrip(kit, view, canvas);
+  window.__ready = true;
+}
+
 // ------------------------------------------------------------------ the bosses' pictures (the setup's choice)
 async function bossThumbs(): Promise<void> {
   const size = Number(Q.get('size') ?? 420);
@@ -599,6 +614,7 @@ function finish(kit: KitImpl, view: View, onFrame: (dt: number, now: number) => 
     if (SCENE === 'lineup') await lineup();
     else if (SCENE === 'arena') await arena(Number(Q.get('players') ?? 30), false);
     else if (SCENE === 'bench') await arena(Number(Q.get('players') ?? 40), true);
+    else if (SCENE === 'motion') await motion();
     else if (SCENE === 'thumbs') await thumbs();
     else if (SCENE === 'bossthumbs') await bossThumbs();
     else if (SCENE === 'hats') await hats();

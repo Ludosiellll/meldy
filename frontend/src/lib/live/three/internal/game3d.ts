@@ -8,11 +8,11 @@ import { ANIMS_FILE, BODY_FILES, SKELETON_FILE } from '../assets.gen';
 import { MODELS, toPlayerLook, type PlayerLook } from '../look';
 import type { ArenaShape, MoveMap } from '../arenaPlan';
 import type { Arena, ArenaLook, Boss, BossKind, BossOptions, BossPhase, Kit, LoadOptions, Player, View, ViewOptions } from '../types';
-import { buildBodies } from './bodies';
+import { buildBodies, type BakedBodies } from './bodies';
 import { Blobs } from './blobs';
 import { Ice } from './ice';
 import { BossImpl } from './boss';
-import { Crowd, CrowdPlayer, MAX_PLAYERS, UNITS } from './crowd';
+import { BLOB_CAPACITY, Crowd, CrowdPlayer, MAX_PLAYERS, UNITS } from './crowd';
 import { makeRamp, sharedUniforms, canvasTexture, FONT, type SharedUniforms } from './materials';
 import { Tags } from './tags';
 import { ArenaImpl } from './arena';
@@ -140,15 +140,12 @@ export class KitImpl implements Kit {
 
   private constructor(
     private readonly loader: GLTFLoader,
-    bodies: GLTF[],
-    anims: GLTF,
+    baked: BakedBodies,
   ) {
     this.shared = sharedUniforms(MODELS.length);
     this.ramp = makeRamp([120, 170, 215, 255]);
-    const baked = buildBodies(bodies, anims.animations);
-    this.shared.kitBones.value = baked.bones;
     this.tags = new Tags();
-    this.blobs = new Blobs(MAX_PLAYERS + 8);
+    this.blobs = new Blobs(BLOB_CAPACITY);
     // a block per player, and the chips of the blocks breaking at once
     this.ice = new Ice(MAX_PLAYERS * 7);
     this.crowd = new Crowd(baked, this.shared, this.ramp, this.tags, this.blobs, this.ice);
@@ -183,7 +180,7 @@ export class KitImpl implements Kit {
       load(loader, ANIMS_FILE),
       fontsReady(),
     ]);
-    const kit = new KitImpl(loader, bodies, anims);
+    const kit = new KitImpl(loader, await buildBodies(bodies, anims));
     if (skeleton) {
       kit.skeleton = skeleton;
       kit.skeletonGltf = await skeleton;
