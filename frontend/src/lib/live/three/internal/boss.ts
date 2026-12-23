@@ -116,6 +116,16 @@ interface ClockBones {
 }
 
 /**
+ * How round the small clocks are against the one on the stage: the one on the skeleton's chest, and a whole clock lower
+ * than SMALL_M metres (a hunter beside the first one). Their corners do not show at that size, and three hunters over a
+ * class of forty would pass a frame's budget of triangles.
+ */
+const COARSE = 0.55;
+const SMALL_M = 4;
+/** Segments of a round part. */
+const seg = (n: number, round: number) => Math.max(4, Math.round(n * round));
+
+/**
  * The alarm clock as parts on bones. `parent` gets the clock's root bone at `place` (local to it); returns the parts
  * (in the parent's rest world space) by material: 0 toon colours, 1 the dial.
  */
@@ -123,7 +133,7 @@ function buildClock(
   parent: THREE.Object3D,
   place: THREE.Matrix4,
   bones: THREE.Bone[],
-  options: { face: boolean },
+  options: { face: boolean; round: number },
 ): { parts: THREE.BufferGeometry[][]; bones: ClockBones } {
   const root = new THREE.Bone();
   root.name = 'clock';
@@ -157,25 +167,26 @@ function buildClock(
   };
   const T = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s?: readonly [number, number, number]) =>
     new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(...(s ?? [1, 1, 1])));
-  add(new THREE.CylinderGeometry(1, 1, 0.7, 48), root, RED, T(0, 0, 0, Math.PI / 2));
-  add(new THREE.TorusGeometry(0.93, 0.09, 12, 48), root, GOLD, T(0, 0, 0.36));
-  dialParts.push(rigid(new THREE.CircleGeometry(0.9, 48), idx(root), '#ffffff', w(root).multiply(T(0, 0, 0.352))));
+  const n = (k: number) => seg(k, options.round);
+  add(new THREE.CylinderGeometry(1, 1, 0.7, n(48)), root, RED, T(0, 0, 0, Math.PI / 2));
+  add(new THREE.TorusGeometry(0.93, 0.09, n(12), n(48)), root, GOLD, T(0, 0, 0.36));
+  dialParts.push(rigid(new THREE.CircleGeometry(0.9, n(48)), idx(root), '#ffffff', w(root).multiply(T(0, 0, 0.352))));
   add(new THREE.BoxGeometry(0.045, 0.62, 0.03), minute, DARK, T(0, 0.26, 0));
   add(new THREE.BoxGeometry(0.06, 0.42, 0.03), hour, DARK, T(0, 0.16, 0.01));
-  add(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 16), root, GOLD, T(0, 0, 0.4, Math.PI / 2));
+  add(new THREE.CylinderGeometry(0.07, 0.07, 0.06, n(16)), root, GOLD, T(0, 0, 0.4, Math.PI / 2));
   for (const bell of [bellL, bellR]) {
-    add(new THREE.SphereGeometry(0.42, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), bell, GOLD, T(0, 0.05, 0));
-    add(new THREE.SphereGeometry(0.08, 10, 8), bell, GOLD, T(0, 0.5, 0));
+    add(new THREE.SphereGeometry(0.42, n(28), n(14), 0, Math.PI * 2, 0, Math.PI / 2), bell, GOLD, T(0, 0.05, 0));
+    add(new THREE.SphereGeometry(0.08, n(10), n(8)), bell, GOLD, T(0, 0.5, 0));
   }
-  add(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), hammer, DARK, T(0, 0.2, 0));
-  add(new THREE.SphereGeometry(0.09, 12, 8), hammer, DARK, T(0, 0.42, 0));
-  add(new THREE.TorusGeometry(0.3, 0.06, 8, 20, Math.PI), root, DARK, T(0, 0.98, -0.2));
+  add(new THREE.CylinderGeometry(0.035, 0.035, 0.42, n(8)), hammer, DARK, T(0, 0.2, 0));
+  add(new THREE.SphereGeometry(0.09, n(12), n(8)), hammer, DARK, T(0, 0.42, 0));
+  add(new THREE.TorusGeometry(0.3, 0.06, n(8), n(20), Math.PI), root, DARK, T(0, 0.98, -0.2));
   if (options.face) {
     // an angry face on the dial: eyes, brows, a mouth with teeth
     const brow = roundBox(0.55, 0.13, 0.08, 2, 0.05);
     for (const sx of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.26, 20, 14), root, '#ffffff', T(sx * 0.46, 0.38, 0.4, 0, 0, 0, [1, 0.8, 0.35]));
-      add(new THREE.SphereGeometry(0.11, 14, 10), root, '#15151f', T(sx * 0.4, 0.33, 0.49, 0, 0, 0, [1, 1, 0.4]));
+      add(new THREE.SphereGeometry(0.26, n(20), n(14)), root, '#ffffff', T(sx * 0.46, 0.38, 0.4, 0, 0, 0, [1, 0.8, 0.35]));
+      add(new THREE.SphereGeometry(0.11, n(14), n(10)), root, '#15151f', T(sx * 0.4, 0.33, 0.49, 0, 0, 0, [1, 1, 0.4]));
       add(brow.clone(), root, DARK, T(sx * 0.46, 0.68, 0.46, 0, 0, sx * 0.42));
     }
     add(roundBox(0.9, 0.3, 0.06, 2, 0.1), root, '#3a0f1a', T(0, -0.52, 0.43));
@@ -309,7 +320,7 @@ export class BossImpl {
         new THREE.Vector3(1, 1, 0.6).multiplyScalar((height * 0.105) / scale),
       );
       const all = [...bones];
-      const clock = buildClock(chest, chest.matrixWorld.clone().invert().multiply(clockWorld), all, { face: false });
+      const clock = buildClock(chest, chest.matrixWorld.clone().invert().multiply(clockWorld), all, { face: false, round: COARSE });
       // inverse bind matrices of the new bones: their rest pose
       const inverses = [...boneInverses, ...all.slice(bones.length).map((b) => b.matrixWorld.clone().invert())];
       this.clock = clock.bones;
@@ -335,13 +346,15 @@ export class BossImpl {
       for (const clip of skeletonGltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
     } else {
       // our own brute: a big alarm clock on legs, with fists
+      const round = height < SMALL_M ? COARSE : 1;
+      const n = (k: number) => seg(k, round);
       const bones: THREE.Bone[] = [];
       const body = new THREE.Bone();
       body.name = 'body';
       holder.add(body);
       bones.push(body);
       const toonParts: THREE.BufferGeometry[] = [];
-      const clock = buildClock(body, new THREE.Matrix4().compose(new THREE.Vector3(0, 2.75, 0), new THREE.Quaternion(), new THREE.Vector3(1.55, 1.55, 1.55)), bones, { face: true });
+      const clock = buildClock(body, new THREE.Matrix4().compose(new THREE.Vector3(0, 2.75, 0), new THREE.Quaternion(), new THREE.Vector3(1.55, 1.55, 1.55)), bones, { face: true, round });
       const limb = (name: string, x: number, y: number) => {
         const b = new THREE.Bone();
         b.name = name;
@@ -353,11 +366,11 @@ export class BossImpl {
       const legs = [limb('leg.l', -0.75, 1.35), limb('leg.r', 0.75, 1.35)];
       const arms = [limb('arm.l', -1.45, 2.6), limb('arm.r', 1.45, 2.6)];
       holder.updateMatrixWorld(true);
-      const shoe = roundBox(0.62, 0.32, 0.85, 3, 0.14);
+      const shoe = roundBox(0.62, 0.32, 0.85, round < 1 ? 2 : 3, 0.14);
       legs.forEach((leg) => {
         const m = leg.matrixWorld;
         const bi = bones.indexOf(leg);
-        toonParts.push(rigid(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 10), bi, DARK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.55, 0))));
+        toonParts.push(rigid(new THREE.CylinderGeometry(0.13, 0.13, 1.1, n(10)), bi, DARK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.55, 0))));
         toonParts.push(rigid(shoe.clone(), bi, RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.15, 0.12))));
       });
       arms.forEach((arm, i) => {
@@ -365,8 +378,8 @@ export class BossImpl {
         const m = arm.matrixWorld;
         const bi = bones.indexOf(arm);
         const rot = new THREE.Matrix4().compose(new THREE.Vector3(sx * 0.4, -0.25, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, sx * 1.1)), new THREE.Vector3(1, 1, 1));
-        toonParts.push(rigid(new THREE.CylinderGeometry(0.1, 0.1, 1.0, 10), bi, DARK, m.clone().multiply(rot)));
-        toonParts.push(rigid(new THREE.SphereGeometry(0.3, 16, 12), bi, '#ffffff', m.clone().multiply(new THREE.Matrix4().makeTranslation(sx * 0.85, -0.5, 0.1))));
+        toonParts.push(rigid(new THREE.CylinderGeometry(0.1, 0.1, 1.0, n(10)), bi, DARK, m.clone().multiply(rot)));
+        toonParts.push(rigid(new THREE.SphereGeometry(0.3, n(16), n(12)), bi, '#ffffff', m.clone().multiply(new THREE.Matrix4().makeTranslation(sx * 0.85, -0.5, 0.1))));
       });
       this.clock = clock.bones;
       this.body = body;
@@ -543,7 +556,11 @@ export class BossImpl {
   private updateSkeleton(step: number): void {
     const mixer = this.mixer as THREE.AnimationMixer;
     if (this.phase === 'stomp' && this.current && !this.current.isRunning() && this.phaseT > 0.3) this.setPhase('idle');
-    if (this.phase === 'point' && this.phaseT > POINT_S) this.setPhase('idle');
+    if (this.phase === 'point') {
+      const { from, to, rate } = SKELETON_POINT_HOLD;
+      if (this.phaseT > POINT_S) this.setPhase('idle');
+      else this.current?.setEffectiveTimeScale(this.phaseT > from && this.phaseT < to ? rate : 1);
+    }
     if (this.strikeT >= 0) {
       this.strikeT += step;
       // the chop came down (or its clip is over): it runs on
@@ -619,8 +636,9 @@ export class BossImpl {
 /** The skeleton runs its one clip faster or slower by its gait; its blow is cut off after this long. */
 const SKELETON_GAIT = [1.15, 0.92, 1.35];
 const SKELETON_STRIKE_S = 0.9;
-/** Where in its long taunt the skeleton throws an arm out at the class, seconds. */
+/** Where in its long taunt the skeleton throws an arm out at the class, seconds, and how long it stands like that. */
 const SKELETON_POINT_FROM = 1.35;
+const SKELETON_POINT_HOLD = { from: 0.38, to: 0.85, rate: 0.2 };
 
 const SKELETON_CLIPS: Record<BossPhase, { clip: string; loop: boolean }> = {
   idle: { clip: 'Idle_Combat', loop: true },

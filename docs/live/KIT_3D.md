@@ -139,7 +139,7 @@ Poses: `idle`, `run`, `jog`, `sprint`, `fall`, `cheer`, `wave`, `taunt`, `ready`
 short; it does cut a landing: feet must not slide); `lie` falls down and stays; a pose already shown is not restarted.
 The list and the clips are `pose.ts`. Bosses: `warn` rings the bells and glows, `stomp` jumps once and returns to `idle`
 by itself, `point` is the start of a question (1.15 s: flat from its landing, a fist up, then down on the class) and
-returns to `idle` too, `stunned` makes the skeleton fall apart (it gets up when the phase changes) and the clock reel, `chase` runs.
+returns to `idle` too (the skeleton throws an arm out and stands so for half a second), `stunned` makes the skeleton fall apart (it gets up when the phase changes) and the clock reel, `chase` runs.
 
 `createArena` frames the camera on the whole floor and the stage; `view.setCamera({ arena: map, margins: { top: 0.11 } })`
 keeps the top 11 % free for the question board. The fit takes the floor's corners, the boss's top, the tops of the
@@ -243,7 +243,7 @@ frames capped at 100 ms, as it was tuned.
 | 40 players + boss + arena at 60 fps on a weak laptop; frame p95 ≤ 16.7 ms on real hardware | see below; adaptive quality steps down when frames run late | real hardware: not measured here (no GPU); `?fps` shows it on the laptop |
 | JS per frame ≤ 6 ms for 40 players (headless) | clips baked into a bone texture: a player costs a few floats per frame, no AnimationMixer; only the used part of each instance buffer is uploaded | mean 0.9–1.2 ms, p95 3.6–4.0 ms (§5.1) |
 | draw calls ≤ 75 in the run round | one InstancedMesh per body model and per pair of hats (players of a kind share one call), shared materials, one tag atlas, one draw for all labels, two for all dust and chips | 41–44 for 40 players with outlines; 53–56 at most mid-collapse with ghosts |
-| triangles ≤ 210,000 at 40 players | bodies of about 2,000 with an outline of their own, a tile of 20 | 190,512 at most (514,806 before) |
+| triangles ≤ 210,000 at 40 players | bodies of about 2,000 with an outline of their own, a tile of 20; the skeleton's chest clock and the clocks that hunt beside the first one are half as round (`COARSE`, `internal/boss.ts`) | 190,512 at most (514,806 before); a chase with three hunters 204,029 |
 | no real-time shadows | blob shadows and the colour rings: one call for everyone | — |
 | pixel ratio ≤ 1.5, adaptive | levels: outlines off → glows, shock ring and dust off → render scale 0.85, 0.72, 0.6; back up after 6 s of calm, twice as long after each failure | `quality.test.ts` |
 | far/small characters | not needed: skinning runs on the GPU from the baked texture, so a player's animation costs the CPU nothing | — |
