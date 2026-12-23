@@ -61,6 +61,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(jsonb(a)) === JSON.strin
 
 /** A question no table would take. Without its right answer it may stand there: nobody is given it. */
 function problemOf(item: TestItem): string | null {
+  // test_items_options_check, …_correct_check, …_answers_check: a kind keeps nothing of the kind it was before.
+  if (['short', 'number', 'cloze', 'essay'].includes(item.kind) && item.options.length + item.correct.length > 0) return 'options';
+  if (['single', 'multiple', 'order', 'essay'].includes(item.kind) && item.answers.length > 0) return 'answers';
   const lack = lackOf(sheetDraft(item));
   if (item.correct.some((at) => at < 0 || at >= item.options.length)) return 'correct';
   return lack === null || (lack === 'answer' && item.kind !== 'short') ? null : lack;

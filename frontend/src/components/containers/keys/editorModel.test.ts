@@ -151,6 +151,12 @@ describe('patchOf', () => {
     const short = item({ kind: 'short', options: [], correct: [], answers: ['Шлюз'] });
     expect(patchOf(short, { ...draftOf(short), forms: 'Шлюз; Gateway' })).toEqual({ answers: ['Шлюз', 'Gateway'] });
   });
+  it('takes away what only the kind before had, from options to a typed answer and back', () => {
+    const typed = { ...draftOf(item()), short: true, forms: 'вход' };
+    expect(patchOf(item(), typed)).toEqual({ kind: 'short', answers: ['вход'], options: [], correct: [] });
+    const short = item({ kind: 'short', options: [], correct: [], answers: ['вход'] });
+    expect(patchOf(short, { ...draftOf(item()), stem: short.stem })).toEqual({ kind: 'single', options: ['Вход', 'Управление', 'Выход'], correct: item().correct, answers: [] });
+  });
   it('sends the explanation only when it changed, trimmed; an emptied one as an empty string', () => {
     expect(patchOf(item(), { ...draftOf(item()), explanation: '  Слева входит то, что блок меняет.\n' })).toEqual({ explanation: 'Слева входит то, что блок меняет.' });
     const explained = item({ explanation: 'Слева — вход.' });

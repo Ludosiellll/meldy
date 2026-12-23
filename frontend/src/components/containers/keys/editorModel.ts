@@ -552,7 +552,11 @@ export function patchOf(item: TestItem, held: Draft): ItemPatch | null {
   if (draft.short) {
     const forms = formsOf(draft.forms);
     if (!missing && (given || !same(forms, item.answers))) patch.answers = forms;
+    // It had options before: the table takes a short answer only without them.
+    if (item.options.length > 0) patch.options = [];
+    if (item.correct.length > 0) patch.correct = [];
   } else {
+    if (item.answers.length > 0) patch.answers = [];
     const options = optionTexts(draft);
     if (!same(options, item.options)) patch.options = options;
     const correct = sorted(draft.correct);
