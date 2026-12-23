@@ -22,8 +22,9 @@ function cutE2(s,t){const G=905,S=.9,X=322;const K=THROW(X,G,S),TR=2.27;
   const k=.8,LX=684,LY=G-12,L=(p)=>[LX+p[0]*k,LY+p[1]*k];
   const land=[2.52,2.73,2.92,3.10,3.27],TE=3.57,WX=LOGO_B.map(b=>L([(b[0]+b[2])/2,b[1]])),DR=39,end=L([LOGOW+44,-DR]);
   LOGO_P.forEach((g,i)=>{const a=land[i]-.12,p=seg(t,a,a+.62);if(p<=0)return;const sq=t>land[i]?Math.exp(-(t-land[i])*7)*Math.cos((t-land[i])*26)*.07:0,b=LOGO_B[i],m=P=>P.map(([x,y])=>L([x+(x-(b[0]+b[2])/2)*sq,y*(1-sq)]));
+    if(MAN=='T'||MAN=='S'){inkLetter(s,g.map(m),p,4000+i*40);return}
     g.forEach((c,j)=>{const P=m(c);if(j==0&&p>=1)0;s.ln([...P,P[0]],{raw:1,w:3,i:.02,o:.04,tr:1.1,part:eo(p),id:4000+i*20+j});});
-    const f=ss(t,a+.42,a+.8);if(f>0){const cc=s.c,pt=(dx,dy)=>g.forEach(c=>{m(c).forEach((q,n)=>cc[n?'lineTo':'moveTo'](q[0]+dx,q[1]+dy));cc.closePath()});const x0=L([b[0],0])[0]-9,x1=L([b[2],0])[0]+9,y0=L([0,b[1]])[1]-9,y1=L([0,b[3]])[1]+9,X1=lerp(x0,x1,f);cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0-40,y0-40,x1-x0+80,y1-y0+80);pt(-15,-9);cc.clip('evenodd');s.hatch([[x0,y0],[X1,y0],[X1,y1],[x0,y1]],'c',{ang:-60,gap:9,w:7,a:.7,id:4200+i*40});cc.restore();cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0,y0,X1-x0,y1-y0);cc.clip();g.forEach((c,j)=>s.ln([...m(c),m(c)[0]].map(p=>[p[0]-15,p[1]-9]),{raw:1,k:'b',w:1.7,i:.02,o:.02,brk:0,id:4300+i*20+j}));s.c.restore()}});
+    const f=MAN?0:ss(t,a+.42,a+.8);if(f>0){const cc=s.c,pt=(dx,dy)=>g.forEach(c=>{m(c).forEach((q,n)=>cc[n?'lineTo':'moveTo'](q[0]+dx,q[1]+dy));cc.closePath()});const x0=L([b[0],0])[0]-9,x1=L([b[2],0])[0]+9,y0=L([0,b[1]])[1]-9,y1=L([0,b[3]])[1]+9,X1=lerp(x0,x1,f);cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0-40,y0-40,x1-x0+80,y1-y0+80);pt(-15,-9);cc.clip('evenodd');s.hatch([[x0,y0],[X1,y0],[X1,y1],[x0,y1]],'c',{ang:-60,gap:9,w:7,a:.7,id:4200+i*40});cc.restore();cc.save();cc.beginPath();pt(0,0);cc.clip('evenodd');cc.beginPath();cc.rect(x0,y0,X1-x0,y1-y0);cc.clip();g.forEach((c,j)=>s.ln([...m(c),m(c)[0]].map(p=>[p[0]-15,p[1]-9]),{raw:1,k:'b',w:1.7,i:.02,o:.02,brk:0,id:4300+i*20+j}));s.c.restore()}});
   // пыль
   if(t>.36)for(let i=0;i<12;i++){const u=(t-.36-.02*(i%3))/.95;if(u<=0||u>1)continue;const d=i%2?1:-1,h=hash(i*2.9),x=X+20+d*(40+(170+220*h)*eo(u)),y=G-10-(20+60*h)*eo(u)*u-8*h;puff(s,x,y,(16+34*h)*(.5+.9*eo(u)),1-u,3920+i*9)}
   if(t>.36&&t<.7){const u=seg(t,.36,.7);for(let i=0;i<9;i++){const a=Math.PI*(1+(i+.5)/9),r=120+150*eo(u),e=r+90*(1-u);s.ln([[X+20+Math.cos(a)*r*1.4,G-6+Math.sin(a)*r*.62],[X+20+Math.cos(a)*e*1.4,G-6+Math.sin(a)*e*.62]],{w:2.4*(1-.6*u),id:3980+i})}}
@@ -36,10 +37,10 @@ function cutE2(s,t){const G=905,S=.9,X=322;const K=THROW(X,G,S),TR=2.27;
   const nv=V.m(V.s(neck(t),neck(Math.max(0,t-.07))),-.022),wind=t<.36?[-.05,-1]:t<.75?[.05,.9*Math.exp(-(t-.36)*6)]:[cl(nv[0],-1,1)-.05-.1*Math.sin(t*1.7)*ss(t,3.3,3.8),cl(nv[1],-.8,.8)+.04];
   s.d=t>3.7?500+Math.floor(s.d/4):s.d;
   const own=t>=1.4,gone=t>=TR,db=p=>dot(s,p,13,1,0,null),open=ss(t,TR-.02,TR+.05);
-  const turn=t>4.16,bk=(t>4.08&&t<4.26)||(t>5.3&&t<5.42);HEAD=turn&&HEADEND?HEADEND:HEADMAIN;
+  const turn=t>4.16,bk=(t>4.08&&t<4.26)||(t>5.3&&t<5.42);HEAD=turn&&HEADEND&&!MAN?HEADEND:HEADMAIN;
   const mo=t>TR-.06&&t<2.62?.9:t>=2.62&&t<3.9?.45*(1-ss(t,3.3,3.9)):turn?.55*ss(t,4.3,4.5)*HSM:0,br=t>1.3&&t<2.6?-2.2*ss(t,1.3,1.5)*(1-ss(t,2.4,2.6)):t>2.6?1.2:1;
   // взмах: след кисти и мяча по дуге
-  const fan=()=>{if(t<2.23||t>2.46)return;for(const[o,w,l]of[[0,2.2,.085],[-13,1.5,.07],[12,1.3,.06],[-25,1.1,.05]]){const P=[];for(let i=0;i<=8;i++){const T=Math.max(2.02,t-.018-l*i/8),h=hand(T),c=neck(T),n=V.n(V.s(h,c));P.push(V.a(h,V.m(n,o)))}s.ln(P,{w,i:.05,o:.8,m0:.5,m1:0,dk:.75,brk:0,id:3960+o})}};
+  const fan=()=>{if(t<2.23||t>2.46)return;if(MAN=='T'||MAN=='S'){const P=[];for(let i=0;i<=10;i++)P.push(hand(Math.max(2.06,t-.02-.085*i/10)));if(V.l(V.s(P[0],P[10]))<20)return;for(const[k,w]of[[0,15],[9,6],[-11,4]])bl(s,P.map((p,i)=>V.a(p,V.m(V.n(V.s(p,neck(t))),k*(1-i/14)-8))),w,{id:3961+k,dry:k?1.05:.95,i:.12,o:.8,m:.2});return}for(const[o,w,l]of[[0,2.2,.085],[-13,1.5,.07],[12,1.3,.06],[-25,1.1,.05]]){const P=[];for(let i=0;i<=8;i++){const T=Math.max(2.02,t-.018-l*i/8),h=hand(T),c=neck(T),n=V.n(V.s(h,c));P.push(V.a(h,V.m(n,o)))}s.ln(P,{w,i:.05,o:.8,m0:.5,m1:0,dk:.75,brk:0,id:3960+o})}};
   const J=man(s,[q.hx,q.hy],S,q,{fR,fL,
     seam:ss(t,1.6,1.75)*(1-ss(t,2.6,2.8)),
     hdR:own&&t<2.62?{k:{g:1-open,h:ss(t,2.34,2.56)},ball:gone?null:db}:{k:'D'},hdL:{k:{g:t<1.4?1:1-ss(t,1.42,1.6),h:t<1.4?0:t<2.14?ss(t,1.5,1.7)*.45:.45+.55*ss(t,2.2,2.8)},ball:own?null:db},
