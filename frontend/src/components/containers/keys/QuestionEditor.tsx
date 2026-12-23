@@ -6,10 +6,12 @@ import ItemPictures, { type PictureSource } from '../ItemPictures';
 import {
   appendOption,
   draftChanged,
+  draftFor,
   draftOf,
   draftProblems,
   emptyDraft,
   explanationText,
+  keyMissing,
   kindForced,
   patchOf,
   pointsValue,
@@ -178,8 +180,8 @@ interface Facts {
   dirty: boolean;
   /** The explanation's length as saved. */
   explained: number;
-  /** A choice question with nothing ticked. */
-  noKey: boolean;
+  /** No answer yet: a choice question with nothing ticked, or a sample's field still empty (editorModel.keyMissing). */
+  noKey: '' | 'tick' | 'answer';
 }
 type ReadFacts = (draft: Draft) => Facts;
 
@@ -204,8 +206,9 @@ function isDraftLike(value: unknown): value is Draft {
 
 function factsReader(item: TestItem | null, group: boolean): ReadFacts {
   let last: { draft: Draft; facts: Facts } | null = null;
-  return (draft) => {
-    if (last && last.draft === draft) return last.facts;
+  return (held) => {
+    if (last && last.draft === held) return last.facts;
+    const draft = draftFor(item, held);
     const patch = item ? patchOf(item, draft) : null;
     const facts: Facts = {
       problems: draftProblems(draft),
@@ -215,9 +218,9 @@ function factsReader(item: TestItem | null, group: boolean): ReadFacts {
       resets: Boolean(item && patch && group && resetsProgress(item, patch)),
       dirty: draftChanged(item, draft),
       explained: explanationText(draft).length,
-      noKey: !draft.kind && !draft.short && draft.correct.length === 0 && draft.options.length >= 2,
+      noKey: keyMissing(draft) ? 'answer' : !draft.kind && !draft.short && draft.correct.length === 0 && draft.options.length >= 2 ? 'tick' : '',
     };
-    last = { draft, facts };
+    last = { draft: held, facts };
     return facts;
   };
 }
@@ -235,7 +238,7 @@ function Notes({ store, facts, noKeyNote, error }: { store: DraftStore; facts: R
           {EDITOR.problems[problem]}
         </p>
       ))}
-      {problems.length === 0 && noKey ? <p className="kq-note qe-warn">{noKeyNote}</p> : null}
+      {problems.length === 0 && noKey ? <p className="kq-note qe-warn">{noKey === 'answer' ? EDITOR.noAnswer : noKeyNote}</p> : null}
       {resets ? <p className="kq-note qe-warn">{EDITOR.resets}</p> : null}
       {error ? (
         <p className="kq-note" role="alert">

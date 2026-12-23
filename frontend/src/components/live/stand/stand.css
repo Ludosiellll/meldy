@@ -10,6 +10,7 @@
   font-family: var(--ph-sans, system-ui);
 }
 .lvst-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lvst-canvas[data-plain] { visibility: hidden; }
 .lvst .lvh-viewport, .lvst .lvh-stage { background: transparent; color: #fff; }
 .lvst .lvh-viewport { pointer-events: none; }
 .lvst .lvh-stage button, .lvst .lvh-stage a, .lvst .lvh-stage .lvh-dim, .lvst .lvh-stage .lvh-tg { pointer-events: auto; }
@@ -110,6 +111,10 @@
   padding: 10px 16px; border-radius: 14px; background: #2c6b3a; color: #fff; font: 700 19px/1.2 var(--ph-sans, system-ui);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); text-align: right; animation: lvst-pop 0.5s var(--lvh-pop, ease-out) both 1.6s;
 }
+/* a movement round's result comes with its blow (useBlow.ts): the answer in that frame, then the count, then the fastest */
+[data-blown] .lvst-q--reveal .lvst-answer { animation-delay: 0s; }
+[data-blown] .lvst-stood { animation-delay: 0.25s; }
+[data-blown] .lvst-fastest { animation-delay: 0.6s; }
 
 /* ───────── the five best and the podium, over a darkened arena ───────── */
 .lvst-veil {
@@ -203,7 +208,6 @@
 .lvmx-result { top: 92px; }
 .lvmx-result ~ .lvmx-side { top: 270px; }
 .lvst-dot--ice { background: #9fdcff; box-shadow: inset 0 0 0 2px #4aa6d8; }
-.lvst-dot--caught { background: #ff6b5b; box-shadow: inset 0 0 0 2px #c73b2e; }
 /* the hits on the boss, one chip each as they land; then the round's three who hit hardest */
 .lvmx-hits { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; max-width: 100%; }
 .lvmx-hits li {

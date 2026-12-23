@@ -29,6 +29,7 @@ import { DOC_CAPTION_MAX, DOC_MAX_BLOCKS, DOC_PAGE_BLOCKS, DOC_TEXT_MAX, DOC_TIT
 import { draftOf, draftProblems, emptyDraft, formsOf, inputOf, LIMITS, patchOf, type Draft, type DraftProblem } from '../../components/containers/keys/editorModel';
 import { isTrueFalse, orderBound } from './checker';
 import { chars, cryptoFill, freshId, hasWords, newId, oneLine, sameValue, type RandomFill } from './doc';
+import { DRAFT_WORDS as SAMPLE } from './sampleWords';
 import { cleanVideoUrl, videoUrlOk } from './video';
 
 // ─────────────────────────────────────────────── lines
@@ -632,14 +633,17 @@ function draftWith(base: Draft, question: QuestionText): Draft {
   // release 48: a new kind takes only its words from the text
   if (question.kind && base.kind === question.kind) return { ...base, stem: question.stem, explanation: question.explanation };
   const pictures = (at: number) => base.options[at]?.pictures ?? [];
+  // The palette's «ответ» left in the text as it was is still no answer (editorModel `sampleKey`).
+  const sample = Boolean(base.sampleKey) && question.short && question.forms.length === 1 && question.forms[0] === SAMPLE.form;
   return {
     ...base,
     stem: isPictureWord(question.stem) && base.stemPictures.length > 0 ? '' : question.stem,
     short: question.short,
     options: question.options.map((text, at) => ({ text: isPictureWord(text) && pictures(at).length > 0 ? '' : text, pictures: [...pictures(at)] })),
     correct: [...question.correct],
-    forms: question.forms.join('; '),
+    forms: sample ? '' : question.forms.join('; '),
     explanation: question.explanation,
+    sampleKey: sample,
   };
 }
 

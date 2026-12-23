@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { Hint } from '../../lib/studio/checker';
 import { useCanvas, type CanvasStore } from './canvasStore';
 import BlockPanel from './BlockPanel';
@@ -44,8 +45,16 @@ const PANELS: Panel[] = ['block', 'design', 'result'];
 export default function Side(props: SideProps) {
   const { studio, api, panel, onPanel, hints, tabs = true } = props;
   const selected = useCanvas(props.store, (state) => state.selected);
+  // Another question or another panel is read from its top: the column (a phone's sheet) kept the scroll of the last
+  // one, and the new question opened at its explanation. «Проверка» keeps its place while it goes through the questions.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const shown = panel === 'block' ? `block:${selected ?? ''}` : panel;
+  useLayoutEffect(() => {
+    const scroller = boxRef.current?.closest('.st-col, .st-sheet-body');
+    if (scroller) scroller.scrollTop = 0;
+  }, [shown]);
   return (
-    <div className="st-side-in">
+    <div className="st-side-in" ref={boxRef}>
       {tabs ? (
         <div className="st-tabs" role="tablist" aria-label={STUDIO.panelsLabel}>
           {PANELS.map((name) => (
@@ -75,6 +84,7 @@ export default function Side(props: SideProps) {
           <BlockPanel
             studio={studio}
             selected={selected}
+            store={props.store}
             containerId={props.containerId}
             group={props.group}
             api={api}

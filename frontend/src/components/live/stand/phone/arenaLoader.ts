@@ -1,6 +1,6 @@
 /**
- * Brings the phone's 3D arena up (arena.ts): loads the kit and the models, puts the scene on the canvas, lays the map
- * and warms the shaders up. When a step fails it tries again after a pause; the flat view plays meanwhile and the
+ * Brings the phone's 3D arena up (arena.ts): loads the kit and the models, puts the scene on the canvas, builds the
+ * game's worlds and warms the shaders up. When a step fails it tries again after a pause; the flat view plays meanwhile and the
  * 3D comes in once it is ready. Only a phone without WebGL 2 (arena.ts) or one whose GPU fails every try stays flat.
  *
  * A canvas that has held a scene keeps a lost WebGL context: the view's dispose forces the loss to free the GPU at
@@ -49,8 +49,8 @@ export interface ArenaLoaderOptions<S extends ArenaScene> {
   canvas(): HTMLCanvasElement | null;
   /** Asks for a new canvas element in place of a spent one; `canvasChanged` follows. */
   renewCanvas(): void;
-  /** Lays the map on the mounted scene (may throw: counted as a failed draw). */
-  prepare(scene: S): void;
+  /** Builds what the mounted scene draws (may throw or reject: counted as a failed draw). */
+  prepare(scene: S): void | Promise<void>;
   onReady(scene: S): void;
   onTrace(trace: Arena3dTrace): void;
   log?: Pick<Console, 'warn' | 'info'>;
@@ -131,8 +131,8 @@ export class ArenaLoader<S extends ArenaScene> {
       }
       spent.add(canvas);
       if (!scene.mount(canvas)) throw new DrawError(`mount: ${scene.mountError ?? 'no WebGL 2 context on the canvas'}`);
-      this.o.prepare(scene);
-      await scene.warmUp();
+      await this.o.prepare(scene);
+      if (run === this.run) await scene.warmUp();
       if (run !== this.run) {
         scene.dispose();
         return;

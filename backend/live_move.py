@@ -57,6 +57,7 @@ F_FROZEN = 1 << 3            # commands are acked but do not move (mode freeze, 
 F_CAUGHT = 1 << 4            # touched by a monster (the default catch hook)
 F_GHOST = 1 << 5             # mode A «Встань на ответ»: fell and floats as a ghost (bits 5-7 belong to the modes)
 MODE_FLAGS = 0b111 << 5
+PRESS_MASK = 0b111            # a command's buttons that name an option: 1-6, 0 when nothing is pressed
 ZONE_SHIFT = 8
 
 _SNAP_HEAD = struct.Struct("<BBHII")   # type, version, entity count, tick, t_ms (12 bytes)
@@ -115,16 +116,20 @@ class GameMap:
     def to_json(self) -> dict[str, Any]:
         """The map as clients get it (welcome, map change): the same shape parse_map reads."""
 
-        def shape(s: Rect | Circle) -> dict[str, list[float]]:
-            return {"rect": [s.x, s.y, s.w, s.h]} if isinstance(s, Rect) else {"circle": [s.x, s.y, s.r]}
+        def nums(*values: float) -> list[float]:
+            return [int(v) if v == int(v) else v for v in values]      # «600», not «600.0»: a third of the message
 
+        def shape(s: Rect | Circle) -> dict[str, list[float]]:
+            return {"rect": nums(s.x, s.y, s.w, s.h)} if isinstance(s, Rect) else {"circle": nums(s.x, s.y, s.r)}
+
+        w, h = nums(self.w, self.h)
         return {
-            "w": self.w,
-            "h": self.h,
+            "w": w,
+            "h": h,
             "solids": [shape(s) for s in self.rects] + [shape(s) for s in self.circles],
             "zones": [{"id": z.id, **shape(z.shape)} for z in self.zones],
-            "spawns": [list(p) for p in self.spawns],
-            "npc_spawns": [list(p) for p in self.npc_spawns],
+            "spawns": [nums(*p) for p in self.spawns],
+            "npc_spawns": [nums(*p) for p in self.npc_spawns],
         }
 
     def zone_index(self, x: float, y: float) -> int:
@@ -399,6 +404,8 @@ class Player:
     ack: int = 0                  # last applied command seq of the current connection
     last_rx: int = 0              # last received seq of the current connection (0: none yet)
     buttons: int = 0
+    pressed: int = 0              # the last option pressed (bits 0-2 of a command); the mode takes it and clears it
+    pressed_ms: float = 0.0       # room ms its command reached the room
     frozen_until: int = 0         # tick until which commands do not move the player
     caught_until: int = 0
     dropped: int = 0              # commands dropped by a full queue
@@ -406,6 +413,7 @@ class Player:
     q_low: int = 0                # fewest commands left after a tick in this second (standing backlog)
     q_until: int = 0              # the tick this second ends
     mode_flags: int = 0           # flag bits 5-7 a mode sets (F_GHOST, …)
+    mode_zone: int = 0            # the zone a mode counts the player in instead of the map's (0: the map's)
 
     def new_connection(self) -> None:
         """A (re)connect: the phone starts its seqs again at 1, pending commands of the old socket are gone."""
@@ -414,6 +422,13 @@ class Player:
         self.last_rx = 0
         self.q_low = 0
         self.connected = True
+
+    def press(self, buttons: int, at_ms: float) -> None:
+        """A command's buttons. A tap can live in one command of the two a tick applies: it waits for the mode."""
+        self.buttons = buttons
+        if buttons & PRESS_MASK:
+            self.pressed = buttons & PRESS_MASK
+            self.pressed_ms = at_ms
 
 
 @dataclass(eq=False)
@@ -437,6 +452,10 @@ class RoomHooks:
     def can_chase(self, room: "Room", npc: Npc, p: Player) -> bool:
         return p.connected and room.tick >= p.caught_until
 
+    def prey_score(self, room: "Room", npc: Npc, p: Player, distance: float) -> float:
+        """A monster goes after the player with the smallest score."""
+        return distance
+
     def on_catch(self, room: "Room", npc: Npc, p: Player) -> None:
         p.caught_until = room.tick + CATCH_TICKS
         p.frozen_until = max(p.frozen_until, room.tick + CATCH_TICKS)
@@ -451,9 +470,10 @@ class Room:
     """One game's world. Not thread-safe; one event loop drives it (``live_move_api.RoomRunner``)."""
 
     def __init__(self, game_id: str, game_map: GameMap | None = None, *, tick_hz: int = TICK_HZ,
-                 max_players: int = MAX_PLAYERS, hooks: RoomHooks | None = None) -> None:
+                 max_players: int = MAX_PLAYERS, hooks: RoomHooks | None = None, world: str | None = None) -> None:
         self.game_id = game_id
         self.map = game_map or default_map()
+        self.world = world            # the name of the place the map belongs to, for the screens (None: a bare map)
         self.tick_hz = tick_hz
         self.max_players = max_players
         self.hooks = hooks or RoomHooks()
@@ -528,10 +548,11 @@ class Room:
             del self.npcs[nid]
             self.emit({"t": "del", "id": nid})
 
-    def set_map(self, game_map: GameMap) -> None:
+    def set_map(self, game_map: GameMap, world: str | None = None) -> None:
         """A new map: everyone back to a spawn of it (the map change event goes out first)."""
         self.map = game_map
-        self.emit({"t": "map", "map": game_map.to_json()})
+        self.world = world
+        self.emit({"t": "map", **self.place()})
         self.respawn()
 
     def respawn(self) -> None:
@@ -541,6 +562,10 @@ class Room:
             sx, sy = self.map.npc_spawns[k % len(self.map.npc_spawns)]
             n.x, n.y = move_circle(self.map, sx, sy, 0.0, 0.0, n.r)
         self._spawned = len(self.players)
+
+    def place(self) -> dict[str, Any]:
+        """The map and, when it has a name, the world it belongs to: in the welcome and in every change of it."""
+        return {**({"world": self.world} if self.world else {}), "map": self.map.to_json()}
 
     def entry(self, e: Player | Npc) -> list[Any]:
         """A roster entry: [id, kind, pid, name, look] (an npc: [id, 1, null, its kind, null])."""
@@ -556,20 +581,23 @@ class Room:
 
     # ── input ──
 
-    def push_commands(self, p: Player, first_seq: int, cmds: list[tuple[int, int, int]]) -> int:
+    def push_commands(self, p: Player, first_seq: int, cmds: list[tuple[int, int, int]], at_ms: float | None = None) -> int:
         """Queue a message's commands (seq first_seq, first_seq + 1, …); seqs already seen are skipped. Returns how
-        many were queued. A full queue drops its oldest command, which still counts as applied (acked)."""
+        many were queued. A full queue drops its oldest command, which still counts as applied (acked).
+        ``at_ms``: the room ms the message came at, between two ticks (None: the last tick's)."""
+        at = self.t_ms() if at_ms is None else at_ms
         queued = 0
         for i, cmd in enumerate(cmds):
             seq = first_seq + i
             if seq <= p.last_rx:
                 continue
             p.last_rx = seq
-            p.queue.append((seq, cmd[0], cmd[1], cmd[2]))
+            p.queue.append((seq, cmd[0], cmd[1], cmd[2], at))
             queued += 1
             if len(p.queue) > CMD_QUEUE_MAX:
                 old = p.queue.popleft()
                 p.ack = old[0]
+                p.press(old[3], old[4])
                 p.dropped += 1
         return queued
 
@@ -598,9 +626,9 @@ class Room:
             for _ in range(n):
                 if not q:
                     break
-                seq, jx, jy, buttons = q.popleft()
+                seq, jx, jy, buttons, at = q.popleft()
                 p.ack = seq
-                p.buttons = buttons
+                p.press(buttons, at)
                 if not frozen:
                     p.x, p.y = apply_command(m, p.x, p.y, jx, jy, hz)
             if len(q) < p.q_low:
@@ -616,24 +644,23 @@ class Room:
             if self.tick < n.paused_until:
                 continue
             best: Player | None = None
-            best_d2 = math.inf
+            best_score = math.inf
+            d = 0.0                       # to the best
             for p in self.players.values():
                 if not hooks.can_chase(self, n, p):
                     continue
-                dx = p.x - n.x
-                dy = p.y - n.y
-                d2 = dx * dx + dy * dy
-                if d2 < best_d2:
-                    best, best_d2 = p, d2
+                away = math.hypot(p.x - n.x, p.y - n.y)
+                score = hooks.prey_score(self, n, p, away)
+                if score < best_score:
+                    best, best_score, d = p, score, away
             if best is None:
                 n.target = 0
                 continue
             n.target = best.id
             reach = n.r + PLAYER_R
-            if best_d2 <= reach * reach:
+            if d <= reach:
                 hooks.on_catch(self, n, best)
                 continue
-            d = math.sqrt(best_d2)
             step = min(n.speed / self.tick_hz, d)
             n.x, n.y = move_circle(m, n.x, n.y, (best.x - n.x) / d * step, (best.y - n.y) / d * step, n.r)
             dx = best.x - n.x
@@ -651,7 +678,15 @@ class Room:
             f |= F_FROZEN
         if self.tick < p.caught_until:
             f |= F_CAUGHT
-        return f | (p.mode_flags & MODE_FLAGS) | (self.map.zone_index(p.x, p.y) << ZONE_SHIFT)
+        return f | (p.mode_flags & MODE_FLAGS) | (self.zone_of(p) << ZONE_SHIFT)
+
+    def zone_of(self, p: Player) -> int:
+        """1 + the index of the zone the player counts in, or 0."""
+        return p.mode_zone or self.map.zone_index(p.x, p.y)
+
+    def ticks(self, ms: float) -> int:
+        """How many ticks last at least ``ms``."""
+        return math.ceil(ms * self.tick_hz / 1000)
 
     def t_ms(self) -> int:
         return (self.tick * 1000 // self.tick_hz) & 0xFFFFFFFF

@@ -5,7 +5,7 @@
 import type { StandResult } from '../../../lib/live/move/protocol';
 import type { HostState, RosterRow } from '../../../lib/live/types';
 import type { TimerFace } from './plan';
-import type { BattleRow } from './scene';
+import type { BattleRow } from './crowd';
 
 /** The class round the boss: the database's players in joining order (an older one first; equal times by id). */
 export function battleRows(roster: readonly RosterRow[]): BattleRow[] {

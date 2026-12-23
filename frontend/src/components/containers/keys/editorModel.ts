@@ -1,8 +1,9 @@
-import { EXPLANATION_MAX, isPictureWord, ITEM_POINTS_MAX, PICTURE_STEM, pictureOption, type ItemImages, type ItemInput, type ItemKind, type ItemPatch, type TestItem } from '../../../types/container';
+import { EXPLANATION_MAX, isPictureWord, ITEM_POINTS_MAX, PARTIAL_KINDS, PICTURE_STEM, pictureOption, type ItemImages, type ItemInput, type ItemKind, type ItemPatch, type TestItem } from '../../../types/container';
 import { letter } from '../copyImport';
 import { answersOfGaps, gapCount, gapForms, GAPS_MAX, GAP_FORMS_MAX, GAP_TEXT_MAX } from '../../../lib/kinds/cloze';
 import { canonicalNumber, canonicalTolerance } from '../../../lib/kinds/number';
 import { shortNorm } from '../../../lib/kinds/norm';
+import { isSampleKey } from '../../../lib/studio/sampleWords';
 
 /** The kinds of release 48 the editor writes (docs/kinds/CONTRACT.md §1). */
 export type NewKind = 'number' | 'order' | 'match' | 'cloze' | 'essay';
@@ -66,6 +67,12 @@ export interface Draft {
    * question's own points stay as they are (a draft kept from before the field).
    */
   points?: string;
+  /**
+   * The row's short answer, number or gap is still the palette's sample (lib/studio/sampleWords.ts): its field opens
+   * empty. Left empty, the rest of the question is saved without it (keyMissing); any word typed is the author's, the
+   * sample's own included.
+   */
+  sampleKey?: boolean;
 }
 
 export type DraftProblem =
@@ -106,6 +113,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function draftOf(item: TestItem): Draft {
   if (isNewKind(item.kind)) return newKindDraft(item);
   const short = item.kind === 'short';
+  const sample = short && isSampleKey(item);
   return {
     stem: isPictureWord(item.stem) ? '' : item.stem,
     stemPictures: [...(item.images?.stem ?? [])],
@@ -115,10 +123,11 @@ export function draftOf(item: TestItem): Draft {
     options: short ? [] : item.options.map((text, index) => ({ text: isPictureWord(text) ? '' : text, pictures: [...(item.images?.options?.[index] ?? [])] })),
     correct: short ? [] : sorted(item.correct),
     multiple: item.kind === 'multiple',
-    forms: item.answers.join('; '),
+    forms: sample ? '' : item.answers.join('; '),
     explanation: item.explanation ?? '',
     points: String(item.points ?? 1),
     ...(item.kind === 'multiple' && item.partial ? { partial: true } : {}),
+    ...(sample ? { sampleKey: true } : {}),
   };
 }
 
@@ -126,6 +135,7 @@ export function draftOf(item: TestItem): Draft {
 function newKindDraft(item: TestItem): Draft {
   const kind = item.kind as NewKind;
   const n = item.options.length;
+  const sample = (kind === 'number' || kind === 'cloze') && isSampleKey(item);
   const base = draftOf({ ...item, kind: 'single', options: kind === 'order' || kind === 'match' ? item.options : [], answers: [], correct: [] });
   return {
     ...base,
@@ -133,14 +143,15 @@ function newKindDraft(item: TestItem): Draft {
     correct: [],
     multiple: false,
     forms: '',
-    numbers: kind === 'number' ? item.answers.map((a) => a.replace('.', ',')).join('; ') : '',
+    numbers: kind === 'number' && !sample ? item.answers.map((a) => a.replace('.', ',')).join('; ') : '',
     tolerance: kind === 'number' && item.tolerance !== null && item.tolerance !== undefined ? String(item.tolerance).replace('.', ',') : '',
     unit: kind === 'number' ? item.unit ?? '' : '',
     rights: kind === 'match' ? item.answers.slice(0, n) : [],
     extras: kind === 'match' ? item.answers.slice(n) : [],
-    gaps: kind === 'cloze' ? gapForms(item.answers).map((forms) => forms.join('; ')) : [],
+    gaps: kind === 'cloze' ? gapForms(item.answers).map((forms) => (sample ? '' : forms.join('; '))) : [],
     materialIds: kind === 'essay' ? [...(item.material_ids ?? [])] : [],
     partial: Boolean(item.partial),
+    ...(sample ? { sampleKey: true } : {}),
   };
 }
 
@@ -338,12 +349,35 @@ export function optionTexts(draft: Draft): string[] {
   return draft.options.map((option, index) => option.text.trim() || (option.pictures.length > 0 ? pictureOption(letter(index)) : ''));
 }
 
+/**
+ * The draft beside its question as it is now: an editor kept open after a save (the studio's) goes on with the draft it
+ * had, and once the first answer is saved the question holds no sample any more — the field wiped after that is a change
+ * that needs an answer, as in any other question.
+ */
+export function draftFor(item: TestItem | null, draft: Draft): Draft {
+  return draft.sampleKey && item && !isSampleKey(item) ? { ...draft, sampleKey: false } : draft;
+}
+
+/**
+ * The answer has not been given yet: a sample's field is still empty (`sampleKey`). The question can be saved so — the
+ * row keeps the palette's word and goes on saying it is one. A text with gaps must still have its one gap: the row holds
+ * a word for each.
+ */
+export function keyMissing(draft: Draft): boolean {
+  if (!draft.sampleKey) return false;
+  const typed = draft.kind === 'number' ? [draft.numbers, draft.tolerance, draft.unit] : draft.kind === 'cloze' ? draft.gaps ?? [] : [draft.forms];
+  return typed.every((text) => !(text ?? '').trim()) && (draft.kind !== 'cloze' || gapCount(stemText(draft)) === 1);
+}
+
 export function draftProblems(draft: Draft): DraftProblem[] {
   const problems: DraftProblem[] = [];
+  const missing = keyMissing(draft);
   const stem = stemText(draft);
   if (!stem.trim()) problems.push('stem');
   else if (stem.length > LIMITS.stem) problems.push('stem_long');
-  if (draft.kind === 'number') {
+  if (missing) {
+    // Nothing of the key to look at yet.
+  } else if (draft.kind === 'number') {
     const numbers = numbersOf(draft.numbers ?? '');
     if (numbers.length === 0 || numbers.length > LIMITS.numbers || numbers.some((value) => value === null)) problems.push('numbers');
     if (canonicalTolerance(draft.tolerance ?? '') === undefined) problems.push('tolerance');
@@ -469,8 +503,18 @@ function newKindFields(draft: Draft): Pick<ItemInput, 'options' | 'correct' | 'a
 }
 
 /** Only what the draft changed; null when it changed nothing. */
-export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
+export function patchOf(item: TestItem, held: Draft): ItemPatch | null {
+  const draft = draftFor(item, held);
   const patch: ItemPatch = {};
+  // The answer not given yet is not touched, and a row from before the palette said 'none' says it from now on: under
+  // the author's own text nothing else would tell the sample from an answer. The first answer typed is sent, the same
+  // word too: the row then says 'manual', and there is nothing more to send.
+  const missing = keyMissing(draft);
+  const given = Boolean(draft.sampleKey) && !missing && item.key_source === 'none';
+  const finished = (made: ItemPatch): ItemPatch | null => {
+    if (Object.keys(made).length === 0) return null;
+    return missing && item.key_source !== 'none' ? { ...made, key_source: 'none' } : made;
+  };
   // «Баллы» (20261107090700_item_points): sent only when they differ from the question's; never the key
   const points = draft.points === undefined ? null : pointsValue(draft);
   if (points !== null && points !== (item.points ?? 1)) patch.points = points;
@@ -489,7 +533,7 @@ export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
     if (switched) patch.kind = kind;
     if (switched || !same(options, item.options)) patch.options = options;
     if (switched || !same(correct, item.correct)) patch.correct = correct;
-    if (switched || !same(answers, item.answers)) patch.answers = answers;
+    if (!missing && (switched || given || !same(answers, item.answers))) patch.answers = answers;
     if (fields) {
       const tolerance = fields.tolerance === null || fields.tolerance === undefined ? null : String(fields.tolerance);
       const stored = item.tolerance === null || item.tolerance === undefined ? null : String(item.tolerance);
@@ -502,12 +546,12 @@ export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
     if (!same(hasPictures(images) ? images : {}, hasPictures(storedImages(item)) ? storedImages(item) : {})) patch.images = hasPictures(images) ? images : {};
     const explanation = explanationText(draft);
     if (explanation !== (item.explanation ?? '').trim()) patch.explanation = explanation;
-    return Object.keys(patch).length > 0 ? patch : null;
+    return finished(patch);
   }
   if (Boolean(draft.partial) !== Boolean(item.partial) && kindOf(draft) === 'multiple') patch.partial = Boolean(draft.partial);
   if (draft.short) {
     const forms = formsOf(draft.forms);
-    if (!same(forms, item.answers)) patch.answers = forms;
+    if (!missing && (given || !same(forms, item.answers))) patch.answers = forms;
   } else {
     const options = optionTexts(draft);
     if (!same(options, item.options)) patch.options = options;
@@ -521,7 +565,32 @@ export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
   // Compared with the saved words trimmed too: opening and saving never sends an explanation nobody touched.
   const explanation = explanationText(draft);
   if (explanation !== (item.explanation ?? '').trim()) patch.explanation = explanation;
-  return Object.keys(patch).length > 0 ? patch : null;
+  return finished(patch);
+}
+
+/** The fields a patch and a row hold alike: saved as sent, so kept as sent. */
+const KEPT_AS_SENT = [
+  'stem', 'options', 'correct', 'answers', 'kind', 'file_no', 'topic', 'code', 'keep_order', 'images', 'explanation', 'tolerance', 'unit', 'partial', 'material_ids', 'points',
+] as const satisfies ReadonlyArray<keyof ItemPatch & keyof TestItem>;
+
+/**
+ * The local copy of a row after container_item_update (the studio, «Вопросы и ключи»). It must hold every field the
+ * patch sent: the editor calls a question saved when nothing in its draft differs from this row, so a field left out
+ * keeps it «не сохранён» for ever. A new kind takes away what only the old one had, and a new key becomes the author's
+ * own, as the server does both.
+ */
+export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
+  const local: Partial<TestItem> = { rev };
+  if (patch.kind !== undefined) {
+    if (patch.kind !== 'number') Object.assign(local, { tolerance: null, unit: null });
+    if (!PARTIAL_KINDS.includes(patch.kind)) local.partial = false;
+    if (patch.kind !== 'essay') local.material_ids = [];
+  }
+  for (const field of KEPT_AS_SENT) if (patch[field] !== undefined) Object.assign(local, { [field]: patch[field] });
+  const newKey = patch.correct !== undefined || patch.answers !== undefined || patch.tolerance !== undefined || patch.unit !== undefined;
+  if (patch.key_source !== undefined) local.key_source = patch.key_source;
+  else if (newKey) local.key_source = 'manual';
+  return local;
 }
 
 const normForm = (form: string) => form.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');

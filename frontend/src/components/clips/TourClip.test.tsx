@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCanvasStore } from '../studio/canvasStore';
 import Tour, { tourKey } from '../studio/Tour';
 import { STUDIO } from '../studio/copyStudio';
 import { STEP_CLIPS } from './index';
@@ -39,7 +40,7 @@ afterEach(() => {
 describe('the studio tour’s clip', () => {
   it('plays «Свой тест» from the studio on in the first step only, above the step’s words; the tour is seen once', async () => {
     const done = vi.fn();
-    render(<Tour userId="user-1" onDone={done} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} onDone={done} />);
     const first = card();
     expect(first.querySelector('.st-tour-clip')).not.toBeNull();
     // Its first line is no longer «Нажмите «Новый тест»…»: the test is open already (UX audit of 21.10).
@@ -61,14 +62,14 @@ describe('the studio tour’s clip', () => {
 
   it('with reduced motion the first step’s clip stands on its first still with its line', async () => {
     stubReducedMotion(true);
-    render(<Tour userId="user-1" onDone={() => undefined} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} onDone={() => undefined} />);
     await waitFor(() => expect(card().querySelector('.sc-cap-t')).toHaveTextContent(STEP_CLIPS.studioTour.steps[0].caption));
     expect(card().querySelector('.sc')).toHaveAttribute('data-playing', 'false');
     expect(within(card()).getByRole('button', { name: /Смотреть/ })).toBeInTheDocument();
   });
 
   it('on a phone too, with the phone’s first words', async () => {
-    render(<Tour userId="user-1" phone onDone={() => undefined} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} phone onDone={() => undefined} />);
     await waitFor(() => expect(card().querySelector('.sc-cap-t')).toHaveTextContent(STEP_CLIPS.studioTour.steps[0].caption));
     expect(card()).toHaveTextContent(STUDIO.tourPhoneFirst.text);
   });

@@ -39,6 +39,7 @@ vi.mock('../../lib/containers/hooks', () => ({
 
 import KeysPage from './KeysPage';
 import { EDITOR, GONE, KEYS, QUEUE } from '../../components/containers/copyImport';
+import { EVERY_KIND } from '../../components/containers/testkit/kinds';
 
 const SUMMARY = summaryJson as unknown as ContainerSummary;
 const BASE_ITEMS = itemsJson as unknown as TestItem[];
@@ -335,6 +336,47 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     const saved = await screen.findByRole('article');
     expect(within(saved).getByText(/№\s7 · .* · 4\sбалла$/)).toBeInTheDocument();
     expect(screen.getByText(KEYS.edited)).toBeInTheDocument();
+  });
+
+  it('a number: the tolerance and the unit just saved are on the card and in the editor opened again', async () => {
+    const number = EVERY_KIND.number;
+    const at = BASE_ITEMS[6];
+    api.state.items = new Map([...(api.state.items as Map<string, TestItem>)].map(([id, item]) => [id, id === at.id ? { ...number, id, subject_id: at.subject_id, position: at.position, file_no: at.file_no, topic: at.topic } : item]));
+    api.updateItem.mockImplementation(async (id: string) => ({ id, rev: 2, rev_changed: false, doubts_resolved: 0 }));
+    renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
+    const open = async () => {
+      fireEvent.click(within(await screen.findByRole('article')).getByRole('button', { name: KEYS.edit }));
+      return screen.getByRole('form', { name: EDITOR.label });
+    };
+    const editor = await open();
+    fireEvent.change(within(editor).getByLabelText('Допуск, ±'), { target: { value: '0,3' } });
+    fireEvent.change(within(editor).getByLabelText('Единица'), { target: { value: 'км' } });
+    fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(at.id, { tolerance: '0.3', unit: 'км' }));
+    expect((await screen.findByRole('article')).textContent).toMatch(/0,3/);
+    expect(screen.getByRole('article').textContent).toMatch(/км/);
+
+    const again = await open();
+    expect(within(again).getByLabelText('Допуск, ±')).toHaveValue('0,3');
+    expect(within(again).getByLabelText('Единица')).toHaveValue('км');
+    // Only the next change goes: what was saved is not sent again.
+    fireEvent.change(within(again).getByLabelText(EDITOR.stem), { target: { value: 'Чему равно ускорение?' } });
+    fireEvent.click(within(again).getByRole('button', { name: EDITOR.save }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(at.id, { stem: 'Чему равно ускорение?' }));
+  });
+
+  it('partial points just saved stay ticked in the editor opened again', async () => {
+    renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_2}&no=3`);
+    const open = async () => {
+      fireEvent.click(within(await screen.findByRole('article')).getByRole('button', { name: KEYS.edit }));
+      return within(screen.getByRole('form', { name: EDITOR.label }));
+    };
+    const editor = await open();
+    fireEvent.click(editor.getByRole('checkbox', { name: /балл/i }));
+    fireEvent.click(editor.getByRole('button', { name: EDITOR.save }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith('acddd718-39fa-4cc3-873f-f0c326505fa2', { partial: true }));
+    const again = await open();
+    expect(again.getByRole('checkbox', { name: /балл/i })).toBeChecked();
   });
 
   it('a new question goes with the points the author set', async () => {

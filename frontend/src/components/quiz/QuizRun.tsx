@@ -7,12 +7,11 @@ import { levelOf, limitOf } from '../../lib/quizzes/guard';
 import { AttemptPictures } from '../containers/ItemPictures';
 import QuestionCard from '../containers/QuestionCard';
 import { Sheet } from '../containers/ui';
-import { isAnswered } from '../containers/mockModel';
 import { useWide } from '../containers/useWide';
 import { RUN } from './copyTake';
 import QuizDocRun from './QuizDocRun';
-import { FinishSheet, RunBar, RunEnding, TimeStrip, where } from './RunParts';
-import { resumeIndex, useAttempt, type AttemptRun } from './useAttempt';
+import { FinishSheet, RefusedNote, RunBar, RunEnding, TimeStrip, where } from './RunParts';
+import { isSettled, resumeIndex, useAttempt, type AttemptRun } from './useAttempt';
 import { useFieldInView } from './fieldInView';
 import GuardLayer, { GuardLine } from './GuardLayer';
 import { useGuard, type GuardView } from './useGuard';
@@ -156,6 +155,7 @@ function ClassicRun({
   const total = items.length;
   const wide = useWide();
   const cards = useMemo(() => new Map(items.map((item, index) => [item.id, asTestItem(item, index)])), [items]);
+  const numbers = useMemo(() => new Map(items.map((item, index) => [item.id, index + 1])), [items]);
   const orders = useMemo(() => {
     const out: Record<string, number[]> = {};
     for (const item of items) out[item.id] = quizOrder(item, id, attempt.shuffle_options);
@@ -216,8 +216,9 @@ function ClassicRun({
   const answer = item ? answers[item.id] : undefined;
   const newKind = item ? NEW_KINDS.includes(item.kind) : false;
   const picked = Array.isArray(answer) && !newKind ? (answer as number[]) : null;
-  const answeredCount = items.filter((entry) => isAnswered(answers[entry.id])).length;
-  const missing = items.map((entry, index) => (isAnswered(answers[entry.id]) ? -1 : index + 1)).filter((n) => n > 0);
+  const settled = (entry: { id: string }) => isSettled(run, entry.id);
+  const answeredCount = items.filter(settled).length;
+  const missing = items.map((entry, index) => (settled(entry) ? -1 : index + 1)).filter((n) => n > 0);
   const last = pos >= total - 1;
 
   return (
@@ -225,6 +226,7 @@ function ClassicRun({
       <RunBar where={where(place, run.timeText, run.stage)} onExit={() => setFinishOpen(true)}>
         <TimeStrip run={run} />
       </RunBar>
+      <RefusedNote run={run} numbers={numbers} reachable={(itemId) => attempt.allow_back || (numbers.get(itemId) ?? 0) > pos} />
       <main className="sf-page ct-study qt-run">
         <p className="qt-low" role="status">
           {run.lowNote}
@@ -253,7 +255,8 @@ function ClassicRun({
               }
             }}
             onText={(value) => {
-              const text = value.slice(0, TEXT_MAX);
+              // Whole characters, as the server counts them: an emoji at the end is not cut in half.
+              const text = Array.from(value).slice(0, TEXT_MAX).join('');
               run.update(item.id, text === '' ? null : text);
             }}
             onSubmitText={() => (last ? setFinishOpen(true) : setPos(pos + 1))}
@@ -303,9 +306,9 @@ function ClassicRun({
               <li key={entry.id}>
                 <button
                   type="button"
-                  data-answered={isAnswered(answers[entry.id]) ? '' : undefined}
+                  data-answered={settled(entry) ? '' : undefined}
                   aria-current={index === pos ? 'true' : undefined}
-                  aria-label={RUN.cell(index + 1, isAnswered(answers[entry.id]))}
+                  aria-label={RUN.cell(index + 1, settled(entry))}
                   onClick={() => {
                     setPos(index);
                     setAllOpen(false);

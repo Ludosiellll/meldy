@@ -19,7 +19,7 @@ import { useLeaveGuard, type LeaveStep } from '../../components/studio/leave';
 import { setLeaveCheck } from '../../lib/leaveCheck';
 import LeavePrompt from '../../components/studio/LeavePrompt';
 import ListView from '../../components/studio/ListView';
-import { bottomBarShown, hasBottomBar, sendWords, useTyping } from '../../components/studio/phone';
+import { bottomBarShown, canHover, hasBottomBar, sendWords, useTyping } from '../../components/studio/phone';
 import Preview from '../../components/studio/Preview';
 import Side from '../../components/studio/Side';
 import TextView from '../../components/studio/TextView';
@@ -293,7 +293,8 @@ export default function StudioPage() {
     if (tourDue) setTouring(true);
   }, [tourDue]);
 
-  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y: the page's steps (the question editor and the text field keep their own).
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y: the page's steps (the question editor and the text field keep their own; the editor of
+  // a question just added has none yet, canvasStore `fresh`).
   const { undo, redo } = studio;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -303,19 +304,22 @@ export default function StudioPage() {
       const isY = event.code === 'KeyY' || key === 'y' || key === 'н';
       if (!isZ && !isY) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('.qe, .st-textview, .st-menu, .st-preview, .st-listview')) return;
+      if (target?.closest('.st-textview, .st-menu, .st-preview, .st-listview')) return;
+      const { fresh, selected } = store.get();
+      if (target?.closest('.qe') && (fresh === null || fresh !== selected)) return;
       event.preventDefault();
       if (isY || event.shiftKey) redo();
       else undo();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  }, [undo, redo, store]);
 
   // ───────────────────────────── holding the editor's changes inside «Холст» ─────────────────────────────
 
+  /** The block chosen; a cursor asked for in another question's text is not waited for any more. */
+  const setSelected = (id: string | null) => store.set((state) => ({ selected: id, write: state.write === id ? id : null, fresh: state.fresh === id ? id : null }));
   /** A step inside «Холст» waits while the panel's question editor holds changes; true when it was held. */
-  const setSelected = (id: string | null) => store.set({ selected: id });
   const hold = (step: HeldStep): boolean => {
     const selected = store.get().selected;
     const current = selected ? studio.doc.blocks.find((block) => block.id === selected) : null;
@@ -684,6 +688,7 @@ export default function StudioPage() {
           setSelected(block.id);
           setPanel('block');
           if (narrow) setSideOpen(true);
+          if (canHover()) store.set({ write: block.id, fresh: block.id });
         })
       }
     />
@@ -942,7 +947,7 @@ export default function StudioPage() {
         <GenerateSheet userId={user?.id ?? null} onAdd={async (inputs) => (await studio.addInputs(inputs)).length} onClose={() => setPort(null)} />
       ) : null}
       {preview ? <Preview doc={studio.doc} items={studio.rows} dark={dark} device={preview.device} percent={preview.percent} onClose={() => setPreview(null)} /> : null}
-      {touring && user?.id && view === 'canvas' ? <Tour userId={user.id} phone={narrow} onDone={() => setTouring(false)} /> : null}
+      {touring && user?.id && view === 'canvas' ? <Tour userId={user.id} phone={narrow} store={store} onDone={() => setTouring(false)} /> : null}
       {leaving ? (
         <LeavePrompt
           title={textHeld ? STUDIO.textUnapplied : editors.length > 0 ? STUDIO.leaveQuestion(editors.map((editor) => editor.number)) : STUDIO.leavePage}

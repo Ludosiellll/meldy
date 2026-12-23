@@ -14,7 +14,10 @@ import { optionName, shortNorm } from '../../components/containers/model';
 import { letter, plural } from '../../components/containers/copyImport';
 import { contrast, readableAccent } from './contrast';
 import { BLOCK_WORDS, DEFAULT_TITLE, chars, removeBlock } from './doc';
+import { hasSampleStem, isDraftQuestion, isSampleKey, leftWords } from './sampleWords';
 import { STUDIO_PASTE } from '../../components/quick/copyQuick';
+
+export { DRAFT_WORDS, isDraftQuestion } from './sampleWords';
 
 export type Fix =
   /** The options are shown in the file's order (container_item_update keep_order). */
@@ -82,30 +85,6 @@ export function numberForms(form: string): string[] {
   return out;
 }
 
-/**
- * The words a question new from the studio's palette starts with (container_items_add needs a valid row: a stem,
- * 2–8 options, a short answer's form). Until the author writes their own, the checker says so.
- */
-export const DRAFT_WORDS = {
-  stem: 'Новый вопрос',
-  statement: 'Новое утверждение',
-  option: (n: number) => `Вариант ${n}`,
-  form: 'ответ',
-} as const;
-
-const DRAFT_OPTION = /^Вариант \d{1,2}$/;
-
-/** The question still holds the palette's words: its stem, all its options or its only form. */
-export function isDraftQuestion(item: Pick<TestItem, 'kind' | 'stem' | 'options' | 'answers'>): boolean {
-  const stem = item.stem.trim();
-  if (stem === DRAFT_WORDS.stem || stem === DRAFT_WORDS.statement) return true;
-  if (item.kind === 'short') return item.answers.length === 1 && item.answers[0].trim() === DRAFT_WORDS.form;
-  // release 48: a gap still holding the palette's «ответ», the palette's «0» of a number
-  if (item.kind === 'cloze') return item.answers.length === 1 && item.answers[0].trim() === DRAFT_WORDS.form;
-  if (item.kind === 'number' || item.kind === 'essay') return false;
-  return item.options.length > 0 && item.options.every((option) => DRAFT_OPTION.test(option.trim()));
-}
-
 /** Words that ask for several answers in a one-answer question. */
 const SEVERAL_WORDS = /(?:отметьте|выберите|укажите)\s+все|все\s+(?:верные|правильные)|несколько\s+(?:верных|правильных)?\s*(?:ответ|вариант)/i;
 
@@ -119,6 +98,24 @@ const quote = (text: string, index: number) => `«${optionName(text, index)}»`;
 const ofQuestions = (n: number) => `${n} ${plural(n, 'вопроса', 'вопросов', 'вопросов')}`;
 const keyed = (item: TestItem) =>
   item.kind === 'essay' || (item.kind === 'short' || item.kind === 'number' || item.kind === 'match' || item.kind === 'cloze' ? item.answers.length > 0 : item.correct.length > 0);
+
+/** What a question without an answer asks for, by its kind (a choice: a tick). */
+const ASK_KEY: Partial<Record<TestItem['kind'], string>> = {
+  short: 'впишите верный ответ',
+  number: 'впишите верное число',
+  order: 'впишите пункты в верном порядке',
+  match: 'впишите пары',
+  cloze: 'впишите слова для пропусков',
+};
+/** The same for a question not written at all. */
+const ASK_ALL: Partial<Record<TestItem['kind'], string>> = {
+  short: 'напишите вопрос и принятые ответы',
+  number: 'напишите вопрос и верное число',
+  order: 'напишите вопрос и пункты в верном порядке',
+  match: 'напишите вопрос и пары',
+  cloze: 'напишите текст и слова для пропусков',
+  essay: 'напишите вопрос',
+};
 
 interface OnPage {
   block: QuestionBlock;
@@ -142,15 +139,24 @@ function questionHints(entry: OnPage, firstByStem: Map<string, OnPage>, out: Fou
   const pictureOnly = item.stem.trim() === PICTURE_STEM && !(item.images?.stem?.length);
   if (!item.stem.trim() || pictureOnly) out.push({ ...where, id: `no_stem:${item.id}`, level: 'fix', message: `${head}напишите текст вопроса.` });
 
+  // The palette's key under a question already written: only the answer is asked for (a tick on an option nobody wrote
+  // is said below, with that option's words).
+  const unanswered = isSampleKey(item) && !hasSampleStem(item) && item.kind !== 'single' && item.kind !== 'multiple';
   // A question still holding the palette's words is one problem, not two: its line also asks for the key.
-  const draft = isDraftQuestion(item);
-  if (!keyed(item) && !draft) {
-    out.push({ ...where, id: `no_key:${item.id}`, level: 'fix', message: `${head}${short ? 'впишите' : 'отметьте'} верный ответ.` });
+  const draft = !unanswered && isDraftQuestion(item);
+  if (unanswered || (!keyed(item) && !draft)) {
+    out.push({ ...where, id: `no_key:${item.id}`, level: 'fix', message: `${head}${ASK_KEY[item.kind] ?? 'отметьте верный ответ'}.` });
   }
 
   if (draft) {
-    const words = short ? 'напишите вопрос и принятые ответы' : keyed(item) ? 'напишите вопрос и варианты ответа' : 'напишите вопрос и варианты ответа, отметьте верный';
+    const words = ASK_ALL[item.kind] ?? (keyed(item) && !isSampleKey(item) ? 'напишите вопрос и варианты ответа' : 'напишите вопрос и варианты ответа, отметьте верный');
     out.push({ ...where, id: `draft:${item.id}`, level: 'fix', message: `${head}${words}.` });
+  } else if (!unanswered) {
+    const left = leftWords(item);
+    if (left.length > 0) {
+      const names = left.map((word) => `«${word}»`).join(', ');
+      out.push({ ...where, id: `sample:${item.id}`, level: 'fix', message: `${head}${names} ${left.length > 1 ? 'остались' : 'остался'} от образца. Впишите своё или уберите ${left.length > 1 ? 'их' : 'его'}.` });
+    }
   }
 
   if (item.kind === 'multiple' && item.correct.length === 1 && !isTrueFalse(item.options)) {

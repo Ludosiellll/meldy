@@ -59,7 +59,7 @@ function page(loads: Array<() => Promise<FakeScene>>, first: HTMLCanvasElement |
         loader.canvasChanged();
       }, 0);
     },
-    prepare: (s) => prepared.push(s),
+    prepare: (s) => void prepared.push(s),
     onReady: (s) => ready.push(s),
     onTrace: (t) => traces.push(t),
     log,

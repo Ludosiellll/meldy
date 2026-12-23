@@ -250,6 +250,10 @@ question, `live_answer`). `22023 answer`: a `live_submit` answer of a wrong shap
 // mode "stand" («Встань на ответ», docs/live/MODE_STAND.md): + "boss": "clock" | "skeleton", time_s 15 | 20 | 30
 // mode "boss" + "stand_every": 3 | 5 | 10 (default 0): a battle whose every Nth question is a movement round
 // (docs/live/MODE_MIXED.md; + "boss" for the arena; 22023 stand_every)
+// + "round_kind": "stand" | "chase" | "track" | "snow" («Какая мини-игра», 20261223090000_live_round_kind.sql): every
+// movement round plays that game. Left out or "mix" (the default): all of them in turn, the room picks. Only where there
+// are movement rounds (mode "stand", or stand_every > 0); elsewhere, or another value: 22023 round_kind. The room reads
+// it from the host's state; the rules of the answer and the points are the same for every kind.
 { "game_id": "uuid", "pin": "482913", "topic": "Q2xz…22", "host_token": "43 chars", "q_count": 6, "skipped": 0,
   "join_url": "https://ludosiel-studyforge.hf.space/play?pin=482913",
   "tg_url": "https://t.me/Meldyteach_bot/play?startapp=482913" }
@@ -343,6 +347,9 @@ wrong). `ML004 kind`, `22023 answer` as above.
 "me":       {…, "typed": "41,6 м"}
 // «Без спешки» (20261106090000_live_calm.sql): "calm": true in every state of such a game; settings {…, "calm": true}
 // in the host's; absent in every other game.
+// «Какая мини-игра» (20261223090000_live_round_kind.sql): settings {…, "round_kind": "track"} in the host's state only,
+// and only when it is not "mix": a "mix" game's JSON is the one from before the migration, key for key. No other state
+// (the phone's, the public one, the results) names it.
 // A number played as ranges (20261102090200_live_ranges.sql), a movement round's question:
 "question": {…, "kind": "number", "unit": "м/с", "ranges": true, "options": ["меньше 300", "300–400", "400–500", "больше 500"]}
 "result":   {…, "key": 1, "counts": [3, 17, 2, 1], "ranges": true, "forms": ["343"], "tolerance": 10, "unit": "м/с"}  // + "keys"
@@ -437,7 +444,7 @@ dashes>` → review. Needs @BotFather `/newapp`, short name `play`, URL `https:/
 `localStorage['meldy.live.fake'] === '1'` or the URL has `?fake=1`; otherwise the real client. Both implement `LiveApi`
 (`types.ts`). The fake fills the game with bots and can act as its own host (`autoHost`), so the player screens work alone.
 It also plays a mixed battle (`stand_every`, `MODE_MIXED.md` §8): its movement rounds close as void, since the fake has
-no room.
+no room. `round_kind` is checked and returned as the server does.
 
 ## 13. Teams (20261102090000_live_kinds_teams.sql)
 
@@ -513,6 +520,13 @@ no room.
   только за верные ответы», a right answer's sheet «Без спешки» instead of the series and the seconds, a miss «Без
   спешки никто не замерзает. Следующий вопрос — новый шанс.»; no rule about freezing when the boss is angry.
   Release order: the site first (it sends `calm` only when the teacher picks it), then the migration.
+- **«Какая»** (`20261223090000_live_round_kind.sql`): one line under the pills of «Мини-игра с движением», hidden for
+  «Нет»: a select named «Какая мини-игра» with «Все по очереди» (the default), «Встань на ответ», «Убеги от Дедлайна»,
+  «Полоса препятствий» and «Снежки». The card's words follow the pick. `/live/new?kind=track` opens the setup with it
+  (an unknown value is «Все по очереди»), «Ещё раз» puts it there, and it survives a look at «Нет». `round_kind` is sent
+  only for a named game. The select is behind `ROUND_KIND_PICK` (`lib/live/types.ts`), off: before the migration
+  `live_create` ignores the key and the pick would be lost without a word. Release order: the site and the Space that
+  read `settings.round_kind`, then the migration, then the constant.
 - **Ranges** (`20261102090200_live_ranges.sql`): the round's board and the phone's card say «Встаньте на промежуток с
   ответом» over the four ranges; at the reveal the right range is named with the true value under it («Ответ: 343 ±
   10 м/с»: the room's `num`, else the database's result), and on the phone beside the right range. The flat

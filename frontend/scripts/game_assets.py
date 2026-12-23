@@ -1,321 +1,358 @@
-#!/usr/bin/env python3
-"""Trims the KayKit packs into the files the movement games ship (frontend/public/game/).
+"""Trims the KayKit characters into the files the movement games ship (frontend/public/game/).
 
-    python3 -I frontend/scripts/game_assets.py <KayKit Adventurers dir> <KayKit Skeletons dir>
+    MESHOPTIMIZER=<dir> python3 -I frontend/scripts/game_assets.py <KayKit Adventurers dir> <KayKit Skeletons dir>
 
 The first folder holds Knight.glb, Mage.glb, Barbarian.glb, Rogue.glb and Rogue_Hooded.glb from
 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (Characters/gltf); the second
 Skeleton_Warrior.glb from https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0. Both CC0
-(frontend/public/game/LICENSES.md). The downloads are read as data only; run with `python3 -I`.
+(frontend/public/game/LICENSES.md). The downloads are read as data only; run with `python3 -I`. Needs numpy, and node
+with meshoptimizer 1.3 (game-simplify.mjs says where to put it).
 
 What it writes, every name carrying a hash of its content (the files can be cached for a year):
-- one glTF per body: the six skinned parts, the cape and the body's own hat; no weapons, no animations;
-- kaykit-anims: the rig and the 8 player clips, shared by all five bodies (their clips are the same data);
-- kaykit-skeleton: the boss with its 7 clips;
-- src/lib/live/three/assets.gen.ts, the file names for the kit.
+- one glTF per body: `body`, the six skinned parts, the cape and the body's own hat as one mesh in bind space with at
+  most two bones a vertex, no weapons; `outline`, the same surface welded, for the dark hull. 40 players on a weak
+  graphics chip are vertex work, so both are simplified: the face and the hat a little, the rest a lot;
+- kaykit-anims: the rig and the player clips, shared by all five bodies (their clips and rest poses are the same data);
+- kaykit-skeleton: the boss in one mesh with its 7 clips, and its outline;
+- src/lib/live/three/crew.gen.ts: the file names, and what the kit has to know about the bodies.
 
-Why .gltf + several .bin and not one .glb: the Space refuses a pushed binary file over 100 KB
-(backend/tests/test_space_binaries.py), so every .bin stays under 96 KB. Sizes are cut without changing the look:
-normals as bytes, texture coordinates as 16-bit (KHR_mesh_quantization), joints and weights as bytes, rotations
-as 16-bit, a key track that never changes kept as one key, no tracks for the IK helper bones nothing is bound to.
+Sizes are cut without changing the look: normals as bytes, texture coordinates as 16-bit (KHR_mesh_quantization),
+rotations as 16-bit, a key track that never changes kept as one key, or as none when it says what the rest pose says.
 """
 
-import hashlib
-import json
-import math
-import os
 import re
-import struct
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / 'public' / 'game'
-MANIFEST = HERE.parent / 'src' / 'lib' / 'live' / 'three' / 'assets.gen.ts'
-BIN_LIMIT = 96 * 1024
+import numpy as np
 
-BODIES = [  # (id in the kit, source file, kept mesh nodes)
-    ('knight', 'Knight.glb', r'^Knight_(ArmLeft|ArmRight|Body|Head|LegLeft|LegRight|Cape|Helmet)$'),
-    ('mage', 'Mage.glb', r'^Mage_(ArmLeft|ArmRight|Body|Head|LegLeft|LegRight|Cape|Hat)$'),
-    ('barbarian', 'Barbarian.glb', r'^Barbarian_(ArmLeft|ArmRight|Body|Head|LegLeft|LegRight|Cape|Hat)$'),
-    ('rogue', 'Rogue.glb', r'^Rogue_(ArmLeft|ArmRight|Body|Head|LegLeft|LegRight|Cape)$'),
-    ('hooded', 'Rogue_Hooded.glb', r'^Rogue_(ArmLeft|ArmRight|Body|Head_Hooded|LegLeft|LegRight|Cape)$'),
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's own folder out
+from game_gltf import (
+    FLOAT,
+    KIT,
+    SHORT,
+    UBYTE,
+    VERTICES,
+    Mesh,
+    Source,
+    Writer,
+    finish,
+    hashed,
+    simplify,
+    write_out,
+)
+
+BODIES = [  # (id in the kit, source file, prefix of the kept mesh nodes, share of the own hat's triangles kept)
+    ('knight', 'Knight.glb', 'Knight', 0.8),  # with less, the head comes through the back of the helmet
+    ('mage', 'Mage.glb', 'Mage', 0.8),
+    ('barbarian', 'Barbarian.glb', 'Barbarian', 0.7),
+    ('rogue', 'Rogue.glb', 'Rogue', 1),
+    ('hooded', 'Rogue_Hooded.glb', 'Rogue', 1),
 ]
-PLAYER_CLIPS = ['Idle', 'Running_A', 'Jump_Full_Short', 'Jump_Idle', 'Cheer', 'Hit_B', 'Death_A', 'Interact']
+PARTS = r'^%s_(ArmLeft|ArmRight|Body|Head|Head_Hooded|LegLeft|LegRight|Cape|Hat|Helmet)$'
+# The clips of the Adventurers, and two more that only the Skeletons pack has (the rig is the same).
+PLAYER_CLIPS = ['Idle', 'Running_A', 'Jump_Full_Short', 'Jump_Idle', 'Cheer', 'Hit_B', 'Death_A', 'Interact',
+                'Running_B', 'Jump_Land', 'Lie_StandUp', 'Unarmed_Idle', 'Throw', 'Hit_A']
+PLAYER_CLIPS_OF_SKELETONS = ['Running_C', 'Taunt']
 BOSS_CLIPS = ['Idle_Combat', 'Taunt', 'Taunt_Longer', '1H_Melee_Attack_Jump_Chop', 'Death_C_Skeletons',
               'Death_C_Skeletons_Resurrect', 'Running_C']
-# Helper bones of the rig: no vertex is bound to them and no bone hangs under them.
-UNBOUND_BONES = re.compile(r'(IK|^control-|^handslot)')
-
-COMP = {5120: ('b', 1), 5121: ('B', 1), 5122: ('h', 2), 5123: ('H', 2), 5125: ('I', 4), 5126: ('f', 4)}
-NCOMP = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
-
-
-def load_glb(path):
-    data = path.read_bytes()
-    magic, _version, _length = struct.unpack('<4sII', data[:12])
-    if magic != b'glTF':
-        raise SystemExit(f'{path}: not a GLB')
-    clen, ctype = struct.unpack('<II', data[12:20])
-    if ctype != 0x4E4F534A:
-        raise SystemExit(f'{path}: first chunk is not JSON')
-    gltf = json.loads(data[20:20 + clen])
-    rest = data[20 + clen:]
-    blen, btype = struct.unpack('<II', rest[:8])
-    if btype != 0x004E4942:
-        raise SystemExit(f'{path}: second chunk is not BIN')
-    return gltf, rest[8:8 + blen]
+# Bones that move a vertex of a body: the columns of the pose texture. The other 21 of the rig are its root, the hands'
+# slots and helpers of the animator.
+JOINTS = ['hips', 'spine', 'chest', 'upperarm.l', 'lowerarm.l', 'wrist.l', 'hand.l', 'upperarm.r', 'lowerarm.r', 'wrist.r',
+          'hand.r', 'head', 'upperleg.l', 'lowerleg.l', 'foot.l', 'toes.l', 'upperleg.r', 'lowerleg.r', 'foot.r', 'toes.r']
+# Shares of the triangles kept: most of the hat and the head, which is what the class looks at.
+KEEP_HEAD, KEEP_REST = 0.5, 0.33
+# Of the light body once more, but for the hat and the cape: the hull shows as a line only. A cape is so thin that a hull
+# simplified apart from it comes out through it.
+KEEP_OUTLINE = 0.72
+KEEP_BOSS_OUTLINE = 0.4  # the boss is drawn whole, its hull is not looked at
+# Head top of every body, metres, and the head width the hats are made for (bodies.ts, accessories.ts).
+BODY_HEIGHT, HAT_WIDTH, HAT_SINK = 2.2, 0.62, 0.06
+CREDIT = 'KayKit by Kay Lousberg, CC0 1.0 (frontend/public/game/LICENSES.md)'
+STALE = re.compile(r'^kaykit-.+-[0-9a-f]{10}\.(gltf|bin|png)$')
 
 
-def read_accessor(g, binc, i):
-    """The accessor's values as a list of tuples, normalized integers turned into floats."""
-    a = g['accessors'][i]
-    fmt, size = COMP[a['componentType']]
-    n = NCOMP[a['type']]
-    bv = g['bufferViews'][a['bufferView']]
-    base = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
-    stride = bv.get('byteStride', size * n)
+def parts_of(src, keep):
+    """The kept meshes in bind space, each vertex with its bones and weights over the rig: [(node name, material, mesh)]."""
+    g = src.json
+    skin = g['skins'][0]
+    inverse = src.accessor(skin['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1)
+    worlds, parents = src.worlds(), src.parents()
     out = []
-    for k in range(a['count']):
-        vals = struct.unpack_from('<' + fmt * n, binc, base + k * stride)
-        if a.get('normalized'):
-            top = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}[a['componentType']]
-            vals = tuple(max(v / top, -1.0) for v in vals)
-        out.append(vals)
-    return out
-
-
-class Writer:
-    """New accessors and buffer views, packed into buffers of at most BIN_LIMIT bytes."""
-
-    def __init__(self):
-        self.accessors, self.views, self.bufs = [], [], [bytearray()]
-
-    def _view(self, payload, stride=None, target=None):
-        if len(payload) > BIN_LIMIT:
-            raise SystemExit('one accessor is over the buffer limit')
-        buf = self.bufs[-1]
-        while len(buf) % 4:
-            buf.append(0)
-        if len(buf) + len(payload) > BIN_LIMIT:
-            self.bufs.append(bytearray())
-            buf = self.bufs[-1]
-        view = {'buffer': len(self.bufs) - 1, 'byteOffset': len(buf), 'byteLength': len(payload)}
-        if stride:
-            view['byteStride'] = stride
-        if target:
-            view['target'] = target
-        buf += payload
-        self.views.append(view)
-        return len(self.views) - 1
-
-    def add(self, values, ctype, kind, normalized=False, stride=None, target=None, minmax=False):
-        fmt, size = COMP[ctype]
-        n = NCOMP[kind]
-        top = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}.get(ctype)
-        elem = size * n
-        step = stride or elem
-        payload = bytearray(step * len(values))
-        for k, v in enumerate(values):
-            if top and normalized:
-                v = [int(round(max(-1.0, min(1.0, x)) * top)) for x in v]
-            struct.pack_into('<' + fmt * n, payload, k * step, *v)
-        acc = {'bufferView': self._view(bytes(payload), stride if stride and stride != elem else None, target),
-               'componentType': ctype, 'count': len(values), 'type': kind}
-        if normalized:
-            acc['normalized'] = True
-        if minmax:
-            acc['min'] = [min(v[c] for v in values) for c in range(n)]
-            acc['max'] = [max(v[c] for v in values) for c in range(n)]
-        self.accessors.append(acc)
-        return len(self.accessors) - 1
-
-
-def quantize_weights(weights):
-    out = []
-    for w in weights:
-        q = [int(round(x * 255)) for x in w]
-        q[q.index(max(q))] += 255 - sum(q)
-        out.append(tuple(x / 255 for x in q))
-    return out
-
-
-def same(values, eps=1e-6):
-    first = values[0]
-    return all(abs(a - b) <= eps for v in values for a, b in zip(v, first))
-
-
-def convert(src, stem, keep_mesh, clips, keep_skin=True, keep_material=True):
-    g, binc = load_glb(src)
-    w = Writer()
-    mesh_re = re.compile(keep_mesh) if keep_mesh else None
-    kept_meshes = {}
-    for node in g['nodes']:
-        if 'mesh' not in node:
+    for i, node in enumerate(g['nodes']):
+        if 'mesh' not in node or not re.search(keep, node.get('name', '')):
             continue
-        if not mesh_re or not mesh_re.search(node.get('name', '')):
-            del node['mesh']
-            node.pop('skin', None)
-            continue
-        kept_meshes.setdefault(node['mesh'], len(kept_meshes))
-    meshes = []
-    for old, _new in sorted(kept_meshes.items(), key=lambda kv: kv[1]):
-        m = g['meshes'][old]
-        prims = []
-        for pr in m['primitives']:
+        for pr in g['meshes'][node['mesh']]['primitives']:
             at = pr['attributes']
-            out = {}
-            pos = read_accessor(g, binc, at['POSITION'])
-            out['POSITION'] = w.add(pos, 5126, 'VEC3', target=34962, minmax=True)
-            if 'NORMAL' in at:
-                nrm = []
-                for v in read_accessor(g, binc, at['NORMAL']):
-                    ln = math.sqrt(sum(x * x for x in v)) or 1.0
-                    nrm.append(tuple(x / ln for x in v))
-                out['NORMAL'] = w.add(nrm, 5120, 'VEC3', normalized=True, stride=4, target=34962)
-            if 'TEXCOORD_0' in at:
-                uv = read_accessor(g, binc, at['TEXCOORD_0'])
-                if all(0.0 <= x <= 1.0 for v in uv for x in v):
-                    out['TEXCOORD_0'] = w.add(uv, 5123, 'VEC2', normalized=True, target=34962)
-                else:
-                    out['TEXCOORD_0'] = w.add(uv, 5126, 'VEC2', target=34962)
+            uv = src.accessor(at['TEXCOORD_0'])
+            mesh = Mesh(src.accessor(pr['indices']), pos=src.accessor(at['POSITION']), nrm=src.accessor(at['NORMAL']), uv=uv)
             if 'JOINTS_0' in at:
-                out['JOINTS_0'] = w.add(read_accessor(g, binc, at['JOINTS_0']), 5121, 'VEC4', target=34962)
-                weights = quantize_weights(read_accessor(g, binc, at['WEIGHTS_0']))
-                out['WEIGHTS_0'] = w.add(weights, 5121, 'VEC4', normalized=True, target=34962)
-            npr = {'attributes': out, 'mode': pr.get('mode', 4)}
-            if 'indices' in pr:
-                idx = [v for v in read_accessor(g, binc, pr['indices'])]
-                big = max(v[0] for v in idx) > 65535
-                npr['indices'] = w.add(idx, 5125 if big else 5123, 'SCALAR', target=34963)
-            if 'material' in pr and keep_material:
-                npr['material'] = pr['material']
-            prims.append(npr)
-        meshes.append({'name': m.get('name', ''), 'primitives': prims})
-    for node in g['nodes']:
-        if 'mesh' in node:
-            node['mesh'] = kept_meshes[node['mesh']]
-    # animations
-    names = [n.get('name', '') for n in g['nodes']]
-    anims = []
+                joints, weights = src.accessor(at['JOINTS_0']), src.accessor(at['WEIGHTS_0']).astype(float)
+            else:
+                # a rigid part (cape, hat) hangs on a bone: in bind space it is where that bone puts it at rest
+                p = parents[i]
+                while p not in skin['joints']:
+                    p = parents[p]
+                j = skin['joints'].index(p)
+                mesh = mesh.moved(np.linalg.inv(inverse[j]) @ np.linalg.inv(worlds[p]) @ worlds[i])
+                joints, weights = np.zeros((len(mesh.pos), 4), int), np.zeros((len(mesh.pos), 4))
+                joints[:, 0], weights[:, 0] = j, 1
+            mesh.columns.update(joints=joints, weights=weights / weights.sum(1, keepdims=True))
+            out.append((node['name'], g['materials'][pr['material']]['name'], mesh))
+    return out
+
+
+def one_u_a_cell(mesh):
+    """The KayKit pictures are 8 × 4 cells, each a gradient from top to bottom: across a cell nothing changes. So all
+    its corners can share one u, and vertices that a uv seam held apart become one."""
+    cell = np.floor(mesh.uv[mesh.index].mean(1)[:, 0] * 8)
+    u = np.empty(len(mesh.pos))
+    u[mesh.index] = ((cell + 0.5) / 8)[:, None]
+    mesh.columns['uv'] = np.stack([u, mesh.uv[:, 1]], 1)
+    return mesh
+
+
+def two_bones(mesh, names):
+    """Bones [a, b] by their place in JOINTS and the weight of a in 255ths, the two heaviest of the vertex's four."""
+    order = np.argsort(-mesh.weights, axis=1, kind='stable')[:, :2]
+    w = np.take_along_axis(mesh.weights, order, 1)
+    j = np.array([JOINTS.index(n) if n in JOINTS else -1 for n in names])[np.take_along_axis(mesh.joints, order, 1)]
+    j[w[:, 1] == 0, 1] = j[w[:, 1] == 0, 0]
+    if (j < 0).any():
+        raise SystemExit('a vertex on a bone outside JOINTS')
+    a = np.round(255 * w[:, 0] / w.sum(1)).astype(int)
+    mesh.columns['bones'] = np.stack([j[:, 0], j[:, 1], a], 1)
+    # what two bones do to a vertex, as a place between them: a triangle must not grow across a joint
+    at = np.array([REST[n] for n in JOINTS])
+    mesh.columns['bend'] = at[j[:, 0]] * (a / 255)[:, None] + at[j[:, 1]] * (1 - a / 255)[:, None]
+    del mesh.columns['joints'], mesh.columns['weights']
+    return mesh
+
+
+REST = {}  # bone -> its place at rest, filled from the first body: the same for all
+
+
+def body_file(body, src, prefix, keep_hat):
+    g = src.json
+    names = [g['nodes'][n]['name'] for n in g['skins'][0]['joints']]
+    if not REST:
+        worlds = src.worlds()
+        REST.update({g['nodes'][n]['name']: worlds[n][:3, 3] for n in g['skins'][0]['joints']})
+    parts = [(name, two_bones(one_u_a_cell(m), names)) for name, _, m in parts_of(src, PARTS % prefix)]
+    is_hat = [bool(re.search(r'_(Hat|Helmet)$', name)) for name, _ in parts]
+    is_head = ['_Head' in name for name, _ in parts]
+    is_cape = [name.endswith('_Cape') for name, _ in parts]
+    fit = fit_of(parts, is_head)
+    for (_, m), hat in zip(parts, is_hat):
+        m.columns['hat'] = np.full(len(m.pos), int(hat))
+    joined = Mesh.joined([m for _, m in parts])
+    of = np.repeat(np.arange(len(parts)), [len(m.index) for _, m in parts])
+    group = np.select([np.array(is_hat)[of], np.array(is_cape)[of], np.array(is_head)[of]], [0, 1, 2], 3)
+    joined.columns['group'] = np.empty(len(joined.pos), int)
+    joined.columns['group'][joined.index] = group[:, None]
+    full = joined.welded('pos', 'nrm', 'uv', 'bones', 'hat', 'group')
+    group = full.group[full.index[:, 0]]
+    light = simplify(full, [(group == k, keep) for k, keep in enumerate((keep_hat, KEEP_REST, KEEP_HEAD, KEEP_REST))],
+                     [(full.nrm, 0.15), (full.uv, 3), (full.bend, 0.5)])
+    # the hull comes from the light body itself: simplified apart from it, it would stick out of it
+    light.columns['smooth'] = light.smooth_normals('pos', 'hat')
+    hull = Mesh(light.index, pos=light.pos, nrm=light.smooth, bones=light.bones, bend=light.bend, hat=light.hat, group=light.group).welded('pos', 'hat')
+    group = hull.group[hull.index[:, 0]]
+    hull = simplify(hull, [(group < 2, 1), (group > 1, KEEP_OUTLINE)], [(hull.bend, 0.5)])
+
+    w = Writer()
+    image = src.image(0)
+    # both rogues wear one picture: one name, one download
+    picture = hashed(f'kaykit-{"rogue" if body == "hooded" else body}', image, 'png')
+    meshes = [{'name': 'body', 'primitives': [{'attributes': {
+        'POSITION': w.position(light.pos), 'NORMAL': w.normal(light.nrm), 'TEXCOORD_0': w.uv(light.uv),
+        '_BONES': w.add(np.c_[light.bones, light.hat], UBYTE, target=VERTICES)}, 'indices': w.triangles(light.index), 'material': 0}]},
+        {'name': 'outline', 'primitives': [{'attributes': {
+            'POSITION': w.position(hull.pos), 'NORMAL': w.normal(hull.nrm),
+            '_BONES': w.add(np.c_[hull.bones, hull.hat], UBYTE, target=VERTICES)}, 'indices': w.triangles(hull.index)}]}]
+    name, files = finish(f'kaykit-{body}', CREDIT, {
+        'scenes': [{'nodes': [0, 1]}], 'nodes': [{'name': 'body', 'mesh': 0}, {'name': 'outline', 'mesh': 1}], 'meshes': meshes,
+        **picture_of(picture, body)}, w)
+    files[picture] = image
+    print(f'{body}: {len(joined.index)} triangles -> body {len(light.index)} ({len(light.pos)} vertices), outline {len(hull.index)} ({len(hull.pos)})')
+    return name, files, fit
+
+
+def picture_of(uri, name):
+    """Material 0 with one picture beside the file."""
+    return {'materials': [{'name': name, 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0}}],
+            'textures': [{'source': 0, 'sampler': 0}], 'images': [{'uri': uri, 'mimeType': 'image/png'}],
+            'samplers': [{'magFilter': 9729, 'minFilter': 9729, 'wrapS': 33071, 'wrapT': 33071}]}
+
+
+def fit_of(parts, is_head):
+    """Size, lift and the hats' place, measured on the full model: the light one must not move them."""
+    head = np.concatenate([m.pos for (_, m), h in zip(parts, is_head) if h])
+    low, top = min(m.pos[:, 1].min() for _, m in parts), head[:, 1].max()
+    scale = BODY_HEIGHT / (top - low)
+    x, _, z = REST['head']
+    wide = head[:, 0].max() - head[:, 0].min()
+    return {'scale': scale, 'lift': -low * scale, 'place': [x, top - HAT_SINK / scale, z, wide / HAT_WIDTH]}
+
+
+def clips_of(src, names, nodes, w):
+    """The named clips over `nodes` (bone name -> index in the new file)."""
+    g = src.json
+    out = []
     for a in g.get('animations', []):
-        if a.get('name') not in clips:
+        if a['name'] not in names:
             continue
         samplers, channels = [], []
         for ch in a['channels']:
-            node = ch['target']['node']
-            if UNBOUND_BONES.search(names[node]):
+            node, path = g['nodes'][ch['target']['node']], ch['target']['path']
+            if node.get('name') not in nodes:
                 continue
             s = a['samplers'][ch['sampler']]
-            times = read_accessor(g, binc, s['input'])
-            vals = read_accessor(g, binc, s['output'])
-            path = ch['target']['path']
-            if same(vals):
-                times, vals = times[:1], vals[:1]
-            ti = w.add(times, 5126, 'SCALAR', minmax=True)
-            if path == 'rotation':
-                vi = w.add(vals, 5122, 'VEC4', normalized=True)
-            else:
-                vi = w.add(vals, 5126, NCOMP_KIND[len(vals[0])])
-            samplers.append({'input': ti, 'output': vi, 'interpolation': s.get('interpolation', 'LINEAR')})
-            channels.append({'sampler': len(samplers) - 1, 'target': {'node': node, 'path': path}})
-        anims.append({'name': a['name'], 'samplers': samplers, 'channels': channels})
-    missing = set(clips) - {a['name'] for a in anims}
+            times, values = src.accessor(s['input']), src.accessor(s['output'])
+            if np.abs(values - values[0]).max() <= 1e-6:
+                rest = node.get(path, {'translation': (0, 0, 0), 'rotation': (0, 0, 0, 1), 'scale': (1, 1, 1)}[path])
+                if np.abs(values[0] - rest).max() <= 1e-5:
+                    continue
+                times, values = times[:1], values[:1]
+            samplers.append({'input': w.add(times, FLOAT, minmax=True), 'interpolation': s.get('interpolation', 'LINEAR'),
+                             'output': w.add(values, SHORT, True) if path == 'rotation' else w.add(values, FLOAT)})
+            channels.append({'sampler': len(samplers) - 1, 'target': {'node': nodes[node['name']], 'path': path}})
+        out.append({'name': a['name'], 'samplers': samplers, 'channels': channels})
+    missing = set(names) - {a['name'] for a in out}
     if missing:
-        raise SystemExit(f'{src.name}: no clips {sorted(missing)}')
-    # skins
-    skins = []
-    if keep_skin and any('skin' in n for n in g['nodes']):
-        for s in g['skins']:
-            ibm = read_accessor(g, binc, s['inverseBindMatrices'])
-            skins.append({'name': s.get('name', ''), 'joints': s['joints'], 'inverseBindMatrices': w.add(ibm, 5126, 'MAT4')})
-    else:
-        for n in g['nodes']:
-            n.pop('skin', None)
-    # images: separate files
-    files = {}
-    images, textures, materials, samplers_t = [], [], [], []
-    if keep_material and meshes:
-        for im in g.get('images', []):
-            bv = g['bufferViews'][im['bufferView']]
-            data = binc[bv.get('byteOffset', 0): bv.get('byteOffset', 0) + bv['byteLength']]
-            if im.get('mimeType') != 'image/png' or data[:8] != b'\x89PNG\r\n\x1a\n':
-                raise SystemExit(f'{src.name}: an image that is not a PNG')
-            name = f'{stem}-{hashlib.sha256(data).hexdigest()[:10]}.png'
-            files[name] = data
-            images.append({'name': im.get('name', ''), 'uri': name, 'mimeType': 'image/png'})
-        textures = g.get('textures', [])
-        materials = g.get('materials', [])
-        samplers_t = g.get('samplers', [])
-    else:
-        for m in meshes:
-            for pr in m['primitives']:
-                pr.pop('material', None)
-    buffers = []
-    for k, buf in enumerate(w.bufs):
-        while len(buf) % 4:
-            buf.append(0)
-        name = f'{stem}-{hashlib.sha256(buf).hexdigest()[:10]}.bin'
-        files[name] = bytes(buf)
-        buffers.append({'byteLength': len(buf), 'uri': name})
-    out = {
-        'asset': {'version': '2.0', 'generator': 'meldy game_assets.py',
-                  'copyright': 'KayKit by Kay Lousberg, CC0 1.0 (frontend/public/game/LICENSES.md)'},
-        'extensionsUsed': ['KHR_mesh_quantization'],
-        'extensionsRequired': ['KHR_mesh_quantization'],
-        'scene': 0, 'scenes': g['scenes'], 'nodes': g['nodes'],
-        'meshes': meshes, 'accessors': w.accessors, 'bufferViews': w.views, 'buffers': buffers,
-    }
-    if not meshes:
-        del out['meshes']
-        del out['extensionsUsed']
-        del out['extensionsRequired']
-    for key, val in (('animations', anims), ('skins', skins), ('materials', materials), ('textures', textures),
-                     ('images', images), ('samplers', samplers_t)):
-        if val:
-            out[key] = val
-    text = json.dumps(out, separators=(',', ':'), ensure_ascii=True).encode()
-    name = f'{stem}-{hashlib.sha256(text).hexdigest()[:10]}.gltf'
-    files[name] = text
-    return name, files
+        raise SystemExit(f'{src.path.name}: no clips {sorted(missing)}')
+    return out
 
 
-NCOMP_KIND = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4'}
+def rig_of(src, keep):
+    """The rig's nodes that are or carry one of the bones `keep`: (nodes, bone name -> index, root's index)."""
+    g, parents = src.json, src.parents()
+    wanted = set()
+    for i, n in enumerate(g['nodes']):
+        if n.get('name') in keep:
+            while i is not None and i not in wanted:
+                wanted.add(i)
+                i = parents.get(i)
+    order = sorted(wanted)
+    nodes = []
+    for i in order:
+        n = {k: v for k, v in g['nodes'][i].items() if k in ('name', 'translation', 'rotation', 'scale')}
+        children = [order.index(c) for c in g['nodes'][i].get('children', []) if c in wanted]
+        nodes.append({**n, 'children': children} if children else n)
+    return nodes, {n['name']: i for i, n in enumerate(nodes)}, order.index(next(i for i in order if i not in parents))
+
+
+def anims_file(adventurer, skeleton):
+    w = Writer()
+    nodes, at, root = rig_of(adventurer, JOINTS)
+    clips = clips_of(adventurer, PLAYER_CLIPS, at, w) + clips_of(skeleton, PLAYER_CLIPS_OF_SKELETONS, at, w)
+    return finish('kaykit-anims', CREDIT, {'scenes': [{'nodes': [root]}], 'nodes': nodes, 'animations': clips}, w)
+
+
+def skeleton_file(src):
+    g = src.json
+    parts = parts_of(src, r'^Skeleton_Warrior_')
+    bones = [g['nodes'][n]['name'] for n in g['skins'][0]['joints']]
+    used = sorted({int(j) for _, _, m in parts for j in m.joints[m.weights > 0]})
+    names = [bones[j] for j in used]
+    for _, _, m in parts:
+        one_u_a_cell(m)
+        m.columns['joints'] = np.where(m.weights > 0, np.searchsorted(used, m.joints), 0)
+    fit = {'minY': min(m.pos[:, 1].min() for _, _, m in parts), 'maxY': max(m.pos[:, 1].max() for _, _, m in parts),
+           'chestZ': max(m.pos[:, 2].max() for name, _, m in parts if 'Body' in name)}
+    w = Writer()
+
+    def attributes(m, **more):
+        return {'POSITION': w.position(m.pos), 'NORMAL': w.normal(m.nrm), **more,
+                'JOINTS_0': w.add(m.joints, UBYTE, target=VERTICES), 'WEIGHTS_0': w.add(whole_weights(m.weights), UBYTE, True, target=VERTICES)}
+
+    primitives, whole = [], []
+    for k, material in enumerate(('skeleton', 'Glow')):
+        m = Mesh.joined([m for _, name, m in parts if (name == 'Glow') == (material == 'Glow')])
+        whole.append(m)
+        m = m.welded('pos', 'nrm', 'uv', 'joints', 'weights')
+        m = simplify(m, [(np.arange(len(m.index)), 1)])
+        primitives.append({'attributes': attributes(m, TEXCOORD_0=w.uv(m.uv)), 'indices': w.triangles(m.index), 'material': k})
+    hull = Mesh.joined(whole)
+    hull.columns['nrm'] = hull.smooth_normals('pos')
+    hull = hull.welded('pos')
+    hull = simplify(hull, [(np.arange(len(hull.index)), KEEP_BOSS_OUTLINE)], [(hull.weights, 0.5)])
+    del hull.columns['uv']
+    outline = {'attributes': attributes(hull), 'indices': w.triangles(hull.index)}
+    nodes, at, root = rig_of(src, names)
+    inverse = src.accessor(g['skins'][0]['inverseBindMatrices'])[used]
+    skin = {'joints': [at[n] for n in names], 'inverseBindMatrices': w.add(inverse, FLOAT)}
+    clips = clips_of(src, BOSS_CLIPS, at, w)
+    first = len(nodes)
+    nodes += [{'name': 'skeleton', 'mesh': 0, 'skin': 0}, {'name': 'outline', 'mesh': 1, 'skin': 0}]
+    image = src.image(0)
+    picture = hashed('kaykit-skeleton', image, 'png')
+    doc = {'scenes': [{'nodes': [root, first, first + 1]}], 'nodes': nodes, 'skins': [skin], 'animations': clips,
+           'meshes': [{'name': 'skeleton', 'primitives': primitives}, {'name': 'outline', 'primitives': [outline]}],
+           **picture_of(picture, 'skeleton')}
+    doc['materials'].append({'name': 'Glow', 'pbrMetallicRoughness': {'baseColorFactor': [1, 0.02, 0.04, 1], 'metallicFactor': 0}})
+    name, files = finish('kaykit-skeleton', CREDIT, doc, w)
+    files[picture] = image
+    print(f'skeleton: {sum(len(m.index) for m in whole)} triangles, outline {len(hull.index)} ({len(hull.pos)} vertices)')
+    return name, files, fit
+
+
+def whole_weights(weights):
+    """Rounded to 255ths that still add up to 255."""
+    q = np.round(weights * 255)
+    q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1)
+    return q / 255
+
+
+def number(x):
+    """Six digits after the point are 0.001 mm."""
+    return [number(v) for v in x] if isinstance(x, (list, tuple, np.ndarray)) else round(float(x), 6) + 0.0
+
+
+def ts(value):
+    if isinstance(value, dict):
+        return '{ ' + ', '.join(f'{k}: {ts(v)}' for k, v in value.items()) + ' }'
+    if isinstance(value, list):
+        return '[' + ', '.join(ts(v) for v in value) + ']'
+    return f"'{value}'" if isinstance(value, str) else f'{value:g}' if isinstance(value, int) else repr(value)
 
 
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
-    adv, skel = Path(sys.argv[1]), Path(sys.argv[2])
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.iterdir():
-        if old.is_file() and re.match(r'^kaykit-.+-[0-9a-f]{10}\.(gltf|bin|png)$', old.name):
-            old.unlink()
-    produced = {}
-    all_files = {}
-    for body, srcname, keep in BODIES:
-        name, files = convert(adv / srcname, f'kaykit-{body}', keep, set())
-        produced[body] = name
-        all_files.update(files)
-    name, files = convert(adv / 'Knight.glb', 'kaykit-anims', None, set(PLAYER_CLIPS), keep_skin=False, keep_material=False)
-    produced['anims'] = name
-    all_files.update(files)
-    name, files = convert(skel / 'Skeleton_Warrior.glb', 'kaykit-skeleton', r'^Skeleton_Warrior_', set(BOSS_CLIPS))
-    produced['skeleton'] = name
-    all_files.update(files)
-    total = 0
-    for fname, data in sorted(all_files.items()):
-        (OUT / fname).write_bytes(data)
-        total += len(data)
-        print(f'{fname:44s} {len(data) / 1024:7.1f} KB')
-    print(f'total {total / 1024:.1f} KB in {len(all_files)} files')
-    bodies = ', '.join(f"{b}: '{produced[b]}'" for b, _s, _k in BODIES)
-    MANIFEST.write_text(
-        '// Generated by frontend/scripts/game_assets.py: do not edit. The names carry a hash of their content.\n'
-        f"export const BODY_FILES = {{ {bodies} }} as const;\n"
-        f"export const ANIMS_FILE = '{produced['anims']}';\n"
-        f"export const SKELETON_FILE = '{produced['skeleton']}';\n",
-        encoding='utf-8')
+    adventurers, skeletons = Path(sys.argv[1]), Path(sys.argv[2])
+    files, names, fits = {}, {}, {}
+    for body, source, prefix, keep_hat in BODIES:
+        names[body], made, fits[body] = body_file(body, Source(adventurers / source), prefix, keep_hat)
+        files.update(made)
+    warrior = Source(skeletons / 'Skeleton_Warrior.glb')
+    knight = Source(adventurers / 'Knight.glb')
+    anims, made = anims_file(knight, warrior)
+    files.update(made)
+    skeleton, made, skeleton_fit = skeleton_file(warrior)
+    files.update(made)
+    write_out(files, STALE)
+    slot = next(i for i, n in enumerate(knight.json['nodes']) if n.get('name') == 'handslot.r')
+    fits = {b: {k: number(v) for k, v in f.items()} for b, f in fits.items()}
+    (KIT / 'crew.gen.ts').write_text(f'''\
+// Generated by frontend/scripts/game_assets.py: do not edit. The file names carry a hash of their content.
+export const BODY_FILES = {ts(names)} as const;
+export const ANIMS_FILE = '{anims}';
+export const SKELETON_FILE = '{skeleton}';
+/** Bones that move a vertex, in the order of the bodies' `_BONES` and of the pose texture's columns. */
+export const JOINTS = {ts(JOINTS)} as const;
+/** The joints of `playUpper`, spine to head: from the first number up to, not including, the second. */
+export const UPPER = [{JOINTS.index('spine')}, {JOINTS.index('head') + 1}] as const;
+export const HEAD_JOINT = {JOINTS.index('head')};
+/** What the right hand holds is at GRIP in bind space and moves with this joint. */
+export const RIGHT_HAND = {JOINTS.index('hand.r')};
+export const GRIP = {ts(number(knight.worlds()[slot][:3, 3]))} as const;
+/** Model units to metres, the lift that puts the feet on the floor, and the hats' place (bind space, w: their scale). */
+export const BODY_FIT = {{
+''' + ''.join(f'  {b}: {ts(f)},\n' for b, f in fits.items()) + f'''}} as const;
+/** The skeleton boss at rest, model units: its lowest and highest point and the front of its chest. */
+export const SKELETON_FIT = {ts({k: number(v) for k, v in skeleton_fit.items()})} as const;
+''', encoding='utf-8')
 
 
 if __name__ == '__main__':

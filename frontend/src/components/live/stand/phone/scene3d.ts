@@ -1,92 +1,127 @@
 /**
- * The phone's view of the arena in 3D (docs/live/KIT_3D.md, MODE_STAND.md §8–§9): the projector's game on a phone.
- * The same kit, the same floor and zone colours, the same signs (smaller), the same heroes, the boss on its stage, the
- * floor dropping, the ghosts; the camera is the projector's 3/4 view from the front, closer, following the own hero
- * (camera.ts). The own hero wears «Вы» and a white ring.
+ * The phone's view of a round in 3D (docs/live/KIT_3D.md, MODE_STAND.md §8–§9): the projector's game on a phone. The
+ * shell keeps what is the same in every round: the kit and its view, the arena and «Дедлайн», the characters (crowd.ts)
+ * and how they walk (actors.ts), the battle's ice, the camera behind the own hero (camera.ts) and the moment the result
+ * may be told. What a round adds — the falling floor, the hunters, the course, the train — is its RoundScene (rounds/),
+ * the same one as on the projector, put on by RoundSwitch. All the worlds of this game are built in the lobby.
  *
- * Phones are weak, so the scene draws lighter than the projector: no outlines, at most 1.25 pixels a point, simpler
- * tiles; its own governor (quality.ts) lowers the resolution and at last the frame rate when frames run late. It never
- * leaves 3D for being slow: only a phone without WebGL plays the flat view (sprites.ts).
+ * The own hero wears «Вы» and a white ring, and is drawn where the phone predicts it, never aside of it: the others make
+ * room (separate.ts). They are drawn PHONE_DELAY_MS behind, so what happens to them is played as much later.
  *
- * Nothing here makes React render. `frame()` is called by the view's own loop (one requestAnimationFrame for the
- * whole screen): positions go straight into the kit's instance buffers.
+ * Phones are weak, so the scene draws lighter than the projector: no outlines, at most 1.25 pixels a point; its own
+ * governor (quality.ts) lowers the resolution and at last the frame rate when frames run late. It never leaves 3D for
+ * being slow: only a phone without WebGL plays the flat view (sprites.ts).
+ *
+ * Nothing here makes React render but the blow. `frame()` is called by the view's own loop (one requestAnimationFrame
+ * for the whole screen): positions go straight into the kit's instance buffers.
  */
-import type { Arena, ArenaShape, Boss, BossKind, Kit, MoveMap, Player, View } from '../../../../lib/live/three';
-import { STAGE_BOSS_HEIGHT, loadKit, toPlayerLook } from '../../../../lib/live/three';
-import { F_AWAY, F_CAUGHT, isGhost, isIced, kindOf, KIND_NPC, KIND_PLAYER, resKeys, type StandState } from '../../../../lib/live/move/protocol';
-import type { MapJson } from '../../../../lib/live/move/sim';
-import { easeOutBack } from '../plan';
-import { DEFAULT_TOPS, FollowCam, type Screen } from './camera';
-import { gaitStep, newGait, type Gait } from './gait';
-import { LIGHT_LEVEL, PHONE_LEVELS, PHONE_PIXEL_RATIO, PhoneGovernor } from './quality';
-import type { Backdrop, FrameInput } from './sprites';
-import { BossCopies } from '../bossCopies';
-import { Hunter, nearestHunter, nearestPrey } from '../hunt';
+import { Breath, STAGE_BOSS_HEIGHT, ZONE_COLOURS, loadKit, type Arena, type Boss, type BossBody, type BossKind, type CameraSpec, type Kit, type MoveMap, type View } from '../../../../lib/live/three';
+import { Separation, type Rect } from '../../../../lib/live/three/separate';
+import {
+  F_AWAY, F_CAUGHT, F_FROZEN, F_GHOST, F_ICE, KIND_PLAYER, STAND_LETTERS,
+  type GameMap, type Pose, type RosterEntry, type RoundEvent, type StandHello, type StandResult, type StandState, type WorldId,
+} from '../../../../lib/live/move';
+import { PHONE_WALK, newDraw, walkDrawn, walkTo } from '../actors';
+import { Crowd, type Actor, type Shown } from '../crowd';
+import { RoundSwitch } from '../roundSwitch';
+import { kindsOf } from '../rounds/registry';
+import type { ActorDraw, Band, RoundCtx, RoundFrame } from '../rounds/types';
+import { STAND_WORLD } from '../world';
 import { describeError } from './arenaLoader';
+import { DEFAULT_TOPS, FollowCam, type Screen } from './camera';
+import { LIGHT_LEVEL, PHONE_LEVELS, PHONE_PIXEL_RATIO, PhoneGovernor } from './quality';
+import { PHONE_DELAY_MS, type StandSession } from './session';
+import type { Backdrop, FrameInput } from './sprites';
+import { hides, veil, veilStep } from './veil';
 
-export { PHONE_PIXEL_RATIO };
 /** How the phone pins its view (StandGame: localStorage `meldy.live.view`): auto, the best level, the light level. */
 export type PhonePin = 'auto' | '3d' | 'light';
-/** The signs against the projector's: they read on a phone and leave the floor to the heroes. */
-const SIGN_SCALE = 0.7;
-/** Mode B: the other hunters are this much of the boss's height; the boss runs back to its stage this fast. */
-const HUNTER_SCALE = 0.62;
-const BOSS_HOME_SPEED = 700;
-/** A character this fast (map units/s) runs; slower, it stands. */
-const RUN_SPEED = 25;
-/** Seconds the camera keeps leaning to the boss after its blow. */
-const LEAN_AFTER_S = 1.8;
-/** As on the projector (stand/scene.ts): a fallen character drops this long, then rises as a ghost this long. */
-const FALL_S = 0.75;
-const RISE_S = 1.0;
 
-interface Tracked {
-  player: Player;
-  x: number;
-  y: number;
-  seen: number;
-  /**
-   * The floor dropped under it (kit seconds): it stands where it stood until its tile goes (`fallAt`), drops with it,
-   * and rises out of the pit as a ghost from `riseAt`, as on the projector. Infinity: not falling.
-   */
-  fallAt: number;
-  riseAt: number;
-  fx: number;
-  fy: number;
-  /** The battle's ice drawn now (a mixed game's F_ICE; it forms only in sight, so the fallen get it when back). */
-  iced: boolean;
-  /** Not drawn yet: its ice is shown as it is, without growing. */
-  fresh: boolean;
-  /** Running or standing, over the frames (gait.ts). */
-  gait: Gait;
+/** What the screen hears from the picture. */
+export interface PhoneHud {
+  /** The result of question `qi` has reached the own hero in the frame drawn now: it may be told (useBlow.ts). */
+  blow(qi: number): void;
+  /** This round has no picture (its files did not load): the flat view plays it. */
+  plain(on: boolean): void;
 }
 
-function tracked(player: Player, x: number, y: number, seen: number): Tracked {
-  return { player, x, y, seen, fallAt: Infinity, riseAt: Infinity, fx: x, fy: y, iced: false, fresh: true, gait: newGait() };
+export interface PhoneSceneOptions {
+  pin: PhonePin;
+  /** A battle's movement rounds: the battle's freeze is drawn as ice. */
+  mixed: boolean;
+  hud: PhoneHud;
+}
+
+/** The signs against the projector's: they read on a phone and leave the floor to the heroes. */
+const SIGN_SCALE = 0.7;
+/** «Дедлайн» against the projector's: next to the own hero it must not hide it. */
+const BOSS_SCALE = 0.8;
+/** How fast the picture goes over to a new free part of the screen, 1/s. */
+const BAND_RATE = 7;
+const SIDES = ['top', 'bottom', 'left', 'right'] as const;
+/** The own name's height, CSS pixels. */
+const TAG_PX = 29;
+/** The camera keeps leaning to the boss this long after its blow, seconds. */
+const LEAN_AFTER_S = 1.8;
+/** As on the projector (stand/scene.ts): ice breaks this long after the blow; changed while away, it is shown as it is. */
+const THAW_AFTER_BLOW_S = 0.25;
+const RETURN_S = 0.3;
+/** A step of the own hero may be missing in a frame: the pace the kit runs the legs at follows its speed this fast, 1/s. */
+const PACE = 12;
+
+const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const HIDDEN = { alpha: 0 };
+/** Caught or hit and held by the room: it lies where it landed. */
+const DOWN = F_CAUGHT | F_FROZEN;
+
+/** How a character is drawn in this frame, the pace of its legs, and how solid it is before the own hero (veil.ts). */
+interface Drawn {
+  readonly out: ActorDraw;
+  pace: number;
+  solid: number;
 }
 
 export class PhoneScene implements Backdrop {
   private view: View | null = null;
   private arena: Arena | null = null;
-  private boss: Boss | null = null;
+  private boss: (Boss & BossBody) | null = null;
   private cam: FollowCam | null = null;
-  private readonly tracked = new Map<number, Tracked>();
-  private frameNo = 0;
+  /** The camera is a round's own now. */
+  private led = false;
+  private readonly crowd = new Crowd(() => this.kit);
+  private readonly rounds = new RoundSwitch({ ctx: () => this.roundCtx(), show: (w) => this.show(w), plain: (on) => this.o.hud.plain(on) });
+  private ctx: RoundCtx | null = null;
+  private readonly calm = lessMotion();
+  private world: WorldId = 'arena';
+  private state: StandState | null = null;
+  /** The question whose result the screen has been told of. */
+  private toldQi = -1;
+  /** Kit seconds less the room's, from the last frame: a room ms on the kit's clock. */
+  private roomToKit: number | null = null;
+  /** Kit second the loop started, or another world came on. */
+  private backAt = -Infinity;
+  /** The room's events about the others, each with the kit second it is played at. */
+  private readonly later: Array<{ at: number; e: RoundEvent }> = [];
+  // reused every frame
+  private readonly info: RoundFrame = { dt: 0, now: 0, at: 0, t: null, state: null, poses: new Map() };
+  private readonly drawn = new Map<number, Drawn>();
+  private readonly shown: Shown[] = [];
+  private readonly sep = new Separation();
+  private map: GameMap | null = null;
+  private zones: readonly Rect[] = [];
   private readonly governor: PhoneGovernor;
   private level: number;
-  private labels = '';
-  private phase: StandState['phase'] | null = null;
-  private floor: 'up' | 'down' = 'up';
-  private qi = -1;
-  private alarm = false;
-  /** Kit seconds until which the camera leans to the boss (its blow). */
-  private leanUntil = 0;
-  /** The question whose stomp has begun, and the kit second of the boss's blow on the floor. */
-  private stompedQi = -1;
-  private impactAt = Infinity;
-  /** The canvas's CSS size and the band the arena may use (StandPlay's setBand). */
-  private readonly screen: Screen = { width: 390, height: 844, top: 200, bottom: 170 };
-  private band: { top: number; bottom: number } | null = null;
+  /** The canvas's CSS size and the band the arena may use (StandPlay's setBand); where the camera has it by now. */
+  private readonly free: Screen = { width: 390, height: 844, top: 200, bottom: 170, left: 0, right: 0 };
+  private readonly screen: Screen = { ...this.free };
+  /** The next frame has the band at once: the picture comes on, or the screen has another size. */
+  private snap = true;
+  private readonly share: Band = { top: 0, bottom: 1, aspect: 390 / 844 };
+  private band: { top: number; bottom: number; left: number; right: number } | null = null;
+  /** A round's own shot, moved into the free part of the screen. */
+  private readonly aside: CameraSpec = {};
+  /** How far a body hides what is behind it from the camera of the last frame (veil.ts). */
+  private deep = 0;
   private canvas: HTMLCanvasElement | null = null;
   /** Why the last mount failed (for the arena's trace). */
   mountError: string | null = null;
@@ -94,28 +129,40 @@ export class PhoneScene implements Backdrop {
   private readonly onVisible = () => {
     if (!document.hidden) this.governor.begin();
   };
-  /** Kept for callers of the old screen: the phone no longer leaves 3D for being slow (only without WebGL). */
-  readonly slow = false;
-  /** kit.now() of the loop's last start (a mixed game's arena coming back after the button questions). */
-  private startedAt = -Infinity;
+  private readonly hooks: Parameters<StandSession['sceneHooks']['add']>[0];
 
   private constructor(
     private readonly kit: Kit,
+    private readonly room: Pick<StandSession, 'client' | 'sceneHooks'>,
     private readonly bossKind: BossKind,
-    pin: PhonePin,
+    private readonly o: PhoneSceneOptions,
   ) {
-    this.level = pin === 'light' ? LIGHT_LEVEL : 0;
-    this.governor = new PhoneGovernor(this.level, pin !== 'auto');
-    this.copies = new BossCopies(() => this.kit, bossKind, STAGE_BOSS_HEIGHT[bossKind] * HUNTER_SCALE);
+    this.level = o.pin === 'light' ? LIGHT_LEVEL : 0;
+    this.governor = new PhoneGovernor(this.level, o.pin !== 'auto');
+    this.hooks = {
+      onWelcome: () => {
+        this.rounds.setWorld(room.client.world ?? 'arena');
+        this.crowd.keep([...room.client.roster.values()].map((e) => this.named(e)));
+        // whoever stands elsewhere after the pause did not run there
+        for (const a of this.crowd.all()) a.placed = false;
+      },
+      onRoster: (e, id) => {
+        if (e) return;
+        this.crowd.remove(id);
+        this.drawn.delete(id);
+      },
+      onWorld: (world) => {
+        this.crowd.lift();
+        this.rounds.setWorld(world);
+      },
+      onEvent: (e) => this.hear(e),
+    };
+    room.sceneHooks.add(this.hooks);
   }
 
-  /**
-   * Fetches three.js, the models and the boss (cached for a year): call it in the lobby. `pin`: '3d' draws at the
-   * best level always (a recording, QA), 'light' at the cheapest, 'auto' (default) lets the frame times choose.
-   */
-  static async load(boss: BossKind, pin: PhonePin = 'auto'): Promise<PhoneScene> {
-    const kit = await loadKit({ boss });
-    return new PhoneScene(kit, boss, pin);
+  /** Fetches three.js, the models and the boss (cached for a year): call it in the lobby. */
+  static async load(room: Pick<StandSession, 'client' | 'sceneHooks'>, boss: BossKind, o: PhoneSceneOptions): Promise<PhoneScene> {
+    return new PhoneScene(await loadKit({ boss }), room, boss, o);
   }
 
   /** Puts the scene on a canvas; false when this phone cannot draw it (no WebGL 2). */
@@ -123,7 +170,7 @@ export class PhoneScene implements Backdrop {
     try {
       const dense = (window.devicePixelRatio || 1) >= 2;
       const lv = PHONE_LEVELS[this.level];
-      this.view = this.kit.mount(canvas, { maxPixelRatio: PHONE_PIXEL_RATIO, quality: lv.kit, maxFps: lv.fps, antialias: !dense, tagScale: 1.15, tagHeight: 2.55 });
+      this.view = this.kit.mount(canvas, { maxPixelRatio: PHONE_PIXEL_RATIO, quality: lv.kit, maxFps: lv.fps, antialias: !dense, tagPx: TAG_PX, tagHeight: 2.55 });
     } catch (e) {
       this.view = null;
       this.mountError = describeError(e);
@@ -138,50 +185,70 @@ export class PhoneScene implements Backdrop {
   }
 
   /**
-   * The room's map (the welcome's) and the hello's floor grid and stage: the floor laid on the server's grid, the
-   * boss on the stage in the middle, as on the projector (KIT_3D.md §4). Once.
+   * The arena on the server's grid with the boss on its stage, then the worlds of the other rounds this game will play,
+   * all hidden: nothing of it is built again, whatever the room's map is. The browser has its turn between the blocks.
    */
-  setMap(map: MapJson, shape?: ArenaShape): void {
-    if (this.arena) return;
-    // The stand arena's zones are rectangles (MODE_STAND §3), the kit's MoveMap shape.
-    this.arena = this.kit.createArena(map as unknown as MoveMap, shape, { signScale: SIGN_SCALE, tileSegments: 1 });
-    this.boss = this.kit.createBoss(this.bossKind, shape?.stage ? { height: STAGE_BOSS_HEIGHT[this.bossKind] } : {});
-    this.copies.prepare();
-    const f = shape?.floor;
-    const bounds = f ? { x0: f.x, y0: f.y, x1: f.x + f.cols * f.tile, y1: f.y + f.rows * f.tile } : { x0: 0, y0: 0, x1: map.w, y1: map.h };
-    const bossTop = (STAGE_BOSS_HEIGHT[this.bossKind] + 0.4) * 50;
-    const zones = (this.arena.map.zones ?? []).map(({ rect: [x, y, w, h] }) => ({ x0: x, y0: y, x1: x + w, y1: y + h }));
-    this.cam = new FollowCam(bounds, { sign: DEFAULT_TOPS.sign, boss: bossTop }, this.arena.stage, zones);
-    this.placeCamera(0, null);
-  }
-
-  get ready(): boolean {
-    return !!this.view && !!this.arena;
+  async build(): Promise<void> {
+    const { kit, bossKind } = this;
+    const { client } = this.room;
+    const { hello } = client.stand;
+    const w = client.welcome;
+    if (!hello || !w) throw new Error('the room has not said what it plays');
+    const breath = new Breath();
+    // a welcome in the middle of a race has the course's map: the arena is known
+    const map = (w.world ?? 'arena') === 'arena' ? w.map : STAND_WORLD.map;
+    const arena = kit.createArena(map as unknown as MoveMap, { floor: hello.floor, stage: hello.stage }, { signScale: SIGN_SCALE });
+    this.arena = arena;
+    await breath.take();
+    const height = STAGE_BOSS_HEIGHT[bossKind] * BOSS_SCALE;
+    this.boss = kit.createBoss(bossKind, { height });
+    const { floor: f } = hello;
+    const bounds = { x0: f.x, y0: f.y, x1: f.x + f.cols * f.tile, y1: f.y + f.rows * f.tile };
+    const zones = (arena.map.zones ?? []).map(({ rect: [x, y, zw, h] }) => ({ x0: x, y0: y, x1: x + zw, y1: y + h }));
+    this.cam = new FollowCam(bounds, { sign: DEFAULT_TOPS.sign, boss: (height + 0.4) * 50 }, arena.stage, zones);
+    this.view?.setCamera(this.cam.update(0, null, this.screen));
+    await breath.take();
+    this.rounds.setWorld(client.world ?? 'arena');
+    await this.rounds.prepare(kindsOf(hello));
   }
 
   /** Compiles the shaders and uploads the textures before the first question (no stall when it starts). */
   async warmUp(): Promise<void> {
-    if (!this.view) return;
-    await this.view.warmUp();
+    await this.view?.warmUp();
+  }
+
+  /** The own hero's look when the player changed it in the lobby: the room keeps the one it was joined with. */
+  wear(look: unknown): void {
+    const { you, pid } = this.room.client.welcome ?? {};
+    if (you === undefined || !pid) return;
+    this.crowd.setLooks(new Map([[pid, look]]));
+    this.crowd.get(you)?.player?.setOwn(true);
   }
 
   start(onFrame: (dt: number) => void): void {
-    this.startedAt = this.kit.now();
+    this.backAt = this.kit.now();
+    // the kit's clock stood still meanwhile
+    this.roomToKit = null;
     this.governor.begin();
     this.view?.start((dt) => onFrame(dt));
   }
 
   stop(): void {
     this.view?.stop();
+    this.snap = true;
+    this.roomToKit = null;
+    this.later.length = 0;
   }
 
   /**
-   * The part of the screen the arena may use, client px: below the question card (`top`, its bottom edge) and above
-   * the stick and the small map (`bottom`, their top edge). The arena's whole depth is put in it.
+   * The part of the screen the arena may use, client px: below the question card (`top`, its bottom edge) and above the
+   * controls (`bottom`, their top edge); on a phone on its side between the card (`left`) and the controls (`right`).
+   * The arena's whole depth is put in it.
    */
-  setBand(top: number, bottom: number): void {
-    if (this.band && this.band.top === top && this.band.bottom === bottom) return;
-    this.band = { top, bottom };
+  setBand(top: number, bottom: number, left = 0, right = Infinity): void {
+    const b = this.band;
+    if (b && b.top === top && b.bottom === bottom && b.left === left && b.right === right) return;
+    this.band = { top, bottom, left, right };
     this.measure();
   }
 
@@ -190,281 +257,246 @@ export class PhoneScene implements Backdrop {
     const c = this.canvas;
     if (!c) return;
     const r = c.getBoundingClientRect();
-    const s = this.screen;
-    s.width = Math.max(1, r.width || c.clientWidth || 390);
-    s.height = Math.max(1, r.height || c.clientHeight || 844);
+    const s = this.free;
+    const width = Math.max(1, r.width || c.clientWidth || 390);
+    const height = Math.max(1, r.height || c.clientHeight || 844);
+    if (width !== s.width || height !== s.height) this.snap = true;
+    s.width = width;
+    s.height = height;
     if (this.band) {
       s.top = Math.max(0, this.band.top - r.top);
       s.bottom = Math.max(0, r.bottom - this.band.bottom);
+      s.left = Math.max(0, this.band.left - r.left);
+      s.right = Math.max(0, r.right - this.band.right);
     }
+    this.share.top = s.top / s.height;
+    this.share.bottom = 1 - s.bottom / s.height;
+    this.share.aspect = (s.width - s.left - s.right) / s.height;
   }
 
-  /** The answers on the zones' signs (zone index = option index); closed zones show their letter only. */
-  setOptions(options: readonly string[] | null): void {
-    const arena = this.arena;
-    if (!arena) return;
-    const key = options ? options.join('\u0001') : '';
-    if (key === this.labels) return;
-    this.labels = key;
-    const labels: Record<string, string> = {};
-    (arena.map.zones ?? []).forEach((z, i) => {
-      labels[z.id] = options?.[i] ?? '';
-    });
-    arena.setZoneLabels(labels);
+  /** The camera goes over to a new band (the result's card is lower than the question's): no jump of the picture. */
+  private glide(dt: number): void {
+    const k = this.snap || this.calm ? 1 : 1 - Math.exp(-dt * BAND_RATE);
+    this.snap = false;
+    const { screen: s, free } = this;
+    s.width = free.width;
+    s.height = free.height;
+    for (const side of SIDES) s[side] += (free[side] - s[side]) * k;
   }
 
-  /** The room's state: the stomp and the drop at the reveal, the floor's return, the alarm's last seconds. */
+  // ── what a round draws with ──
+
+  private roundCtx(): RoundCtx | null {
+    const { kit, view, arena, boss } = this;
+    const { client } = this.room;
+    if (this.ctx || !view || !arena || !boss) return this.ctx;
+    this.ctx = {
+      side: 'phone',
+      kit,
+      view,
+      arena,
+      boss,
+      bossKind: this.bossKind,
+      mixed: this.o.mixed,
+      calm: this.calm,
+      get hello(): StandHello {
+        return client.stand.hello!;
+      },
+      get you(): number | null {
+        return client.welcome?.you ?? null;
+      },
+      actors: this.crowd.views,
+      serverNow: () => client.serverNow(),
+      kitAt: (ms) => this.kitAt(ms),
+      letters: STAND_LETTERS,
+      colours: ZONE_COLOURS,
+      // a phone in a class of thirty is silent; what it feels is the own hero's (StandPlay)
+      cue: () => {},
+    };
+    return this.ctx;
+  }
+
+  private kitAt(roomMs: number): number {
+    if (this.roomToKit !== null) return roomMs / 1000 + this.roomToKit;
+    const now = this.room.client.serverNow();
+    return this.kit.now() + (now === null ? 0 : (roomMs - now) / 1000);
+  }
+
+  private show(world: WorldId): void {
+    if (world === this.world) return;
+    this.world = world;
+    this.kit.setWorld(world);
+    this.backAt = this.kit.now();
+  }
+
+  // ── what the room says ──
+
+  /** Once for every state of the room while the arena may be on the screen. */
   setState(st: StandState, nowRoom: number | null): void {
-    const arena = this.arena;
-    const boss = this.boss;
-    if (!arena || !boss) return;
-    const fresh = st.res && nowRoom !== null && nowRoom - st.res.at < 1200;
-    if (st.phase === 'reveal' && st.res && (this.phase !== 'reveal' || this.qi !== st.qi) && st.floor === 'down') {
-      const zones = resKeys(st.res).map((k) => (arena.map.zones ?? [])[k]?.id ?? '');
-      if (fresh) {
-        // the boss jumped at zero (setAlarm); a result here first starts the jump now. The floor goes at the blow.
-        if (this.stompedQi !== st.qi) this.stomp(st.qi);
-        const impact = Math.max(this.impactAt, this.kit.now() + 0.05);
-        arena.collapse(zones, impact);
-        for (const id of st.res.fell) {
-          const t = id === this.you ? this.me : this.tracked.get(id);
-          if (!t) continue;
-          // its tile's own moment in the ripple; a tile that stays (a phone that went away): just after the blow
-          const drops = arena.fallsAt(t.x, t.y);
-          t.fallAt = Number.isFinite(drops) ? drops : impact + 0.35;
-          t.riseAt = t.fallAt + FALL_S;
-          t.fx = t.x;
-          t.fy = t.y;
-        }
-        this.leanUntil = impact + LEAN_AFTER_S;
-      } else {
-        // A state seen after a reconnect: drawn as it is now, no stomp.
-        arena.collapse(zones, this.kit.now() - 5);
-      }
-    }
-    if (st.floor === 'up' && this.floor === 'down') arena.restore();
-    if (st.phase !== 'reveal' && this.phase === 'reveal' && st.floor === 'up' && this.floor !== 'up') arena.restore();
-    this.floor = st.floor;
-    this.phase = st.phase;
-    this.qi = st.qi;
-    if (st.phase !== 'open' && this.alarm) {
-      this.alarm = false;
-      if (boss.phase === 'warn') boss.setPhase('idle');
-    }
+    this.state = st;
+    this.rounds.state(st, null, nowRoom);
   }
 
-  /**
-   * The last seconds before the stomp: the boss rings and glows, the camera leans towards it. The alarm going off while
-   * the question is still open is zero on the room's clock: the boss jumps then, as on the projector, and its blow
-   * drops the floor as soon as the result is here.
-   */
-  setAlarm(on: boolean): void {
-    const boss = this.boss;
-    if (on === this.alarm || !boss) return;
-    this.alarm = on;
-    if (on) boss.setPhase('warn');
-    else if (this.phase === 'open' && this.stompedQi !== this.qi) this.stomp(this.qi);
-    else if (boss.phase === 'warn') boss.setPhase('idle');
+  /** The round's button: the own throw is in the air before the room hears of it. */
+  press(option: number): void {
+    this.rounds.active?.press?.(option);
   }
 
-  private stomp(qi: number): void {
-    const boss = this.boss;
-    if (!boss) return;
-    boss.setPhase('stomp');
-    this.stompedQi = qi;
-    this.impactAt = this.kit.now() + boss.stompImpactS;
-    this.leanUntil = this.impactAt + LEAN_AFTER_S;
+  private hear(e: RoundEvent): void {
+    // the others are drawn a moment late, a catch of theirs too; the own hero is not
+    if (e.k === 'caught' && e.id !== this.room.client.welcome?.you) this.later.push({ at: this.kit.now() + PHONE_DELAY_MS / 1000, e });
+    else this.rounds.active?.event(e);
   }
 
-  private you: number | null = null;
-  private me: Tracked | null = null;
+  // ── each frame ──
 
-  /** One frame: everyone's position, pose and ghost, the camera on the own character, the quality. */
+  /** One frame: the round, everyone's position, pose and ghost, the camera on the own character, the quality. */
   frame(dt: number, input: FrameInput): void {
-    const arena = this.arena;
-    if (!arena) return;
-    this.frameNo++;
     const now = this.kit.now();
-    const f = this.frameNo;
-    if (input.others) {
-      for (const [id, p] of input.others) {
-        if (kindOf(p.flags) !== KIND_PLAYER) continue;
-        let t = this.tracked.get(id);
-        if (!t) {
-          const entry = input.roster.get(id);
-          // Others carry no name on a phone: the room tells a phone no one else's name (CONTRACT §5).
-          t = tracked(this.kit.createPlayer(toPlayerLook(entry?.[4]), ''), p.x, p.y, f);
-          t.player.setPosition(p.x, p.y);
-          this.tracked.set(id, t);
-        }
-        this.move(t, p.x, p.y, p.flags, dt, now, arena);
-        t.seen = f;
-      }
+    const at = now + Math.max(0, dt);
+    this.roomToKit = input.t === null ? null : at - input.t / 1000;
+    const f = Object.assign(this.info, { dt, now, at, t: input.t, state: this.state, poses: input.poses });
+    while (this.later.length > 0 && this.later[0].at <= at) this.rounds.active?.event(this.later.shift()!.e);
+    this.rounds.frame(f);
+    this.tell(at);
+    this.lay(input.map);
+    this.sep.begin();
+    this.shown.length = 0;
+    const you = this.room.client.welcome?.you;
+    for (const [id, pose] of input.poses) {
+      if ((pose.flags & 3) !== KIND_PLAYER) continue;
+      const a = this.place(id, pose);
+      if (!a) continue;
+      const { out } = this.move(a, pose, f);
+      const stands = a.speed < PHONE_WALK.run && !a.running && !out.hidden && out.z <= 0 && (pose.flags & DOWN) !== DOWN;
+      this.sep.add(id, out.x, out.y, this.zones.length > 0 ? a.zone : -1, !stands ? 'moves' : id === you ? 'held' : 'stands');
+      this.shown.push(a);
     }
-    if (input.me) {
-      if (!this.me || this.you !== input.me.id) {
-        this.me?.player.dispose();
-        const entry = input.roster.get(input.me.id);
-        this.me = tracked(this.kit.createPlayer(toPlayerLook(entry?.[4]), 'Вы'), input.me.x, input.me.y, f);
-        this.me.player.setOwn(true);
-        this.you = input.me.id;
-        this.cam?.reset();
-      }
-      this.move(this.me, input.me.x, input.me.y, input.me.flags, dt, now, arena);
-    }
-    this.hunt(input.others, input.me, dt);
-    this.placeCamera(dt, input.me, now);
-    // Characters gone from the room (a kicked player).
-    if (f % 30 === 0) {
-      for (const [id, t] of this.tracked) {
-        if (t.seen < f - 30) {
-          t.player.dispose();
-          this.tracked.delete(id);
-        }
-      }
-    }
+    this.sep.solve(dt, this.zones);
+    const own = you === undefined ? undefined : this.drawn.get(you)?.out;
+    for (const a of this.shown) this.put(a, a.id === you ? undefined : own, dt);
+    this.shoot(f);
     // the phone's ladder (quality.ts) was tuned on frames of at most 100 ms: it keeps judging them so
     this.govern(Math.min(dt, 0.1));
   }
 
-  // ── mode B: «Дедлайн» hunting (MODE_RUN.md) ──
-  private readonly hunters = new Map<number, Hunter>();
-  /** Smaller copies of the boss for the other hunters (mode B). */
-  private readonly copies: BossCopies;
-  private bossAway = false;
-  /** The boss as the chase's first hunter (hunt.ts). */
-  private lead: Hunter | null = null;
-  /** Characters seen as caught: a new one means a hunter has just made a catch (the phone is not told of it apart). */
-  private readonly caughtSeen = new Set<number>();
-
-  /**
-   * The boss runs where the room's first hunter is, smaller copies where the others are; then back to its stage. Each
-   * runs its own way, lunges at a character near it and deals a blow at a catch (hunt.ts, as on the projector).
-   */
-  private hunt(others: FrameInput['others'], me: FrameInput['me'], dt: number): void {
-    const boss = this.boss;
-    const arena = this.arena;
-    if (!boss || !arena) return;
-    if (!this.lead || this.lead.model !== boss) this.lead = new Hunter(boss, 0, arena.stage.x, arena.stage.y);
-    const head = this.lead;
-    let lead = true;
-    const seen = new Set<number>();
-    if (others) {
-      // the phone's own character is not among the others: a hunter is after it too
-      const everyone: Array<{ x: number; y: number; flags: number }> = me ? [...others.values(), me] : [...others.values()];
-      for (const [id, p] of others) {
-        if (kindOf(p.flags) !== KIND_NPC) continue;
-        const prey = nearestPrey(p.x, p.y, everyone);
-        if (lead) {
-          lead = false;
-          if (!this.bossAway) {
-            this.bossAway = true;
-            head.x = arena.stage.x;
-            head.y = arena.stage.y;
-          }
-          head.frame(p.x, p.y, dt, prey);
-          continue;
-        }
-        seen.add(id);
-        let h = this.hunters.get(id);
-        if (!h) {
-          const model = this.copies.make();
-          if (!model) continue;
-          model.setPhase('chase');
-          h = new Hunter(model, 1 + (this.hunters.size % 2), p.x, p.y);
-          this.hunters.set(id, h);
-        }
-        h.frame(p.x, p.y, dt, prey);
-      }
-      // a character newly caught: the hunter next to it deals its blow
-      const out = lead ? [] : [head, ...this.hunters.values()];
-      const players: Array<[number, { x: number; y: number; flags: number }]> = me ? [...others, [me.id, me]] : [...others];
-      for (const [id, p] of players) {
-        if (kindOf(p.flags) !== KIND_PLAYER) continue;
-        if ((p.flags & F_CAUGHT) === 0) this.caughtSeen.delete(id);
-        else if (!this.caughtSeen.has(id)) {
-          this.caughtSeen.add(id);
-          nearestHunter(p.x, p.y, out)?.caught();
-        }
-      }
-    }
-    for (const [id, h] of this.hunters) {
-      if (seen.has(id)) continue;
-      h.model.dispose();
-      this.hunters.delete(id);
-    }
-    if (lead && this.bossAway) {
-      const dx = arena.stage.x - head.x;
-      const dy = arena.stage.y - head.y;
-      const d = Math.hypot(dx, dy);
-      const step = BOSS_HOME_SPEED * Math.max(dt, 0);
-      if (d <= step || d < 1) {
-        this.bossAway = false;
-        head.x = arena.stage.x;
-        head.y = arena.stage.y;
-        boss.setPosition(arena.stage.x, arena.stage.y);
-        boss.setFacing(0);
-        boss.setPhase(this.alarm ? 'warn' : 'idle');
-      } else {
-        head.frame(head.x + (dx / d) * step, head.y + (dy / d) * step, dt, null);
-      }
-    }
+  /** The zones of the room's map now: nobody is drawn aside into another one. */
+  private lay(map: GameMap | null): void {
+    if (map === this.map) return;
+    this.map = map;
+    this.zones = (map?.zones ?? []).flatMap(({ rect: r }): Rect[] => (r ? [[r.x, r.y, r.w, r.h]] : []));
   }
 
-  private move(t: Tracked, x: number, y: number, flags: number, dt: number, now: number, arena: Arena): void {
-    const dx = x - t.x;
-    const dy = y - t.y;
-    const speed = dt > 0 ? Math.hypot(dx, dy) / dt : 0;
-    t.x = x;
-    t.y = y;
-    const p = t.player;
-    // The battle's ice (a mixed game): it breaks on the right zone at the boss's blow, not before it (no blow yet: at
-    // once); it forms only in sight, never on one falling or rising from the pit.
-    const ice = isIced(flags);
-    const away = t.fallAt !== Infinity && now < t.riseAt + RISE_S;
-    const breaks = !ice && (this.impactAt === Infinity || now >= this.impactAt + 0.25);
-    if (ice !== t.iced && (breaks || (ice && !away && !isGhost(flags)))) {
-      t.iced = ice;
-      // drawn as it is when first seen or right after the loop started again (ice changed in the button questions)
-      p.setIce(ice, t.fresh || now - this.startedAt < 0.3);
-    }
-    t.fresh = false;
-    if (t.fallAt !== Infinity) {
-      if (now < t.riseAt) {
-        // held where it stood until its tile goes, then down with it (or by itself where the tile stays)
-        p.setGhost(false);
-        p.setAway(false);
-        const u = Math.max(0, now - t.fallAt);
-        const z = now < t.fallAt ? 0 : Math.max(-650, Math.min(arena.floorAt(t.fx, t.fy), -650 * u * u));
-        p.setPose(now < t.fallAt ? 'idle' : 'fall');
-        p.setPosition(t.fx, t.fy, z);
-        return;
-      }
-      if (now < t.riseAt + RISE_S) {
-        // out of the pit as a ghost, sliding to where the room has it now
-        const k = (now - t.riseAt) / RISE_S;
-        const m = Math.min(1, k * 1.4);
-        p.setGhost(true);
-        p.setPose('idle');
-        p.setPosition(t.fx + (x - t.fx) * m, t.fy + (y - t.fy) * m, -170 + 170 * easeOutBack(k));
-        return;
-      }
-      t.fallAt = Infinity;
-      t.riseAt = Infinity;
-    }
-    p.setGhost(isGhost(flags));
-    p.setAway((flags & F_AWAY) !== 0);
-    // in ice a character slides, it does not run; a run ends after a short stillness, not on one frame without a step
-    const running = gaitStep(t.gait, speed > RUN_SPEED, dt);
-    p.setPose(running && !t.iced ? 'run' : 'idle');
-    if (speed > RUN_SPEED) p.setFacing(Math.atan2(dx, dy));
-    p.setPosition(x, y, isGhost(flags) ? 0 : Math.min(0, arena.floorAt(x, y)));
+  /** The others carry no name on a phone: the room tells a phone no one else's name (CONTRACT §5). */
+  private named([id, kind, pid, , look]: RosterEntry): RosterEntry {
+    return [id, kind, pid, id === this.room.client.welcome?.you ? 'Вы' : '', look];
   }
 
-  private placeCamera(dt: number, me: FrameInput['me'], now = 0): void {
-    if (!this.view || !this.cam) return;
-    const shot = this.cam.update(dt, me, this.screen, this.alarm || now < this.leanUntil);
-    this.view.setCamera(shot);
+  private place(id: number, pose: Pose): Shown | null {
+    let a: Actor | undefined = this.crowd.get(id);
+    if (!a) {
+      const e = this.room.client.roster.get(id);
+      if (e) this.crowd.add(this.named(e));
+      a = this.crowd.get(id);
+    }
+    if (!a) return null;
+    const isNew = a.player === null;
+    const shown = this.crowd.show(a, pose.x, pose.y);
+    if (shown && isNew && id === this.room.client.welcome?.you) shown.player.setOwn(true);
+    return shown;
+  }
+
+  /** One character's place and pose: walking as the room moves it, then as the round has it. */
+  private move(a: Shown, pose: Pose, f: RoundFrame): Drawn {
+    let d = this.drawn.get(a.id);
+    if (!d) this.drawn.set(a.id, (d = { out: newDraw(), pace: 0, solid: 1 }));
+    const { out } = d;
+    const isNew = !a.placed;
+    this.crowd.flags(a, pose.flags, f.at);
+    walkTo(a, pose.x, pose.y, f.dt, PHONE_WALK, out);
+    out.ghost = (pose.flags & F_GHOST) !== 0;
+    d.pace += (a.speed - d.pace) * (isNew ? 1 : 1 - Math.exp(-PACE * Math.max(0, f.dt)));
+    this.rounds.active?.actor(a, pose, f, out);
+    walkDrawn(a, out, out.x !== pose.x || out.y !== pose.y);
+    if (this.o.mixed) this.ice(a, out, isNew || f.now - this.backAt < RETURN_S, f.at);
+    return d;
+  }
+
+  /** The same character on the screen, a little aside where others stand on its spot, thin where it hides the own hero. */
+  private put(a: Shown, own: Readonly<ActorDraw> | undefined, dt: number): void {
+    const p = a.player;
+    const d = this.drawn.get(a.id)!;
+    const { out, pace } = d;
+    const x = out.x + this.sep.dx(a.id);
+    const y = out.y + this.sep.dy(a.id);
+    d.solid = veilStep(d.solid, own && !out.ghost ? veil(x - own.x, y - own.y, this.deep) : 1, dt);
+    if (!out.ghost) out.alpha *= d.solid;
+    p.setGhost(out.ghost);
+    p.setAway((a.flags & F_AWAY) !== 0);
+    if (out.facing !== null) p.setFacing(out.facing);
+    p.setPosition(x, y, out.z);
+    p.setSpeed(pace);
+    p.setBody(out.hidden ? HIDDEN : out);
+    if (out.upper !== a.upper) {
+      a.upper = out.upper;
+      p.playUpper(out.upper);
+    }
+    // in ice a character slides, it does not run
+    p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose, out.rate);
+  }
+
+  /** The battle's ice, by the projector's rules (stand/scene.ts): it forms in sight and breaks at the blow. */
+  private ice(a: Shown, out: Readonly<ActorDraw>, instant: boolean, at: number): void {
+    const want = (a.flags & F_ICE) !== 0;
+    if (want === a.iced) return;
+    if (!instant && want && (out.ghost || !out.ice)) return;
+    if (!instant && !want && at < (this.rounds.active?.blowAt() ?? -Infinity) + THAW_AFTER_BLOW_S) return;
+    a.iced = want;
+    a.player.setIce(want, instant);
+  }
+
+  /** The result reaches the own hero: its tile goes from under it, or the blow lands. */
+  private tell(at: number): void {
+    const res = this.state?.phase === 'reveal' ? this.state.res : null;
+    if (!res || this.toldQi === res.qi || at < this.ownMoment(res)) return;
+    this.toldQi = res.qi;
+    this.o.hud.blow(res.qi);
+  }
+
+  private ownMoment(res: StandResult): number {
+    const blow = this.rounds.active?.blowAt() ?? -Infinity;
+    const you = this.room.client.welcome?.you;
+    const me = you === undefined || !res.fell.includes(you) ? undefined : this.crowd.get(you);
+    if (!me || !this.arena || this.world !== 'arena' || blow === -Infinity) return blow;
+    const drops = this.arena.fallsAt(me.x, me.y);
+    return Number.isFinite(drops) ? Math.max(blow, drops) : blow;
+  }
+
+  private shoot(f: RoundFrame): void {
+    const { view, cam } = this;
+    if (!view || !cam) return;
+    this.glide(f.dt);
+    const shot = this.rounds.active?.camera(f, this.share);
+    if (shot) {
+      this.led = true;
+      if (shot.eye && shot.target) this.deep = hides(shot.eye, shot.target);
+      const aside = (this.screen.left - this.screen.right) / this.screen.width / 2;
+      view.setCamera(aside !== 0 ? Object.assign(this.aside, shot, { shift: { x: (shot.shift?.x ?? 0) + aside, y: shot.shift?.y ?? 0 } }) : shot);
+      return;
+    }
+    if (this.led) cam.reset();
+    this.led = false;
+    const you = this.room.client.welcome?.you;
+    const me = you === undefined ? undefined : this.crowd.get(you);
+    const own = cam.update(f.dt, me?.placed ? me : null, this.screen, !this.calm && this.leans(f));
+    this.deep = hides(own.eye, own.target);
+    view.setCamera(own);
+  }
+
+  /** The last seconds and the blow: the camera looks towards the boss. */
+  private leans({ state: st, t, at }: RoundFrame): boolean {
+    if (st?.phase === 'open') return st.closes !== null && t !== null && st.closes - t <= (this.room.client.stand.hello?.alarm_ms ?? 0);
+    return st?.phase === 'reveal' && at < (this.rounds.active?.blowAt() ?? -Infinity) + LEAN_AFTER_S;
   }
 
   /** The phone's own governor (quality.ts): down when frames run late, up after a calm stretch, never out of 3D. */
@@ -486,14 +518,17 @@ export class PhoneScene implements Backdrop {
   }
 
   dispose(): void {
+    this.room.sceneHooks.delete(this.hooks);
     this.observer?.disconnect();
     this.observer = null;
     document.removeEventListener('visibilitychange', this.onVisible);
+    this.rounds.dispose();
     this.kit.dispose();
-    this.tracked.clear();
+    this.crowd.clear();
     this.view = null;
     this.arena = null;
     this.boss = null;
+    this.ctx = null;
     this.canvas = null;
   }
 }

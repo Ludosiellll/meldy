@@ -5,10 +5,10 @@
  * and until a spare is there the hunter is simply not drawn. (Before: kit.createBoss threw every frame for the second
  * hunter — 13 players or more with the skeleton — which stopped the frame and froze the chase on both screens.)
  */
-import type { Boss, BossKind } from '../../../lib/live/three';
+import type { Boss, BossBody, BossKind } from '../../../lib/live/three';
 
 export interface CopyKit {
-  createBoss(kind: BossKind, options?: { height?: number }): Boss;
+  createBoss(kind: BossKind, options?: { height?: number }): Boss & BossBody;
   loadBoss(kind: BossKind): Promise<void>;
 }
 
@@ -38,14 +38,8 @@ export class BossCopies {
     );
   }
 
-  /** The main boss took the loaded skeleton (a rebuilt arena): the spare is gone, load another. */
-  taken(): void {
-    this.spare = false;
-    this.prepare();
-  }
-
   /** A copy, or null while no skeleton is loaded for it (the hunter waits a frame or two). */
-  make(): Boss | null {
+  make(): (Boss & BossBody) | null {
     const kit = this.kit();
     if (!kit) return null;
     if (this.kind === 'skeleton') {

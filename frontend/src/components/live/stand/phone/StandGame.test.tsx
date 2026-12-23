@@ -249,7 +249,7 @@ describe('«Встань на ответ» on the phone', () => {
     await room(me({ ghost: true, last: { qi: 0, choice: 0, ok: false, pts: 0, ms: 100, fell: true, revived: false, late: false } }));
     expect(screen.getByRole('heading', { name: 'Мимо' })).toBeInTheDocument();
     expect(screen.getByText('Теперь вы призрак.')).toBeInTheDocument();
-    expect(screen.getByText('Вы стояли тут')).toBeInTheDocument();
+    expect(screen.getByText('Ваш ответ')).toBeInTheDocument();
     expect(document.querySelector('.sp-out')?.getAttribute('data-tone')).toBe('fell');
   });
 });

@@ -152,8 +152,8 @@
   border-radius: 30px;
   background: #fbe3dc;
 }
-.gm-mode-pic[data-pic='stand'] { background: #262250; }
-.gm-mode-pic[data-pic='stand'] img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gm-mode-pic[data-pic='frame'] { background: #262250; }
+.gm-mode-pic[data-pic='frame'] img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gm-mode-pic[data-pic='chase'] { background: #dfe6fb; }
 .gm-chase-boss { position: absolute; left: 50%; top: 50%; width: 46%; height: auto; transform: translate(-50%, -54%); }
 .gm-mode-pic .lv-char { position: absolute; }
@@ -173,6 +173,30 @@
   line-height: 1.5;
   color: var(--sf-muted);
   text-wrap: pretty;
+}
+/* All five games: the battle in a wide card (picture, then words), its four movement games in a row under it, two by two
+   on a tablet; on a phone every card is the compact row below. */
+@media (min-width: 640px) {
+  .gm-mode-list[data-games='5'] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .gm-mode-list[data-games='5'] .gm-mode { display: flex; flex-flow: column nowrap; align-items: stretch; padding: 12px 12px 24px; }
+  .gm-mode-list[data-games='5'] .gm-mode-pic { width: auto; border-radius: 28px; }
+  .gm-mode-list[data-games='5'] .gm-mode > :not(.gm-mode-pic) { flex: none; }
+  .gm-mode-list[data-games='5'] .gm-mode-h { margin: 18px 12px 0; }
+  .gm-mode-list[data-games='5'] .gm-mode-p { margin: 8px 12px 0; }
+  .gm-mode-list[data-games='5'] .gm-mode[data-mode='battle'] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template: auto auto / minmax(0, 38%) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 20px;
+    padding: 12px;
+  }
+  .gm-mode-list[data-games='5'] .gm-mode[data-mode='battle'] .gm-mode-pic { grid-row: 1 / span 2; }
+  .gm-mode-list[data-games='5'] .gm-mode[data-mode='battle'] .gm-mode-h { align-self: end; margin-top: 0; }
+  .gm-mode-list[data-games='5'] .gm-mode[data-mode='battle'] .gm-mode-p { align-self: start; }
+}
+@media (min-width: 1024px) {
+  .gm-mode-list[data-games='5'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .gm-note {
   margin: 20px 0 0;
@@ -271,7 +295,7 @@
   .gm-phone-in { border-radius: 12px; }
   .gm-modes { margin-top: 40px; }
   .gm-h2 { font-size: 24px; }
-  .gm-mode { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 0 14px; padding: 12px; border-radius: 28px; }
+  .gm-mode { display: grid; grid-template: auto 1fr / 112px minmax(0, 1fr); align-items: start; gap: 0 14px; padding: 12px; border-radius: 28px; }
   .gm-mode-pic { grid-row: 1 / span 2; width: 112px; aspect-ratio: 1; border-radius: 20px; }
   .gm-mode-h { margin: 4px 0 0; font-size: 18px; }
   .gm-mode-p { margin: 4px 0 0; font-size: 14.5px; }

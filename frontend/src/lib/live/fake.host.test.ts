@@ -23,6 +23,20 @@ function server(questions?: FakeQuestion[]) {
 }
 
 describe('fake server: what the host screen relies on', () => {
+  it('names the movement game in the settings only when the teacher picked one, and refuses it without movement rounds', async () => {
+    const { api } = server();
+    const settings = async (extra: object) => {
+      const g = await api.create({ quiz_id: 'q' }, { ...SETTINGS, ...extra });
+      const s = ((await api.hostState(g.game_id, g.host_token)) as HostState).settings;
+      await api.end(g.game_id, g.host_token);
+      return s;
+    };
+    expect(await settings({ stand_every: 3, round_kind: 'track' })).toMatchObject({ stand_every: 3, round_kind: 'track' });
+    expect(await settings({ mode: 'stand', round_kind: 'snow' })).toMatchObject({ round_kind: 'snow' });
+    expect(await settings({ stand_every: 3, round_kind: 'mix' })).not.toHaveProperty('round_kind');
+    await expect(api.create({ quiz_id: 'q' }, { ...SETTINGS, round_kind: 'chase' })).rejects.toMatchObject({ code: '22023', detail: 'round_kind' });
+  });
+
   it('kick and end resolve; a kicked player is out of the top, their damage stays in the HP', async () => {
     const { clock, api } = server();
     const g = await api.create({ quiz_id: 'q' }, SETTINGS);
