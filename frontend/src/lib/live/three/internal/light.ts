@@ -80,7 +80,11 @@ export class Light {
   private tension = 0;
   private dipped = Infinity;
 
-  constructor(private readonly scene: THREE.Scene) {
+  constructor(
+    private readonly scene: THREE.Scene,
+    /** Told where the sun stands as it changes: the soft shadows lie away from it. */
+    private readonly onSun: (x: number, z: number) => void = () => undefined,
+  ) {
     this.rim.position.set(6, 12, -25);
     this.sky = canvasTexture(4, 256, () => undefined);
     scene.add(this.hemi, this.sun, this.rim, this.red);
@@ -154,6 +158,7 @@ export class Light {
     this.sun.intensity = now[numberAt('sun')];
     this.rim.intensity = now[numberAt('rim')];
     this.sun.position.set(now[numberAt('sunX')], now[numberAt('sunY')], now[numberAt('sunZ')]);
+    this.onSun(this.sun.position.x, this.sun.position.z);
     this.fog.near = now[numberAt('near')];
     this.fog.far = now[numberAt('far')];
     const canvas = this.sky.image as HTMLCanvasElement;

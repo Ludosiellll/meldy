@@ -4,8 +4,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ANIMS_FILE, BODY_FILES } from '../assets.gen';
-import { SKELETON_FILE } from '../crew.gen';
+import { ANIMS_FILE, BODY_FILES, BODY_FIT, SKELETON_FILE } from '../crew.gen';
 import { MODELS, toPlayerLook, type PlayerLook } from '../look';
 import type { ArenaShape, MoveMap } from '../arenaPlan';
 import type {
@@ -19,7 +18,7 @@ import { Blobs } from './blobs';
 import { Breath } from './breathe';
 import { Ice } from './ice';
 import { BossImpl } from './boss';
-import { Crowd, CrowdPlayer, MAX_PLAYERS, UNITS } from './crowd';
+import { BLOB_CAPACITY, Crowd, CrowdPlayer, MAX_PLAYERS, UNITS } from './crowd';
 import { Fx } from './fx';
 import { Light } from './light';
 import { makeRamp, sharedUniforms, FONT, type SharedUniforms } from './materials';
@@ -33,6 +32,10 @@ import { ViewImpl } from './view';
 const BASE = `${import.meta.env.BASE_URL ?? '/'}game/`;
 /** Soft shadows besides the players' own (a ring and a shadow each when somebody falls), the bosses' and their copies'. */
 const PROP_SHADOWS = 80;
+/** The puff behind a running foot, and the five round a landing. */
+const STEP: BurstOptions = { speed: 30, up: 34, size: 1 };
+const LANDING_PUFFS = 5;
+const LANDING: BurstOptions = { speed: 130, up: 30, ring: 14, size: 0.8 };
 
 function remove<T>(list: T[], item: T): void {
   const i = list.indexOf(item);
@@ -171,6 +174,8 @@ export class KitImpl implements Kit {
   private outlines = true;
   private effects = true;
   private readonly calm = prefersLessMotion();
+  /** Where the last foot came down: one object for all of them. */
+  private readonly foot = { x: 0, y: 0, z: 0 };
 
   private constructor(
     private readonly loader: GLTFLoader,
@@ -178,13 +183,13 @@ export class KitImpl implements Kit {
   ) {
     this.shared = sharedUniforms(MODELS.length);
     this.ramp = makeRamp([120, 170, 215, 255]);
-    this.shared.kitBones.value = baked.bones;
     this.tags = new Tags();
-    this.blobs = new Blobs(MAX_PLAYERS * 2 + 16 + PROP_SHADOWS);
+    this.blobs = new Blobs(BLOB_CAPACITY + PROP_SHADOWS);
     // a block per player, and the chips of the blocks breaking at once
     this.ice = new Ice(MAX_PLAYERS * 7);
     this.crowd = new Crowd(baked, this.shared, this.ramp, this.tags, this.blobs, this.ice);
-    this.light = new Light(this.scene);
+    this.crowd.onFootfall = (kind, x, y) => this.footfall(kind, x, y);
+    this.light = new Light(this.scene, (x, z) => this.blobs.setLight(x, z));
     this.fx = new Fx(this.shared, this.light.day);
     this.props = new Props(this.ramp, this.shared, (file) => load(this.loader, file), this.scene);
     this.scene.add(this.crowd.group, this.blobs.mesh, this.ice.mesh, this.fx.group, this.tags.mesh);
@@ -202,7 +207,7 @@ export class KitImpl implements Kit {
       fontsReady(),
     ]);
     const breath = new Breath();
-    const baked = await buildBodies(bodies, anims.animations);
+    const baked = await buildBodies(bodies, anims, BODY_FIT);
     await breath.take();
     const kit = new KitImpl(loader, baked);
     if (skeleton) {
@@ -347,6 +352,17 @@ export class KitImpl implements Kit {
     this.light.dip();
     this.burst('dust', { x, y, z: 12 }, 24, { ring: r + 16, speed: 420, up: 45, size: 2.1 });
     this.burst('chips', { x, y, z: 10 }, 12, { ring: r + 6 });
+  }
+
+  /** A foot comes down: a puff at each step of a run, five where somebody lands. In the yard it is snow. */
+  private footfall(kind: 'step' | 'land', x: number, y: number): void {
+    const { foot } = this;
+    foot.x = x;
+    foot.y = y;
+    foot.z = this.groundAt(x, y) + 5;
+    const what = this.active === 'snow' ? 'snow' : 'dust';
+    if (kind === 'step') this.burst(what, foot, 1, STEP);
+    else this.burst(what, foot, LANDING_PUFFS, LANDING);
   }
 
   // ── the frame ──

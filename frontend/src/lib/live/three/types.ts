@@ -11,7 +11,7 @@ import type { TrackWorld } from './worlds/track';
 export type BossKind = 'skeleton' | 'clock';
 export type BossPhase = 'idle' | 'warn' | 'stomp' | 'roar' | 'stunned' | 'chase';
 
-export interface Player {
+export interface Player extends Motion {
   readonly look: PlayerLook;
   readonly name: string;
   /** The pose being shown (a `once` pose returns to the last looping one by itself). */
@@ -19,9 +19,9 @@ export interface Player {
   /**
    * idle, run, cheer, fall, wave loop; jump and hit play once and return to the last looping pose asked for
    * (asking for run every frame during a hit does not cut it short); lie plays once and stays down. Asking for the
-   * pose already shown changes nothing.
+   * pose already shown changes nothing. `rate`: how fast its clip plays (a slow run has its own pace already: setSpeed).
    */
-  setPose(pose: Pose): void;
+  setPose(pose: Pose, rate?: number): void;
   /** A see-through blue ghost that floats; its name tag fades. */
   setGhost(on: boolean): void;
   /**
@@ -326,11 +326,19 @@ export interface MotionKit {
 
 /** What a character does besides its pose (crowd.ts). */
 export interface Motion {
-  /** Map units a second, as drawn: the run's rate, lean and dust follow from it. */
+  /** Map units a second, as drawn: the run's pace, the lean and the dust follow from it. */
   setSpeed(unitsPerS: number): void;
+  /**
+   * The body's own turns and shape, until the next call (what is left out goes back to 0, `alpha` to 1). Radians about
+   * the hips: `lean` forwards, `roll` to its right, `spin` about its long axis. `squash`: that share lower and half of it
+   * wider. `alpha`: how solid a ghost is; anyone at 0 is not drawn at all.
+   */
   setBody(b: { spin?: number; lean?: number; roll?: number; squash?: number; alpha?: number }): void;
-  /** Plays `pose` with the arms and chest over whatever the legs do; null lets go. */
-  playUpper(pose: string | null, rate?: number): void;
+  /**
+   * Plays `pose` with the arms and chest over whatever the legs do; null lets go. May be asked every frame: a pose that
+   * plays once starts again only after null.
+   */
+  playUpper(pose: Pose | null, rate?: number): void;
 }
 
 export interface Kit extends MotionKit {

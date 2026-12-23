@@ -12,6 +12,7 @@
  *   ?scene=props               every prop of the two worlds with its outline; dust, snow, chips and paper in turn
  *   ?scene=track&n=4           the world of «Полоса препятствий»: bars, balls, the pens spring up at 4 s
  *   ?scene=snow&n=4            the world of «Снежки»: the train, rings, heaps, the wagons tip at 4 s, then a snowman
+ *   ?scene=motion&act=stop     strips of consecutive frames of a character's movement (motion.ts lists the acts)
  *   ?scene=thumbs              renders the phone's pictures (scripts/game-thumbs.mjs drives it)
  *   ?scene=bossthumbs          renders the bosses' pictures for the game's setup (game-kit.mjs bosses)
  *   &capture                   no loop: window.__render(t) draws the state at t seconds (screenshots)
@@ -28,6 +29,7 @@ import type { Boss, BossKind, Player, View } from '../types';
 import type { ColourId } from '../../types';
 import { paintThumb, thumbUrl } from '../thumbs';
 import { STAGE_BOSS_HEIGHT } from '../constants';
+import { drawStrip } from './motion';
 import { propsSheet, snowScene, trackScene, type Script } from './worlds';
 
 const Q = new URLSearchParams(location.search);
@@ -47,6 +49,7 @@ declare global {
     __thumb?: (model: string, hat: string) => string;
     __bossThumb?: (kind: BossKind) => Promise<string>;
     __kit?: KitImpl;
+    __strip?: () => string;
   }
 }
 
@@ -218,7 +221,8 @@ async function hats(): Promise<void> {
   window.__kit = kit;
   const view = kit.mount(canvas, { preserveDrawingBuffer: CAPTURE, quality: 0 });
   kit.scene.fog = null;
-  const hatIds = HAT_OPTIONS.map((h) => h.id);
+  // bare heads are in the lineup: with them the sheet would not fit a room (MAX_PLAYERS)
+  const hatIds = HAT_OPTIONS.map((h) => h.id).filter((id) => id !== 'none');
   BODY_OPTIONS.forEach((b, row) => {
     hatIds.forEach((hat, col) => {
       const p = kit.createPlayer({ body: b.id, colour: PALETTE[(row + col) % PALETTE.length].id, hat }, hat);
@@ -409,6 +413,7 @@ async function arena(count: number, bench: boolean): Promise<void> {
         pose = now < impactAt + 0.45 ? 'hit' : now > impactAt + 0.6 + p.cheerDelay ? 'cheer' : 'idle';
         if (pose === 'cheer') p.player.setFacing(0, false);
       }
+      p.player.setSpeed(pose === 'run' ? p.start.distanceTo(p.target) / (p.arrive - p.delay) : 0);
       p.player.setPosition(pos.x, pos.y, z);
       p.player.setPose(pose);
     }
@@ -499,6 +504,17 @@ async function thumbSheet(): Promise<void> {
   await Promise.all(jobs);
   window.__render = () => undefined;
   window.__stats = () => ({ drawCalls: 0, triangles: 0 });
+  window.__ready = true;
+}
+
+// ------------------------------------------------------------------ strips of movement
+async function motion(): Promise<void> {
+  const kit = (await KitImpl.load()) as KitImpl;
+  window.__kit = kit;
+  const view = kit.mount(canvas, { preserveDrawingBuffer: true, quality: 0, tagHeight: 2.75 });
+  kit.createArena(SERVER_MAP, SERVER_SHAPE);
+  await view.warmUp();
+  window.__strip = () => drawStrip(kit, view, canvas);
   window.__ready = true;
 }
 
@@ -625,6 +641,7 @@ function finish(kit: KitImpl, view: View, onFrame: (dt: number, now: number) => 
     if (SCENE === 'lineup') await lineup();
     else if (SCENE === 'arena') await arena(Number(Q.get('players') ?? 30), false);
     else if (SCENE === 'bench') await arena(Number(Q.get('players') ?? 40), true);
+    else if (SCENE === 'motion') await motion();
     else if (SCENE === 'thumbs') await thumbs();
     else if (SCENE === 'bossthumbs') await bossThumbs();
     else if (SCENE === 'hats') await hats();
