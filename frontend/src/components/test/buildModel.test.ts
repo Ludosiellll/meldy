@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { item, subject, summary } from '../containers/testkit/fixtures';
+import { EVERY_KIND, refusedItem } from '../containers/testkit/kinds';
 import {
   copyInput, defaultSubject, insertAfter, isKeyed, itemFromInput, moveIds, numbered, orderItems, takesItems, templateItem, typeOf,
 } from './buildModel';
@@ -57,6 +58,35 @@ describe('buildModel: the builder’s rules (spec 2026-10-18 §47.2)', () => {
     expect(short).toMatchObject({ kind: 'short', options: [], correct: [], answers: ['Париж', 'Paris'] });
     expect(short).not.toHaveProperty('images');
     expect(short).not.toHaveProperty('explanation');
+  });
+
+  it.each(Object.entries(EVERY_KIND))('copies %s whole: the database takes it, and the row it makes is the same question', (_, original) => {
+    const input = copyInput(original, original.file_no, 'copy:1');
+    expect(refusedItem(input)).toBeNull();
+    const { id, position, updated_at, rev, ...copy } = itemFromInput(input, 'new-id', 9, original.subject_id, original.container_id);
+    expect({ id, position }).toEqual({ id: 'new-id', position: 9 });
+    expect(copy).toEqual({
+      container_id: original.container_id,
+      subject_id: original.subject_id,
+      file_no: original.file_no,
+      topic: original.topic,
+      kind: original.kind,
+      stem: original.stem,
+      options: original.options,
+      correct: original.correct,
+      answers: original.answers,
+      key_source: original.key_source,
+      code: original.code,
+      keep_order: original.keep_order,
+      flags: original.flags,
+      images: original.images,
+      explanation: original.explanation,
+      points: original.points,
+      tolerance: original.tolerance ?? null,
+      unit: original.unit ?? null,
+      partial: original.partial ?? false,
+      material_ids: original.material_ids ?? [],
+    });
   });
 
   it('draws an added question from its input until the next read', () => {

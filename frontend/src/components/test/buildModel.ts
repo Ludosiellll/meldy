@@ -1,4 +1,4 @@
-import type { ItemImages, ItemInput, SummarySubject, TestItem, Uuid } from '../../types/container';
+import { PARTIAL_KINDS, type ItemImages, type ItemInput, type ItemKind, type SummarySubject, type TestItem, type Uuid } from '../../types/container';
 import { BUILD, type BuildType } from './copyTest';
 
 /**
@@ -75,14 +75,20 @@ function copyImages(images: ItemImages | null | undefined): ItemImages | null {
   return stem.length > 0 || options.some((list) => list.length > 0) ? { stem, options } : null;
 }
 
-/** A copy of a question as container_items_add takes it: the same content under a new ref and number. */
+/** The kinds whose key is in `answers` (accepted forms, numbers, right items, gaps) and those that have options. */
+const ANSWER_KINDS: readonly ItemKind[] = ['short', 'number', 'match', 'cloze'];
+const OPTION_KINDS: readonly ItemKind[] = ['single', 'multiple', 'order', 'match'];
+
+/**
+ * A copy of a question as container_items_add takes it: the same content under a new ref and number. The database
+ * refuses a key where the kind has none, so each kind sends only its own fields — and all of them.
+ */
 export function copyInput(item: TestItem, fileNo: string, ref: string): ItemInput {
-  const short = item.kind === 'short';
   const input: ItemInput = {
     ref,
     stem: item.stem,
-    options: short ? [] : [...item.options],
-    correct: short ? [] : [...item.correct],
+    options: OPTION_KINDS.includes(item.kind) ? [...item.options] : [],
+    correct: OPTION_KINDS.includes(item.kind) && item.kind !== 'match' ? [...item.correct] : [],
     kind: item.kind,
     file_no: fileNo,
     topic: item.topic,
@@ -91,7 +97,11 @@ export function copyInput(item: TestItem, fileNo: string, ref: string): ItemInpu
     keep_order: item.keep_order,
     flags: [...item.flags],
   };
-  if (short) input.answers = [...item.answers];
+  if (ANSWER_KINDS.includes(item.kind)) input.answers = [...item.answers];
+  if (item.kind === 'number' && item.tolerance !== null && item.tolerance !== undefined) input.tolerance = item.tolerance;
+  if (item.kind === 'number' && item.unit) input.unit = item.unit;
+  if (item.partial && PARTIAL_KINDS.includes(item.kind)) input.partial = true;
+  if (item.kind === 'essay' && item.material_ids?.length) input.material_ids = [...item.material_ids];
   const images = copyImages(item.images);
   if (images) input.images = images;
   if (item.explanation) input.explanation = item.explanation;
@@ -123,6 +133,10 @@ export function itemFromInput(input: ItemInput, id: Uuid, position: number, subj
     images: copyImages(input.images),
     explanation: input.explanation ?? '',
     points: input.points ?? 1,
+    tolerance: input.tolerance ?? null,
+    unit: input.unit ?? null,
+    partial: input.partial ?? false,
+    material_ids: [...(input.material_ids ?? [])],
   };
 }
 

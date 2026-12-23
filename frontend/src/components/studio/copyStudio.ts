@@ -95,6 +95,8 @@ export const STUDIO = {
   loading: 'Открываю студию…',
   loadFailed: 'Студия не открылась.',
   rowFailed: 'Вопрос на сервере не изменился. Попробуйте ещё раз.',
+  /** A copy, or a deleted question brought back, whose lecture was deleted meanwhile. */
+  lecturesDropped: 'Вопрос добавлен без лекций для проверки: одной из них больше нет. Выберите лекции заново в настройках вопроса.',
 
   // the palette
   palette: 'Блоки',
