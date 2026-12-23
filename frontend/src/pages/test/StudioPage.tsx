@@ -944,7 +944,7 @@ export default function StudioPage() {
         <GenerateSheet userId={user?.id ?? null} onAdd={async (inputs) => (await studio.addInputs(inputs)).length} onClose={() => setPort(null)} />
       ) : null}
       {preview ? <Preview doc={studio.doc} items={studio.rows} dark={dark} device={preview.device} percent={preview.percent} onClose={() => setPreview(null)} /> : null}
-      {touring && user?.id && view === 'canvas' ? <Tour userId={user.id} phone={narrow} onDone={() => setTouring(false)} /> : null}
+      {touring && user?.id && view === 'canvas' ? <Tour userId={user.id} phone={narrow} store={store} onDone={() => setTouring(false)} /> : null}
       {leaving ? (
         <LeavePrompt
           title={textHeld ? STUDIO.textUnapplied : editors.length > 0 ? STUDIO.leaveQuestion(editors.map((editor) => editor.number)) : STUDIO.leavePage}

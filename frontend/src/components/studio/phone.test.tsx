@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frameSizeOf } from '../exams/useFrame';
 import { STUDIO } from './copyStudio';
 import { bottomBarShown, hasBottomBar, revealBlock, sendWords, takesKeyboard, tourClipFits } from './phone';
+import { createCanvasStore } from './canvasStore';
 import Tour from './Tour';
 
 vi.mock('../../api/social', () => ({ getProfile: vi.fn(async () => null), markOnboardingTourSeen: vi.fn(async () => undefined) }));
@@ -98,7 +99,7 @@ describe('the tour on a phone', () => {
 
   it('a phone: no clip, the phone’s words («Нажмите «Блоки» → «Заголовок»»), one counter', () => {
     stubWindow(375, 667);
-    render(<Tour userId="user-1" phone onDone={() => undefined} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} phone onDone={() => undefined} />);
     expect(card().querySelector('.st-tour-clip')).toBeNull();
     expect(card()).toHaveTextContent('Нажмите «Блоки» внизу, затем «Заголовок»');
     expect(card()).not.toHaveTextContent(/Перетащите/);
@@ -112,14 +113,14 @@ describe('the tour on a phone', () => {
 
   it('a phone on its side (844 × 390): no clip either; the card scrolls inside itself', () => {
     stubWindow(844, 390);
-    render(<Tour userId="user-1" phone onDone={() => undefined} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} phone onDone={() => undefined} />);
     expect(card().querySelector('.st-tour-clip')).toBeNull();
     expect(card().querySelector('.st-tour-in')).not.toBeNull();
   });
 
   it('a computer keeps the clip', () => {
     stubWindow(1440, 900);
-    render(<Tour userId="user-1" onDone={() => undefined} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} onDone={() => undefined} />);
     expect(card().querySelector('.st-tour-clip')).not.toBeNull();
     // A computer starts with editing in place: «Блоки» is the palette's own line already.
     expect(card()).toHaveTextContent(STUDIO.tour[1].text);

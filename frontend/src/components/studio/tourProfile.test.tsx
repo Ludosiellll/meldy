@@ -7,6 +7,7 @@ vi.mock('../../api/social', () => ({
   markOnboardingTourSeen: (...args: unknown[]) => mocks.markSeen(...args),
 }));
 
+import { createCanvasStore } from './canvasStore';
 import Tour, { TOUR_PROFILE_KEY, tourKey, tourSteps, useStudioTour } from './Tour';
 import { STUDIO } from './copyStudio';
 
@@ -63,7 +64,7 @@ describe('the tour', () => {
 
   it('«Пропустить» remembers it on this device and in the profile', async () => {
     const done = vi.fn();
-    render(<Tour userId="user-1" onDone={done} />);
+    render(<Tour userId="user-1" store={createCanvasStore()} onDone={done} />);
     fireEvent.click(within(screen.getByRole('dialog', { name: STUDIO.tourLabel })).getByRole('button', { name: STUDIO.tourSkip }));
     expect(done).toHaveBeenCalled();
     expect(window.localStorage.getItem(tourKey('user-1'))).toBe('1');

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getProfile, markOnboardingTourSeen } from '../../api/social';
+import type { CanvasStore } from './canvasStore';
 import { STUDIO } from './copyStudio';
 import { tourClipFits } from './phone';
+import { apart, boxAt, buttonSpot, columnWidth, pageSpot, seen, type Box, type Size } from './tourPlace';
 import TourClip from '../clips/TourClip';
 
 /**
@@ -20,6 +22,10 @@ import TourClip from '../clips/TourClip';
  * «Заголовок» на страницу»): no clip below 480 px or on a low screen (tourClipFits), the phone's own words for «Блоки»
  * (its palette is a sheet behind the bottom bar) and for the settings, one counter (the clip's own is hidden,
  * studio.css), and the card scrolls inside itself when the screen is lower than it.
+ *
+ * The card never lies on the block being made (tourPlace.ts): without room for it on the page it leaves out the clip,
+ * and without room for the words alone it stands over the column of blocks, left of the page. A phone has no such column:
+ * there the card waits unseen until the block is let go.
  */
 
 export const tourKey = (userId: string) => `meldy_studio_tour:${userId}`;
@@ -105,11 +111,45 @@ export function tourSteps(phone: boolean): Array<{ step: Step; anchor: Anchor }>
   ];
 }
 
-export default function Tour({ userId, phone = false, onDone }: { userId: string; phone?: boolean; onDone: () => void }) {
+const viewSize = (): Size => ({ width: window.innerWidth || 1024, height: window.innerHeight || 768 });
+const boxOf = (selector: string): Box | null => {
+  const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+  return rect ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom } : null;
+};
+
+/** The page as it is seen: a phone's bottom bar lies over its end. */
+function pageBox(): Box | null {
+  const page = boxOf(ANCHORS.canvas);
+  const bar = boxOf('[data-tour="palette-phone"]');
+  return page && bar ? { ...page, bottom: Math.min(page.bottom, bar.top) } : page;
+}
+
+/** How much of the card is shown: with its clip, its words alone, the words in a card as narrow as the blocks' column. */
+type Form = 'clip' | 'words' | 'column';
+const formFor = (step: number): Form => {
+  const view = viewSize();
+  return step === 0 && tourClipFits(view.width, view.height) ? 'clip' : 'words';
+};
+
+interface Place {
+  left: number;
+  side: 'right' | 'below' | 'above' | 'inside' | 'column';
+  /** The column's card stands on the screen's lower edge instead: its height follows its width. */
+  top?: number;
+  bottom?: number;
+  width?: number;
+  arrow?: number;
+}
+const samePlace = (a: Place | null, b: Place | null) =>
+  a !== null && b !== null && a.left === b.left && a.side === b.side && a.top === b.top && a.bottom === b.bottom && a.width === b.width && a.arrow === b.arrow;
+
+export default function Tour({ userId, phone = false, store, onDone }: { userId: string; phone?: boolean; store: CanvasStore; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ top: number; left: number; side: 'right' | 'below' | 'above' | 'inside' } | null>(null);
-  const [roomy, setRoomy] = useState(() => tourClipFits(window.innerWidth || 1024, window.innerHeight || 768));
+  /** Null: not measured yet, or no room beside the block — the card is there, unseen. */
+  const [place, setPlace] = useState<Place | null>(null);
+  const [form, setForm] = useState<Form>(() => formFor(0));
+  const [round, setRound] = useState(0);
   const steps = tourSteps(phone);
   const last = step === steps.length - 1;
   const anchorKind = steps[step].anchor;
@@ -119,36 +159,85 @@ export default function Tour({ userId, phone = false, onDone }: { userId: string
     onDone();
   };
 
+  /** A step from the start: measured at its own width again, before it is painted. */
+  const go = (next: number) => {
+    setStep(next);
+    setForm(formFor(next));
+    setPlace(null);
+    setRound((n) => n + 1);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+
   useLayoutEffect(() => {
+    const put = (next: Place | null) => setPlace((current) => (samePlace(current, next) ? current : next));
     const measure = () => {
-      const anchor = document.querySelector<HTMLElement>(ANCHORS[anchorKind]);
-      const box = boxRef.current?.getBoundingClientRect();
-      const width = box?.width || 320;
-      const height = box?.height || 180;
-      const viewW = window.innerWidth || 1024;
-      const viewH = window.innerHeight || 768;
-      setRoomy(tourClipFits(viewW, viewH));
+      const view = viewSize();
+      const rect = boxRef.current?.getBoundingClientRect();
+      const card = { width: rect?.width || 320, height: rect?.height || 180 };
+      const anchor = boxOf(ANCHORS[anchorKind]);
       if (!anchor) {
-        setPlace({ top: Math.max(16, viewH - height - 24), left: Math.max(16, (viewW - width) / 2), side: 'inside' });
+        put({ top: Math.max(16, view.height - card.height - 24), left: Math.max(16, (view.width - card.width) / 2), side: 'inside' });
         return;
       }
-      const rect = anchor.getBoundingClientRect();
-      if (rect.top > viewH * 0.6) {
+      const page = pageBox();
+      const chosen = boxOf('.st-block[data-selected]');
+      const block = page && chosen ? seen(chosen, page) : null;
+      const above = { top: Math.max(16, anchor.top - card.height - 14), left: Math.min(Math.max(16, anchor.left), view.width - card.width - 16) };
+      const below = buttonSpot(anchor, card, block, view);
+      if (anchor.top > view.height * 0.6 && apart(boxAt(above, card), block)) {
         // An anchor low on the screen (a phone's bar): the card stands above it.
-        setPlace({ top: Math.max(16, rect.top - height - 14), left: Math.min(Math.max(16, rect.left), viewW - width - 16), side: 'above' });
-      } else if (anchorKind === 'palette' && rect.right + width + 24 < viewW) {
-        setPlace({ top: Math.min(Math.max(16, rect.top + 64), viewH - height - 16), left: rect.right + 16, side: 'right' });
-      } else if (anchorKind === 'preview') {
-        setPlace({ top: Math.min(rect.bottom + 12, viewH - height - 16), left: Math.min(Math.max(16, rect.right - width), viewW - width - 16), side: 'below' });
-      } else {
-        // Inside the page, at its top right: out of the way of the text being typed.
-        setPlace({ top: Math.min(Math.max(16, rect.top + 20), viewH - height - 16), left: Math.max(16, Math.min(rect.right - width - 20, viewW - width - 16)), side: 'inside' });
+        put({ ...above, side: 'above' });
+      } else if (anchorKind === 'palette' && anchor.right + card.width + 24 < view.width) {
+        put({ top: Math.min(Math.max(16, anchor.top + 64), view.height - card.height - 16), left: anchor.right + 16, side: 'right' });
+      } else if (anchorKind === 'preview' && apart(boxAt(below, card), block)) {
+        put({ ...below, side: 'below' });
+      } else if (page) {
+        if (form === 'column') {
+          const width = block ? columnWidth(block) : null;
+          put(width === null ? null : { left: 16, bottom: 16, side: 'column', width });
+          return;
+        }
+        const spot = pageSpot(page, card, block, view);
+        if (spot) put({ ...spot, side: 'inside' });
+        else setForm(form === 'clip' ? 'words' : 'column');
       }
     };
     measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [step, roomy, anchorKind]);
+    // The block chosen, grown or scrolled under the card: the card gives way, and otherwise stays where it is.
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const page = pageBox();
+      const chosen = boxOf('.st-block[data-selected]');
+      const card = boxRef.current?.getBoundingClientRect();
+      if (card && page && chosen && !apart(card, seen(chosen, page))) measure();
+    };
+    const later = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(look);
+    };
+    const again = () => goRef.current(step);
+    let chosen = store.get().selected;
+    const choice = () => {
+      if (store.get().selected === chosen) return;
+      chosen = store.get().selected;
+      if (boxRef.current?.style.visibility === 'hidden') again();
+      else later();
+    };
+    const page = document.querySelector<HTMLElement>(`${ANCHORS.canvas} > *`);
+    const sizes = page && typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
+    if (page) sizes?.observe(page);
+    const stop = store.subscribe(choice);
+    window.addEventListener('resize', again);
+    document.addEventListener('scroll', later, { capture: true, passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      sizes?.disconnect();
+      stop();
+      window.removeEventListener('resize', again);
+      document.removeEventListener('scroll', later, { capture: true });
+    };
+  }, [step, form, round, anchorKind, store]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -167,15 +256,15 @@ export default function Tour({ userId, phone = false, onDone }: { userId: string
       aria-modal="false"
       aria-label={STUDIO.tourLabel}
       data-side={place?.side}
-      style={place ? { top: place.top, left: place.left } : { visibility: 'hidden', top: 0, left: 0 }}
+      style={place ? { top: place.top, bottom: place.bottom, left: place.left, width: place.width, ...(place.arrow === undefined ? {} : { ['--st-arrow' as string]: `${place.arrow}px` }) } : { visibility: 'hidden', top: 0, left: 0 }}
     >
       <div className="st-tour-in">
-        {step === 0 && roomy ? <TourClip /> : null}
+        {form === 'clip' ? <TourClip /> : null}
         <p className="st-tour-step">{STUDIO.tourStep(step + 1, steps.length)}</p>
         <h2 className="st-tour-title">{card.title}</h2>
         <p className="st-tour-text">{card.text}</p>
         <div className="st-tour-acts">
-          <button type="button" className="st-pill st-pill-dark" onClick={() => (last ? finish() : setStep((n) => n + 1))}>
+          <button type="button" className="st-pill st-pill-dark" onClick={() => (last ? finish() : go(step + 1))}>
             {last ? STUDIO.tourDone : STUDIO.tourNext}
           </button>
           {last ? null : (

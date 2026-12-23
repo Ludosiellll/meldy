@@ -1492,7 +1492,8 @@
   content: '';
   position: absolute;
   top: -7px;
-  right: 40px;
+  /* The arrow's middle under the button's (tourPlace.ts). */
+  right: calc(var(--st-arrow, 47px) - 7px);
   width: 14px;
   height: 14px;
   border-radius: 3px;
@@ -1506,10 +1507,14 @@
 .st-tour-text { margin: 6px 0 0; font-size: 15px; line-height: 1.45; opacity: 0.88; text-wrap: pretty; }
 .st-tour-acts { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .st-tour .st-pill-dark { background: var(--sf-canvas); color: var(--sf-ink); }
-.st-tour .sf-link { min-height: 40px; color: inherit; opacity: 0.8; }
+/* The page's muted ink is dark: «Пропустить» could not be read on the dark card. */
+.st-tour .sf-link[data-muted], .st-tour .sf-link[data-muted]:hover { min-height: 40px; color: inherit; opacity: 0.8; }
 .st-tour-dots { display: flex; gap: 5px; margin-left: auto; }
 .st-tour-dots > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.3; }
 .st-tour-dots > span[data-on] { opacity: 1; }
+/* Over the column of blocks the card is as narrow as the column: its counter in words is enough. */
+.st-tour[data-side='column'] .st-tour-acts { flex-wrap: wrap; gap: 4px 14px; }
+.st-tour[data-side='column'] .st-tour-dots { display: none; }
 /* One counter: the tour's («1 из 4»), not the clip's own («2/5») as well. */
 .st-tour-clip .sc-count { display: none; }
 
