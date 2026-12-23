@@ -212,7 +212,7 @@ describe('a linked Telegram', () => {
     mocks.startTarget.mockReturnValue({ href: `/exams/${EXAM}/ticket`, label: 'Ответить вслух' });
     renderAt(`/tg?c=${EXAM}`);
     await waitFor(() => expect(mocks.startTarget).toHaveBeenCalled());
-    expect(where()).toBe('/dashboard');
+    await waitFor(() => expect(where()).toBe('/dashboard'));
   });
 
   it('an exam that is not the student\'s (no data) stays on «Сегодня»', async () => {

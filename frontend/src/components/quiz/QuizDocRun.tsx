@@ -9,8 +9,8 @@ import { Sheet } from '../containers/ui';
 import DocView from '../studio/DocView';
 import { answered, missingRequired, runPlan, type Answer, type Answers } from '../studio/docRun';
 import { RUN } from './copyTake';
-import { FinishSheet, RunBar, RunEnding, TimeStrip, where, whereShort } from './RunParts';
-import { resumeIndex, type AttemptRun } from './useAttempt';
+import { FinishSheet, RefusedNote, RunBar, RunEnding, TimeStrip, where, whereShort } from './RunParts';
+import { isSettled, resumeIndex, type AttemptRun } from './useAttempt';
 import type { GuardView } from './useGuard';
 import '../containers/room.css';
 import './quizTake.css';
@@ -58,6 +58,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
   const layout = page.layout;
   const steps = plan.steps;
   const questions = plan.questions;
+  const numbers = useMemo(() => new Map(questions.map((question) => [question.itemId, question.number])), [questions]);
   const total = questions.length;
   const back = attempt.allow_back;
 
@@ -93,7 +94,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
     for (const [itemId, value] of Object.entries(run.answers)) out[itemId] = docAnswer(value);
     return out;
   }, [run.answers]);
-  const answeredCount = questions.filter((question) => answered(answers[question.itemId])).length;
+  const answeredCount = questions.filter((question) => isSettled(run, question.itemId)).length;
   const place = Math.min(at, steps.length - 1);
   // The first question of the screen goes with each event of the guard (none on «Одна страница»).
   const firstHere = layout === 'one_page' ? null : questions.find((question) => question.step === place)?.number ?? null;
@@ -153,7 +154,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
     setMissing(gaps.map((question) => question.number));
   };
 
-  const unanswered = questions.filter((question) => !answered(answers[question.itemId])).map((question) => question.number);
+  const unanswered = questions.filter((question) => !isSettled(run, question.itemId)).map((question) => question.number);
   // The colour by name too, for the rules that go by it (graphite's dark arrow on its light pill in the dark theme).
   const sheetClass = `qt-accent qt-design${typeof page.theme.accent === 'string' ? ` qt-accent-${page.theme.accent}` : ''}`;
   const canList = back || layout === 'one_page';
@@ -192,6 +193,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
       >
         <TimeStrip run={run} />
       </RunBar>
+      <RefusedNote run={run} numbers={numbers} reachable={(itemId) => back || (questions.find((question) => question.itemId === itemId)?.step ?? -1) >= place} />
       <main className="qt-docmain">
         <DocView
           mode="take"
@@ -218,7 +220,7 @@ export default function QuizDocRun({ run, attempt, token, doc, dark, guard, guar
         <Sheet title={RUN.all} onClose={() => setAllOpen(false)} className={sheetClass} style={tokens}>
           <ul className="ct-cells">
             {questions.map((question) => {
-              const has = answered(answers[question.itemId]);
+              const has = isSettled(run, question.itemId);
               return (
                 <li key={question.blockId}>
                   <button

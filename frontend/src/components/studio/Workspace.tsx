@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
@@ -17,7 +18,7 @@ import {
   type Modifier,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { DRAFT_WORDS, isDraftQuestion } from '../../lib/studio/checker';
+import { hasSampleStem, isDraftQuestion, isSampleKey } from '../../lib/studio/sampleWords';
 import { insertBlock, newBlock, removeBlock } from '../../lib/studio/doc';
 import { pageOfIndex, pageQuestions, pageRanges, pageTitle, type PageRange } from '../../lib/studio/pages';
 import { typingKey } from '../../lib/studio/history';
@@ -29,7 +30,7 @@ import DocView, { type DocEditApi, type EditFrameProps, type EditGapProps } from
 import { ItemPercentsProvider, PercentChip } from './itemPercents';
 import type { DocItem } from './docRun';
 import BlockMenu from './BlockMenu';
-import { STUDIO, type Panel } from './copyStudio';
+import { STUDIO, type Panel, type QuestionType } from './copyStudio';
 import { uiIcon } from './icons';
 import { JUMP_FROM, PageBar, PageFoot, PageFull, type PageInfo } from './PageBar';
 import Palette, { EntryIcon, entryLabel, paletteEntry, type PaletteEntry } from './Palette';
@@ -98,6 +99,17 @@ export function hintFor(block: DocBlock, doc: TestDoc, rows: ReadonlyMap<string,
   return hintOf(block, doc.layout, block.type === 'question' ? rows.get(block.item_id) : undefined, phone);
 }
 
+/** What a question not written yet asks for, by its kind (a choice: its text and its options). */
+const DRAFT_HINTS: Partial<Record<QuestionType, string>> = {
+  short: STUDIO.hints.questionDraftShort,
+  truefalse: STUDIO.hints.questionDraftTrueFalse,
+  number: STUDIO.hints.questionDraftAnswer,
+  order: STUDIO.hints.questionDraftAnswer,
+  match: STUDIO.hints.questionDraftAnswer,
+  cloze: STUDIO.hints.questionDraftAnswer,
+  essay: STUDIO.hints.questionDraftEssay,
+};
+
 /** hintFor from plain values: the block, the page's layout, its question's row (the frame has these). */
 export function hintOf(block: DocBlock, layout: DocLayout, item: DocItem | undefined, phone = false): string {
   switch (block.type) {
@@ -112,7 +124,8 @@ export function hintOf(block: DocBlock, layout: DocLayout, item: DocItem | undef
       if (!row) return STUDIO.gone;
       // Each kind is asked for what it has: a short answer has no options, «верно / неверно» has a statement.
       const kind = typeOf(row);
-      if (isDraftQuestion(row)) return kind === 'short' ? STUDIO.hints.questionDraftShort : kind === 'truefalse' ? STUDIO.hints.questionDraftTrueFalse : STUDIO.hints.questionDraft;
+      if (isSampleKey(row) && !hasSampleStem(row)) return STUDIO.hints.questionSampleKey;
+      if (isDraftQuestion(row)) return DRAFT_HINTS[kind] ?? STUDIO.hints.questionDraft;
       if (row.correct.length === 0 && row.answers.length === 0 && row.kind !== 'essay') return STUDIO.hints.questionNoKey;
       if (block.required && layout === 'one_by_one') return STUDIO.hints.questionRequired;
       return kind === 'short' ? STUDIO.hints.questionShort : STUDIO.hints.question;
@@ -259,9 +272,10 @@ const CanvasFrame = memo(function CanvasFrame({ block, index, count, number, ite
     node.current.el = el;
     node.current.drag?.(el);
   }, []);
-  const yesRef = useRef<HTMLButtonElement>(null);
+  // The question «Удалить?» opens on the answer that keeps the block: the next key pressed deletes nothing.
+  const noRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (confirm !== null) yesRef.current?.focus();
+    if (confirm !== null) noRef.current?.focus();
   }, [confirm]);
   const name = block.type === 'question' ? STUDIO.questionNo(number) : STUDIO.types[block.type];
   const hint = selected ? hintOf(block, layout, item, phone) : null;
@@ -296,13 +310,24 @@ const CanvasFrame = memo(function CanvasFrame({ block, index, count, number, ite
       <BlockBar id={id} type={block.type} node={node} name={name} index={index} count={count} acts={selected || hovered} selected={selected} />
       {children}
       {confirm !== null ? (
-        <div className="st-confirm" role="alertdialog" aria-label={STUDIO.removeQuestion(confirm)} onClick={(event) => event.stopPropagation()}>
+        <div
+          className="st-confirm"
+          role="alertdialog"
+          aria-label={STUDIO.removeQuestion(confirm)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            a.confirm(id, false);
+          }}
+        >
           <p>{STUDIO.removeQuestion(confirm)}</p>
           <p className="st-confirm-acts">
-            <button ref={yesRef} type="button" className="st-confirm-yes" onClick={() => a.confirm(id, true)}>
+            <button type="button" className="st-confirm-yes" onClick={() => a.confirm(id, true)}>
               {STUDIO.removeYes}
             </button>
-            <button type="button" className="sf-link" data-muted="" onClick={() => a.confirm(id, false)}>
+            <button ref={noRef} type="button" className="sf-link" data-muted="" onClick={() => a.confirm(id, false)}>
               {STUDIO.removeNo}
             </button>
           </p>
@@ -957,9 +982,11 @@ export default function Workspace({
       if (replace) studio.change((current) => removeBlock(current, replace));
       onSelect(block.id);
       onPanel('block');
-      focusBlock(block.id);
       revealNew(block.id);
       if (phone) onSideOpen(true);
+      // The question is typed next; a touch screen is not given a keyboard it did not ask for.
+      if (canHover()) store.set({ write: block.id, fresh: block.id });
+      else focusBlock(block.id);
       return;
     }
     let block: DocBlock | null;
@@ -1022,17 +1049,20 @@ export default function Workspace({
   const startEditing = (block: DocBlock) => {
     const field = MAIN_FIELD[block.type];
     if (field) setEditingKey(`${block.id}:${field}`);
-    else if (block.type === 'question') {
+    else if (block.type === 'question') writeQuestion(block.id);
+  };
+  /**
+   * The cursor in the question's text, before this key's own work is done: the letter pressed lands there. Only for the
+   * chosen question — with another one's changes not saved yet its settings still stand there.
+   */
+  const writeQuestion = (id: string) => {
+    if (selectedNow() !== id) return;
+    store.set({ write: id });
+    if (store.get().write === null) return;
+    flushSync(() => {
       onPanel('block');
       if (phone) onSideOpen(true);
-      window.setTimeout(() => {
-        const stem = document.querySelector<HTMLTextAreaElement | HTMLInputElement>('.st-side .qe-stem, .st-sheet .qe-stem');
-        if (!stem) return;
-        stem.focus();
-        // The palette's words of a new question are taken whole, as a new block's: typing replaces them.
-        if (stem.value === DRAFT_WORDS.stem || stem.value === DRAFT_WORDS.statement) stem.setSelectionRange?.(0, stem.value.length);
-      }, 0);
-    }
+    });
   };
 
   const onKey = (blockId: string, event: KeyboardEvent<HTMLDivElement>) => {
@@ -1047,6 +1077,9 @@ export default function Workspace({
     } else if (mod && !event.altKey && (event.key.toLowerCase() === 'd' || event.key.toLowerCase() === 'в')) {
       event.preventDefault();
       void copy(block.id);
+    } else if (block.type === 'question' && !mod && (event.key === ' ' || event.key === 'Backspace')) {
+      // Keys of somebody typing: they neither turn the page nor ask to delete the question.
+      event.preventDefault();
     } else if (!mod && !event.altKey && (event.key === 'Delete' || event.key === 'Backspace')) {
       event.preventDefault();
       askRemove(block);
@@ -1062,7 +1095,7 @@ export default function Workspace({
     } else if (event.key === 'Escape' && store.get().confirm) {
       event.preventDefault();
       setConfirm(null);
-    }
+    } else if (block.type === 'question' && !mod && !event.altKey && event.key.length === 1) writeQuestion(block.id);
   };
 
   // ─────────────────────────── dragging ───────────────────────────

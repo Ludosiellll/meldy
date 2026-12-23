@@ -5,6 +5,7 @@ import { isPictureWord, type TestItem } from '../../types/container';
 import { KEYS, letter, QUEUE } from '../containers/copyImport';
 import ItemPictures, { storedPictures, type PictureSource } from '../containers/ItemPictures';
 import { leadingSpaces, stemParts } from '../containers/stemCode';
+import { isSampleKey } from '../../lib/studio/sampleWords';
 import { isKeyed, typeOf } from './buildModel';
 import { BUILD } from './copyTest';
 
@@ -123,9 +124,7 @@ export default function BuildCard({ item, number, first, last, busy, locked, sho
               ))}
             </ul>
           </div>
-        ) : (
-          <p className="tb-warn">{BUILD.noKey}</p>
-        )
+        ) : null
       ) : (
         <ol className="tb-options">
           {item.options.map((option, index) => {
@@ -148,7 +147,7 @@ export default function BuildCard({ item, number, first, last, busy, locked, sho
           })}
         </ol>
       )}
-      {item.kind !== 'short' && item.kind !== 'essay' && !keyed ? <p className="tb-warn">{BUILD.noKey}</p> : null}
+      {item.kind !== 'essay' && !keyed ? <p className="tb-warn">{isSampleKey(item) ? BUILD.sampleKey : BUILD.noKey}</p> : null}
 
       {explanation ? (
         <div className="tb-expl">

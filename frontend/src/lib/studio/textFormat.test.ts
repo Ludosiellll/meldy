@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PICTURE_STEM, type TestItem } from '../../types/container';
 import type { DocBlock, TestDoc } from '../../types/testDoc';
 import { draftOf, draftProblems } from '../../components/containers/keys/editorModel';
+import { draftInput } from '../../components/studio/newQuestion';
 import { itemFromInput } from '../../components/test/buildModel';
 import { bindRefs, emptyDoc, newId, normalizeDoc, questionIds, type RandomFill } from './doc';
 import { fromText, TEXT_SYNTAX, toText } from './textFormat';
@@ -240,6 +241,17 @@ describe('fromText makes the fewest changes', () => {
       { id: 'q1', patch: { explanation: 'Два и два — четыре.\n\nПосчитайте.' } },
       { id: 'q3', patch: { answers: ['Москва', 'Moscow', 'город Москва'] } },
     ]);
+  });
+
+  it('a new short answer’s «ответ» left as it was stays a sample; another word is the answer', () => {
+    const sample = row('q8', { ...itemFromInput({ ...draftInput('short', 'r'), file_no: '8' }, 'q8', 8, 's', 'c'), stem: 'Новый вопрос' });
+    const page: TestDoc = { ...emptyDoc('Тест'), blocks: [q(sample)] };
+    const words = toText(page, [sample]);
+    const again = (edited: string) => fromText(edited, page, [sample], { random: seeded(3), importId: 'imp' });
+    const written = again(words.replace('Новый вопрос', 'Столица Беларуси?'));
+    expect(written.updates).toEqual([{ id: 'q8', patch: { stem: 'Столица Беларуси?' } }]);
+    expect(written.problems).toEqual([]);
+    expect(again(words.replace('= ответ', '= Минск')).updates).toEqual([{ id: 'q8', patch: { answers: ['Минск'] } }]);
   });
 
   it('the editor tidying is left out: only what the author changed', () => {

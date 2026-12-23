@@ -27,6 +27,7 @@ import type { TextResult } from '../../lib/studio/textFormat';
 import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../types/container';
 import { DOC_MAX_BLOCKS, DOC_PAGE_BLOCKS, type DocBlock, type DocBlockType, type TestDoc } from '../../types/testDoc';
 import { errorText } from '../containers/copyImport';
+import { patchedRow } from '../containers/keys/editorModel';
 import { copyInput, itemFromInput, numbered } from '../test/buildModel';
 import type { Build } from '../test/useBuild';
 import { STUDIO, type QuestionType } from './copyStudio';
@@ -110,21 +111,12 @@ function ordered(items: readonly TestItem[], subjectOrder: readonly string[]): T
   return [...items].sort((a, b) => (rank.get(a.subject_id) ?? 99) - (rank.get(b.subject_id) ?? 99) || a.position - b.position);
 }
 
-/** The local copy of a row after container_item_update (as the constructor keeps it). */
-export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
-  const local: Partial<TestItem> = { rev };
-  if (patch.stem !== undefined) local.stem = patch.stem;
-  if (patch.options !== undefined) local.options = patch.options;
-  if (patch.correct !== undefined) local.correct = patch.correct;
-  if (patch.answers !== undefined) local.answers = patch.answers;
-  if (patch.kind !== undefined) local.kind = patch.kind;
-  if (patch.code !== undefined) local.code = patch.code;
-  if (patch.keep_order !== undefined) local.keep_order = patch.keep_order;
-  if (patch.images !== undefined) local.images = patch.images;
-  if (patch.explanation !== undefined) local.explanation = patch.explanation;
-  if (patch.correct !== undefined || patch.answers !== undefined) local.key_source = 'manual';
-  return local;
-}
+/**
+ * An essay's lecture may be deleted after the question was written, and the database then refuses a copy that names it.
+ * The question comes without its lectures rather than not at all (the author is told).
+ */
+const lectureGone = (error: unknown, input: ItemInput) => input.material_ids !== undefined && (refusedRule(error) ?? '').endsWith('material_ids');
+const withoutLectures = ({ material_ids: _gone, ...input }: ItemInput): ItemInput => input;
 
 export interface Studio {
   phase: 'loading' | 'ready' | 'error' | 'gone';
@@ -362,16 +354,21 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       if (!kept) continue;
       const old = block.item_id;
       pending.current.add(old);
-      const input = copyInput(kept, kept.file_no, `undo:${newId()}`);
-      addItems(kept.subject_id, [input])
-        .then((batches) => {
-          const row = batches.flatMap((batch) => batch.items).find((entry) => entry.ref === input.ref);
-          if (!row) throw new Error('');
-          const item = itemFromInput(input, row.id, row.position, kept.subject_id, containerId);
-          snapshots.current.delete(old);
-          seen.current.add(row.id);
-          addLocal([item]);
-          step({ type: 'remap', map: [{ ref: old, id: row.id }] });
+      const copy = copyInput(kept, kept.file_no, `undo:${newId()}`);
+      const bring = async (input: ItemInput) => {
+        const batches = await addItems(kept.subject_id, [input]);
+        const row = batches.flatMap((batch) => batch.items).find((entry) => entry.ref === input.ref);
+        if (!row) throw new Error('');
+        snapshots.current.delete(old);
+        seen.current.add(row.id);
+        addLocal([itemFromInput(input, row.id, row.position, kept.subject_id, containerId)]);
+        step({ type: 'remap', map: [{ ref: old, id: row.id }] });
+      };
+      bring(copy)
+        .catch(async (error) => {
+          if (!lectureGone(error, copy)) throw error;
+          await bring(withoutLectures(copy));
+          say(STUDIO.lecturesDropped);
         })
         .catch(() => say(STUDIO.rowFailed))
         .finally(() => pending.current.delete(old));
@@ -660,7 +657,12 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       setBusy(blockId);
       try {
         const input = copyInput(item, '', `copy:${newId()}`);
-        const made = await addRows([input], item.subject_id);
+        let done: string = STUDIO.copied;
+        const made = await addRows([input], item.subject_id).catch((error) => {
+          if (!lectureGone(error, input)) throw error;
+          done = STUDIO.lecturesDropped;
+          return addRows([withoutLectures(input)], item.subject_id);
+        });
         const row = made.get(input.ref);
         if (!row) return null;
         const copy: DocBlock = { ...newBlock('question', row.id), points: block.points, required: block.required };
@@ -668,7 +670,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
           const at = current.blocks.findIndex((entry) => entry.id === blockId);
           return insertBlock(current, copy, at < 0 ? current.blocks.length : at + 1);
         });
-        say(STUDIO.copied);
+        say(done);
         return copy;
       } catch (error) {
         say(errorText(error));

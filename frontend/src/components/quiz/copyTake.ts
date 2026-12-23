@@ -118,6 +118,16 @@ export const RUN = {
   saved: 'Сохранено',
   offline: 'Нет связи. Ответы сохранятся, когда связь вернётся',
   failing: 'Ответы пока не сохранились. Пробуем ещё раз',
+  /** An answer the server did not take: the author changed the question during the attempt. `again` — it can still be answered. */
+  refusedChanged: (numbers: number[], again: boolean): string =>
+    numbers.length > 1
+      ? `Ответы на вопросы ${listed(numbers)} не приняты: автор изменил эти вопросы.${again ? ' Обновите страницу и ответьте на них ещё раз.' : ''}`
+      : `Ответ на вопрос ${listed(numbers)} не принят: автор изменил этот вопрос.${again ? ' Обновите страницу и ответьте на него ещё раз.' : ''}`,
+  /** …or deleted it: it is not in the score at all. */
+  refusedGone: (numbers: number[]): string =>
+    numbers.length > 1 ? `Вопросы ${listed(numbers)} автор удалил. На результат они не влияют.` : `Вопрос ${listed(numbers)} автор удалил. На результат он не влияет.`,
+  refresh: 'Обновить страницу',
+  refusedSeen: 'Понятно',
   resumed: (pos: number, total: number, left: string | null) =>
     glue(left ? `Продолжаем с вопроса ${pos} из ${total}. Осталось ${left}.` : `Продолжаем с вопроса ${pos} из ${total}.`),
   /** The same with the top line's words («Страница 2 из 3», «Отвечено 4 из 6»). */
@@ -145,6 +155,11 @@ export const RUN = {
   guardEnd: (count: number) => glue(`Вы уходили со страницы ${count} ${times(count)}. Попытка завершена, сдаём ответы…`),
 } as const;
 
+/** «3», «3 и 5», «3, 5 и 8»: the numbers of questions in a sentence. */
+function listed(numbers: number[]): string {
+  const last = numbers[numbers.length - 1];
+  return glue(numbers.length > 1 ? `${numbers.slice(0, -1).join(', ')} и ${last}` : String(last));
+}
 /** «1 раз», «2 раза», «5 раз». */
 const times = (n: number) => plural(n, 'раз', 'раза', 'раз');
 /** «через 2 ухода» */

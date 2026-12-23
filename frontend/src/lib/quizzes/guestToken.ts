@@ -40,6 +40,17 @@ export function guestToken(code: string): string | null {
   return kept && TOKEN_RE.test(kept) ? kept : null;
 }
 
+/** The token is still this device's after the page is loaded again: it came from the storage, or was written there. */
+export function survivesReload(token: string): boolean {
+  const key = [...memory].find(([, value]) => value === token)?.[0];
+  if (key === undefined) return true;
+  try {
+    return storage()?.getItem(key) === token;
+  } catch {
+    return false;
+  }
+}
+
 /** The device's token for the quiz, made and kept the first time. */
 export function ensureGuestToken(code: string, random?: (bytes: Uint8Array) => Uint8Array): string {
   const present = guestToken(code);
