@@ -6,8 +6,11 @@ import type { MoveKind } from './protocol';
 
 export type WorldId = 'arena' | 'track' | 'snow';
 
-/** The release's word: 0 — the arena only, 1 — the track and the snow too. Flip it together with their scenes. */
-export const WORLDS = 0;
+/**
+ * The release’s word: 0 — the arena only, 1 — the track and the snow too. The order of the switches: this one, then the
+ * migration 20261223090000, then ROUND_KIND_PICK (lib/live/types.ts), then NEW_GAMES_READY (the page «Игры» and the landing).
+ */
+export const WORLDS = 1;
 
 let version: number = WORLDS;
 
