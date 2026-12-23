@@ -111,7 +111,7 @@ export interface RoomStats {
 
 export type BossKind = 'clock' | 'skeleton';
 /**
- * What a movement round is: «Встань на ответ», «Убеги от Дедлайна», «Полоса препятствий», «Снежки» (docs/live/MOVE.md §7).
+ * What a movement round is: «Встань на ответ», «Убеги от Дедлайна», «Полоса препятствий», «Снежки» (docs/live/MOVE.md §9).
  */
 export type MoveKind = 'stand' | 'chase' | 'track' | 'snow';
 export type StandPhase = 'lobby' | 'countdown' | 'open' | 'reveal' | 'leaderboard' | 'podium' | 'ended';

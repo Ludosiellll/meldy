@@ -47,7 +47,7 @@ battle. The room follows the database; it never moves the state itself, except b
 | `lobby` | `lobby` | players join (`live_join`), connect the socket, run around freely |
 | `countdown` (3 s) | `countdown` | the question, its options and the live zones are shown; running allowed |
 | `open` (`time_s`) | `open` | run to an answer; the last 3 s the alarm shakes (client side) |
-| → closed by the room | `reveal` | the stomp, the floor drops, results; the floor returns after 4 s |
+| → closed by the room | `reveal` | the stomp, the floor drops, results; the floor returns after 3.4 s |
 | `leaderboard` | `leaderboard` | top five |
 | `podium` | `podium` | top five (the first three on the podium), class accuracy, own place |
 | `ended` | `ended` | the room closes the sockets with 4410 one second later |
@@ -85,7 +85,7 @@ The map comes in the `welcome` (`MOVE.md` §4, unchanged format). Units: 1600 ×
   Б 18–24 / 1–4, В 1–7 / 7–10, Г 18–24 / 7–10, Д 9–16 / 1–3, Е 9–16 / 8–10. At the stomp every tile outside the right zone drops (corridors too).
 - The boss is not an entity (no snapshot entry): it stands on the stage and acts from the phase and the clock.
 - Snapshot flags gain `F_GHOST = 1 << 5` (bits 5–7 belong to the mode; a mixed room uses bit 6 for the battle's ice,
-  `F_ICE`, MODE_MIXED.md; a room has one mode, so mode B may reuse 6–7).
+  `F_ICE`, MODE_MIXED.md; «Снежки» uses bit 7 for the throw, MODE_SNOW.md).
 
 ## 4. Messages
 
@@ -98,8 +98,12 @@ seven per question per socket, each under 2 KB. Times are **room ms**: the snaps
 ```jsonc
 {"t": "stand", "k": "hello", "v": 1, "boss": "clock", "q_count": 6, "time_s": 15, "speed": true,
  "stage": [800, 520, 80], "floor": {"x": 20, "y": 160, "tile": 60, "cols": 26, "rows": 12},
- "letters": ["А", "Б", "В", "Г"], "alarm_ms": 3000, "fall_ms": 900, "floor_ms": 4000}
+ "letters": ["А", "Б", "В", "Г", "Д", "Е"], "alarm_ms": 3000, "fall_ms": 900, "floor_ms": 3400,
+ "kinds": ["stand", "track", "snow", "chase"]}       // the kinds this game can come to (MOVE.md §9)
 ```
+
+`floor_ms` is the arena's hold. A round in another place holds longer, so a screen takes the moment of the return from
+`res.back_at`, never from `res.at + floor_ms`.
 
 ### 4.2 `state` — the whole picture, after `hello` and on every change
 
@@ -116,10 +120,12 @@ seven per question per socket, each under 2 KB. Times are **room ms**: the snaps
    "fastest": {"id": 12, "pts": 980, "ms": 1450} | null,  // the alive one who got onto the right zone first
    "fell": [3, 9, 31],                                // characters that fall at this stomp
    "back": [5, 7],                                    // characters that come back to life when the floor returns
-   "at": 96620, "back_at": 100620,                    // room ms of the stomp and of the floor's return
+   "at": 96620, "back_at": 100020,                    // room ms of the stomp and of the floor's return
    "pts": [[12, 980], [5, 380]] },                    // HOST ONLY: every point scorer
  "top": null | [{"id": 12 | null, "name": "Дима", "look": {…}, "pts": 2450, "move": 1}],  // leaderboard, podium (5)
- "acc": null | 69}                                    // podium: right answers in % of all asked
+ "acc": null | 69,                                    // podium: right answers in % of all asked
+ "chase": false, "caught": 0,                         // the hunt (MODE_RUN.md)
+ "kind": "stand"}                                     // the round's kind (MOVE.md §9); absent in the lobby
 ```
 
 - A client animates by **transitions**: `open` → `reveal` plays the stomp and the fall of `res.fell`; `floor`
@@ -144,7 +150,7 @@ did not count (§6). `place`/`of` are among players not kicked.
 
 - Host: `{"t": "cmd", "op": "sync"}` after every `live_next`, `live_kick`, `live_end`. Other host commands as in
   `MOVE.md`; `map` and `npc` are refused in a stand room (`{"t": "err", "code": "op"}`): the arena is the mode's.
-- Phones send nothing new: only the joystick (binary) and pings.
+- Phones send nothing new: only the joystick and presses (binary) and pings.
 
 ## 5. One question, step by step (room ms; T = `time_s` × 1000)
 
@@ -157,7 +163,7 @@ did not count (§6). `place`/`of` are among players not kicked.
 | `closes` | phones stop moving: `MoveClient` sends a still stick from its own `closes` on; the boss jumps |
 | `closes + 250` | the room reads every zone (commands sent before zero have arrived), freezes everyone, writes the answers (one call) |
 | + the call (≈ 0.2–0.6 s) | `state` reveal with `res` (`floor: down`), `me` to each phone. Fallen: frozen for `fall_ms`, then they move as ghosts. Alive on the right zone and ghosts on it: frozen until `back_at` |
-| `res.at + 4000` | `state` with `floor: up`; `F_GHOST` cleared for `res.back`; everyone moves |
+| `res.back_at` | `state` with `floor: up`; `F_GHOST` cleared for `res.back`; everyone moves |
 | host `live_next` | `state` leaderboard with `top`; then the next countdown, … |
 | after the last reveal | `live_next` → `state` podium with `top`, `acc`; `me` with the final numbers |
 
@@ -265,8 +271,9 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
 - Per frame: positions straight into the scene in the kit's requestAnimationFrame; the timer's second, the zone counts
   and alive/ghosts are written into their elements only when they change; React renders on the room's `state` (about
   seven a question) and the database's polls.
-- A local whole game: `python backend/scripts/live_stand_local.py --local` (the real room, the database in memory,
-  bots) and `node frontend/scripts/stand-local.mjs open | shots | video | perf | replay` (README in the script).
+- A local whole game: `python backend/scripts/live_stand_local.py --local --kind stand` (the real room, the database in
+  memory, bots; `--auto --record` writes the whole game to a file) and `node frontend/scripts/stand-local.mjs open |
+  shots | video | perf | replay` (README in the script).
 
 The phone (`components/live/stand/phone`): during countdown, open and reveal the projector's game in 3D (the kit;
 KIT_3D.md): the same arena, signs, heroes, boss, stomp and ghosts, seen at the projector's tilt, closer, the camera
@@ -322,7 +329,9 @@ lobby).
    no answers).
 3. The projector and the phone screens.
 
-## 12. Mode B «Убеги от Дедлайна»
+## 12. The other kinds of round
 
-Every second movement round «Дедлайн» leaves its stage and hunts the class (MODE_RUN.md): the same round, zones, write
-and points; `state.chase` and `state.caught` say it, the hunters are the room's NPC entities.
+A question of a full game can also be «Убеги от Дедлайна» (MODE_RUN.md: the same arena, the boss hunts), «Полоса
+препятствий» (MODE_TRACK.md) or «Снежки» (MODE_SNOW.md): `settings.round_kind`, MOVE.md §9. The phases, the write, the
+points, the ghosts and the messages of this file are the same for all four. On the arena of a full game the class goes on
+from where it stands; a round in another place, and the first one back on the arena, begins from a line-up.

@@ -1,5 +1,5 @@
 /**
- * The places a movement round can be played in, and whether this page shows more than the arena (docs/live/MOVE.md §3).
+ * The places a movement round can be played in, and whether this page shows more than the arena (docs/live/MOVE.md §9).
  * The page says it in the socket's hello; the room never sends a class to a place its screens cannot draw.
  */
 import type { MoveKind } from './protocol';
