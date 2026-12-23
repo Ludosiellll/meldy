@@ -90,7 +90,7 @@ alone, at the moment its characters are drawn: 100 ms ago on the projector, 90 m
 - **On a phone** the camera is behind the own character, the letters under the question's card; the gate of the own pen
   sinks so as not to stand before it. Without 3D: `flat.ts`, the course from above, the letters in a row at the top edge.
 - **Less motion:** the projector shows the whole course, then cuts to the gates; nobody turns in the air, no paper.
-- **Cost** with 40 players: 206,000 triangles and 67 draw calls at most, on the 10 s course. What the camera does not see
+- **Cost** with 40 players: 209,582 triangles and 47 draw calls at most in a live game with six answers (budget 210,000 and 100). What the camera does not see
   of the rails and the park is not drawn (`TrackWorld.seen`).
 
 ## 6. Tests
