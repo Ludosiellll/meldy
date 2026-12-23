@@ -404,7 +404,7 @@ export class CrowdPlayer implements Motion {
     if (!seen) return;
     const falling = this.z < -20;
     if (!falling) this.writeBlobs(wx, wz);
-    if (!falling || ghost) crowd.tags.push(this.tag, wx, wy + crowd.tagY, wz, ghost ? TAG_GHOST : this.away ? TAG_AWAY : TAG_LIVING);
+    if (!falling || ghost) crowd.tags.push(this.tag, wx, wy + crowd.tagY, wz, ghost ? TAG_GHOST : this.away ? TAG_AWAY : TAG_LIVING, ghost ? spirit : 1);
     this.writeIce(wx, Math.min(0, this.z / UNITS), wz, falling);
   }
 
