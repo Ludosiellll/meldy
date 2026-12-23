@@ -16,7 +16,8 @@
  *                                                     on the video's clock (scripts/sound-render.mjs soundtrack);
  *                                                     FPS=25, START_MS / END_MS (a stretch of the recording),
  *                                                     TITLE and JOIN_URL (what the lobby shows), CRF=21,
- *                                                     PRESET=veryfast, JPEG_Q=90 (a film's master: 14, slow, 96)
+ *                                                     PRESET=veryfast, JPEG_Q=90 (a film's master: 14, slow, 96),
+ *                                                     HIDE=<css> (what a film leaves out: the footer's buttons)
  *
  * It starts backend/scripts/live_stand_local.py (the room with the database in memory and the bots; MELDY_PY names
  * the Python with the backend's packages), then Vite with VITE_SUPABASE_URL pointing at it and /api proxied with
@@ -94,11 +95,11 @@ async function startVite(worlds) {
     plugins: [allWorlds(worlds)],
     server: {
       host: '127.0.0.1',
-      port: 3000,
+      port: Number(env('VPORT', 3000)),
       strictPort: false,
       proxy: { '/api': { target: `http://127.0.0.1:${PORT}`, ws: true } },
       // node_modules may be a link to another checkout
-      fs: { allow: [root, realpathSync(join(root, 'node_modules'))] },
+      fs: { allow: [root, realpathSync(join(root, 'node_modules')), dirname(realpathSync(join(root, 'node_modules', 'vite')))] },
       // a long recording must not be reloaded by an edit meanwhile
       hmr: env('HMR', '') === '1',
       watch: env('HMR', '') === '1' ? {} : { ignored: ['**/*'] },
@@ -367,9 +368,9 @@ async function replay(recPath, dir, W, H) {
       await sleep(300);
     }
     console.log('the projector draws; recording');
-    await page.addStyleTag({ content: '[class*="tsqd"]{display:none!important}' });
+    await page.addStyleTag({ content: '[class*="tsqd"]{display:none!important}' + env('HIDE', '') });
     const now = await page.evaluate(() => Date.now());
-    await page.clock.pauseAt(now + 200);
+    await page.clock.pauseAt(now + 2000);
     const cdp = await context.newCDPSession(page);
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: Number(env('CSS_RATE', 0.12)) });

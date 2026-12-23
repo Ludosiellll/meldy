@@ -60,7 +60,7 @@ async function startVite(worlds) {
       strictPort: false,
       hmr: false,
       watch: { ignored: ['**/*'] },
-      fs: { allow: [root, realpathSync(join(root, 'node_modules'))] },
+      fs: { allow: [root, realpathSync(join(root, 'node_modules')), dirname(realpathSync(join(root, 'node_modules', 'vite')))] },
     },
   });
   await server.listen();
@@ -313,7 +313,7 @@ async function open(rec, W, H) {
       await page.screenshot({ path: join(tmpdir(), 'phone-local.png') });
       throw new Error(`the arena did not come: ${join(tmpdir(), 'phone-local.png')}`);
     }
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
     const cdp = await context.newCDPSession(page);
     // the page's CSS animations run on the real clock: slowed towards the pace of the frames
     await cdp.send('Animation.enable');
