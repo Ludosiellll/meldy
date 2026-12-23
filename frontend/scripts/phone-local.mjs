@@ -6,8 +6,8 @@
  *                                 a recorded game (live_stand_local.py --auto --record) as one of its players sees it,
  *                                 frame by frame on a stopped clock: <dir>/f000.jpg…, and what was felt (vibrations)
  *   node scripts/phone-local.mjs perf <game.json> - [W H]
- *                                 the same stretch, measured: JavaScript and the whole of a frame (ms), draw calls,
- *                                 triangles, WebGL contexts
+ *                                 the same stretch, measured: the page's processor time for a frame, JavaScript and
+ *                                 the whole of a frame by the clock (ms), draw calls, triangles, WebGL contexts
  *
  * Env: ID=1 (the entity of the player to be), START_MS / END_MS (a stretch of the recording), FPS=30, VIEW=3d|light|2d
  * (the device's pin, phone/arena.ts), DSF=2 (pixels a point), SCHEME=light|dark, MOTION=reduce, SHOT=x,y,w,h (a part of
@@ -351,6 +351,13 @@ function acting(page, cdp) {
   };
 }
 
+/** The page's own processor time so far (since `from`), ms: other programs on the machine do not add to it. */
+async function spent(cdp, from = 0) {
+  await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  return metrics.find((m) => m.name === 'TaskDuration').value * 1000 - from;
+}
+
 async function run(what, recPath, dir, W, H) {
   const rec = JSON.parse(readFileSync(recPath, 'utf8'));
   const { page, cdp, stop } = await open(rec, W, H);
@@ -363,7 +370,8 @@ async function run(what, recPath, dir, W, H) {
     // a second at the page's own frames first, so that what follows is a running game
     if (start > 1500) await page.clock.fastForward(start - 1000);
     await page.clock.runFor(Math.min(start, 1000));
-    if (what === 'perf') await page.evaluate(() => window.__lab.start());
+    const before = what === 'perf' ? await spent(cdp) : null;
+    if (before !== null) await page.evaluate(() => window.__lab.start());
     else mkdirSync(dir, { recursive: true });
     const clip = env('SHOT', '') ? Object.fromEntries(env('SHOT').split(',').map((v, i) => [['x', 'y', 'width', 'height'][i], Number(v)])) : undefined;
     let dropped = false;
@@ -377,6 +385,7 @@ async function run(what, recPath, dir, W, H) {
       await page.clock.runFor(step);
       if (what === 'frames') await page.screenshot({ path: join(dir, `f${String(f).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 88, clip });
     }
+    const used = before !== null ? await spent(cdp, before) : 0;
     const lab = await page.evaluate(() => {
       const { felt, contexts, calls, triangles, js, whole } = window.__lab;
       return { felt, contexts, calls, triangles, js, whole };
@@ -386,7 +395,7 @@ async function run(what, recPath, dir, W, H) {
       return { p25: +s[Math.floor(s.length * 0.25)]?.toFixed(2), p50: +s[Math.floor(s.length * 0.5)]?.toFixed(2), p95: +s[Math.floor(s.length * 0.95)]?.toFixed(2) };
     };
     const n = lab.js.length;
-    const out = what === 'perf' ? { frames: n, js: of(lab.js), whole: of(lab.whole), calls: Math.round(lab.calls / n), triangles: Math.round(lab.triangles / n), contexts: lab.contexts } : { frames: f, felt: lab.felt, contexts: lab.contexts };
+    const out = what === 'perf' ? { frames: n, cpu: +(used / n).toFixed(2), js: of(lab.js), whole: of(lab.whole), calls: Math.round(lab.calls / n), triangles: Math.round(lab.triangles / n), contexts: lab.contexts } : { frames: f, felt: lab.felt, contexts: lab.contexts };
     console.log(JSON.stringify(out));
     if (what === 'frames') writeFileSync(join(dir, 'told.json'), JSON.stringify(out));
   } finally {
