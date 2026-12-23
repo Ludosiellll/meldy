@@ -3,9 +3,8 @@ import type { DocBlock, TestDoc } from '../../types/testDoc';
 import type { TestItem } from '../../types/container';
 import { item } from '../../components/containers/testkit/fixtures';
 import { EVERY_KIND } from '../../components/containers/testkit/kinds';
-import { draftOf, draftProblems, keyMissing, patchOf } from '../../components/containers/keys/editorModel';
+import { draftChanged, draftFor, draftOf, draftProblems, keyMissing, patchedRow, patchOf, type Draft } from '../../components/containers/keys/editorModel';
 import { draftInput } from '../../components/studio/newQuestion';
-import { patchedRow } from '../../components/studio/useStudio';
 import { isKeyed, itemFromInput } from '../../components/test/buildModel';
 import type { QuestionType } from '../../components/studio/copyStudio';
 import { checkTest } from './checker';
@@ -123,6 +122,29 @@ describe('the editor of a sample', () => {
     expect(isKeyed(saved(number, patch as NonNullable<typeof patch>))).toBe(true);
     const short = { ...fresh('short'), stem: 'Что ждут после вопроса?' };
     expect(patchOf(short, { ...draftOf(short), forms: DRAFT_WORDS.form })).toEqual({ answers: [DRAFT_WORDS.form] });
+  });
+
+  // The studio keeps the editor open after a save: the draft goes on, with the row as the save left it.
+  it.each([
+    ['short', { stem: 'Столица Беларуси?', forms: 'Минск' }, { forms: '' }, 'forms'],
+    ['number', { stem: 'Сколько рёбер у куба?', numbers: '12' }, { numbers: '' }, 'numbers'],
+    ['cloze', { stem: 'Медь плавится при ___', gaps: ['1085 °C'] }, { gaps: [''] }, 'gap_forms'],
+  ] as const)('%s: with its first answer saved nothing is left to send, and the answer wiped is a change that needs one', (type, typed, wiped, problem) => {
+    const row = fresh(type);
+    const draft = { ...draftOf(row), ...typed } as Draft;
+    const now = saved(row, patchOf(row, draft) as NonNullable<ReturnType<typeof patchOf>>);
+    const kept = draftFor(now, draft);
+    expect(patchOf(now, draft)).toBeNull();
+    expect(draftChanged(now, draft)).toBe(false);
+    expect(draftProblems({ ...kept, ...wiped } as Draft)).toEqual([problem]);
+    expect(draftChanged(now, { ...draft, ...wiped } as Draft)).toBe(true);
+  });
+
+  it('the sample’s own word saved under the sample’s own text: nothing is left to send either', () => {
+    const row = fresh('number');
+    const draft = { ...draftOf(row), numbers: '0' };
+    const now = saved(row, patchOf(row, draft) as NonNullable<ReturnType<typeof patchOf>>);
+    expect(patchOf(now, draft)).toBeNull();
   });
 
   it('a question from before gets its own text: the sample beside it stays a sample', () => {

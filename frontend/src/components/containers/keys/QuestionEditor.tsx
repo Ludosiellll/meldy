@@ -6,6 +6,7 @@ import ItemPictures, { type PictureSource } from '../ItemPictures';
 import {
   appendOption,
   draftChanged,
+  draftFor,
   draftOf,
   draftProblems,
   emptyDraft,
@@ -205,8 +206,9 @@ function isDraftLike(value: unknown): value is Draft {
 
 function factsReader(item: TestItem | null, group: boolean): ReadFacts {
   let last: { draft: Draft; facts: Facts } | null = null;
-  return (draft) => {
-    if (last && last.draft === draft) return last.facts;
+  return (held) => {
+    if (last && last.draft === held) return last.facts;
+    const draft = draftFor(item, held);
     const patch = item ? patchOf(item, draft) : null;
     const facts: Facts = {
       problems: draftProblems(draft),
@@ -218,7 +220,7 @@ function factsReader(item: TestItem | null, group: boolean): ReadFacts {
       explained: explanationText(draft).length,
       noKey: keyMissing(draft) ? 'answer' : !draft.kind && !draft.short && draft.correct.length === 0 && draft.options.length >= 2 ? 'tick' : '',
     };
-    last = { draft, facts };
+    last = { draft: held, facts };
     return facts;
   };
 }

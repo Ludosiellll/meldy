@@ -298,4 +298,27 @@ describe('the answer of a new question', () => {
     expect(number()).toHaveValue('0');
     expect(within(last()).queryByText(STUDIO.hints.questionSampleKey)).toBeNull();
   });
+
+  it.each([
+    ['short', EDITOR.forms, 'Столица Беларуси?', 'Минск'],
+    ['number', 'Верное число', 'Сколько рёбер у куба?', '12'],
+    ['cloze', 'Пропуск 1: верные ответы', 'Медь плавится при', '1085 °C'],
+  ] as const)('%s: its first answer saved, the question is saved: nothing goes twice, another block opens at once', async (type, label, text, answer) => {
+    const user = userEvent.setup();
+    await openStudio();
+    await user.click(within(screen.getByRole('complementary', { name: STUDIO.palette })).getByRole('button', { name: STUDIO.qtypes[type] }));
+    await waitFor(() => expect(stem()).toHaveFocus());
+    await user.keyboard(text);
+    const field = () => within(side()).getByLabelText(label);
+    await user.type(field(), answer);
+    const save = () => within(side()).getByRole('button', { name: 'Сохранить' });
+    await user.click(save());
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ answers: [answer] })));
+    await within(side()).findByText(STUDIO.editorSaved);
+    expect(save()).toBeDisabled();
+    expect(document.querySelector('.st-bar')?.textContent).not.toMatch(/не сохран/i);
+    await user.click(block('qblock000001'));
+    expect(stem()).toHaveValue(Q1.stem);
+    expect(api.updateItem).toHaveBeenCalledTimes(1);
+  });
 });

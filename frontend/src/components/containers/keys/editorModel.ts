@@ -1,4 +1,4 @@
-import { EXPLANATION_MAX, isPictureWord, ITEM_POINTS_MAX, PICTURE_STEM, pictureOption, type ItemImages, type ItemInput, type ItemKind, type ItemPatch, type TestItem } from '../../../types/container';
+import { EXPLANATION_MAX, isPictureWord, ITEM_POINTS_MAX, PARTIAL_KINDS, PICTURE_STEM, pictureOption, type ItemImages, type ItemInput, type ItemKind, type ItemPatch, type TestItem } from '../../../types/container';
 import { letter } from '../copyImport';
 import { answersOfGaps, gapCount, gapForms, GAPS_MAX, GAP_FORMS_MAX, GAP_TEXT_MAX } from '../../../lib/kinds/cloze';
 import { canonicalNumber, canonicalTolerance } from '../../../lib/kinds/number';
@@ -350,6 +350,15 @@ export function optionTexts(draft: Draft): string[] {
 }
 
 /**
+ * The draft beside its question as it is now: an editor kept open after a save (the studio's) goes on with the draft it
+ * had, and once the first answer is saved the question holds no sample any more — the field wiped after that is a change
+ * that needs an answer, as in any other question.
+ */
+export function draftFor(item: TestItem | null, draft: Draft): Draft {
+  return draft.sampleKey && item && !isSampleKey(item) ? { ...draft, sampleKey: false } : draft;
+}
+
+/**
  * The answer has not been given yet: a sample's field is still empty (`sampleKey`). The question can be saved so — the
  * row keeps the palette's word and goes on saying it is one. A text with gaps must still have its one gap: the row holds
  * a word for each.
@@ -494,12 +503,14 @@ function newKindFields(draft: Draft): Pick<ItemInput, 'options' | 'correct' | 'a
 }
 
 /** Only what the draft changed; null when it changed nothing. */
-export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
+export function patchOf(item: TestItem, held: Draft): ItemPatch | null {
+  const draft = draftFor(item, held);
   const patch: ItemPatch = {};
   // The answer not given yet is not touched, and a row from before the palette said 'none' says it from now on: under
-  // the author's own text nothing else would tell the sample from an answer. Any answer typed is sent, the same word too.
+  // the author's own text nothing else would tell the sample from an answer. The first answer typed is sent, the same
+  // word too: the row then says 'manual', and there is nothing more to send.
   const missing = keyMissing(draft);
-  const given = Boolean(draft.sampleKey) && !missing;
+  const given = Boolean(draft.sampleKey) && !missing && item.key_source === 'none';
   const finished = (made: ItemPatch): ItemPatch | null => {
     if (Object.keys(made).length === 0) return null;
     return missing && item.key_source !== 'none' ? { ...made, key_source: 'none' } : made;
@@ -555,6 +566,31 @@ export function patchOf(item: TestItem, draft: Draft): ItemPatch | null {
   const explanation = explanationText(draft);
   if (explanation !== (item.explanation ?? '').trim()) patch.explanation = explanation;
   return finished(patch);
+}
+
+/** The fields a patch and a row hold alike: saved as sent, so kept as sent. */
+const KEPT_AS_SENT = [
+  'stem', 'options', 'correct', 'answers', 'kind', 'file_no', 'topic', 'code', 'keep_order', 'images', 'explanation', 'tolerance', 'unit', 'partial', 'material_ids', 'points',
+] as const satisfies ReadonlyArray<keyof ItemPatch & keyof TestItem>;
+
+/**
+ * The local copy of a row after container_item_update (the studio, «Вопросы и ключи»). It must hold every field the
+ * patch sent: the editor calls a question saved when nothing in its draft differs from this row, so a field left out
+ * keeps it «не сохранён» for ever. A new kind takes away what only the old one had, and a new key becomes the author's
+ * own, as the server does both.
+ */
+export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
+  const local: Partial<TestItem> = { rev };
+  if (patch.kind !== undefined) {
+    if (patch.kind !== 'number') Object.assign(local, { tolerance: null, unit: null });
+    if (!PARTIAL_KINDS.includes(patch.kind)) local.partial = false;
+    if (patch.kind !== 'essay') local.material_ids = [];
+  }
+  for (const field of KEPT_AS_SENT) if (patch[field] !== undefined) Object.assign(local, { [field]: patch[field] });
+  const newKey = patch.correct !== undefined || patch.answers !== undefined || patch.tolerance !== undefined || patch.unit !== undefined;
+  if (patch.key_source !== undefined) local.key_source = patch.key_source;
+  else if (newKey) local.key_source = 'manual';
+  return local;
 }
 
 const normForm = (form: string) => form.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
