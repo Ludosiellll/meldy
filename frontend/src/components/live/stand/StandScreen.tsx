@@ -234,7 +234,10 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
     if (!room || !canvas) return undefined;
     const scene = new StandScene(canvas, room, hud, bossKind, { margins, view: viewKnobs });
     sceneRef.current = scene;
-    scene.start().catch(() => setFailed(true));
+    scene.start().catch((e: unknown) => {
+      console.error('live: the projector 3D did not start', e);
+      setFailed(true);
+    });
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('bench')) {
       const w = window as unknown as { __stand?: StandScene; __standBench?: (n: number) => unknown };
       w.__stand = scene;
