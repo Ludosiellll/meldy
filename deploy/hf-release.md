@@ -4,6 +4,19 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-23 — Release 61.3: the hands in the landing film are redrawn (from the commit of this entry)
+
+- **Why**: the owner, 23.12, about the film: «кривые пальцы очень в анимации».
+- **What**:
+  - Every hand is drawn anew, each pose as its own drawing: the fists of the run, the hand with the pen, the hands on
+    the desk, the hand of the close-up (four fingers), the open hand, the hand round the ball, the hand let down. The
+    last drawing, which stays on the page, had a claw at the hip; now the hand hangs relaxed.
+  - The ball goes in between the fingers and the thumb and leaves an opening hand. The creases behind the knee in the run
+    seen from the ground no longer meet in a star.
+  - 1.8 MB for a computer, 0.98 MB for a phone, as before.
+- **Checks**: hands looked at up close in every third drawing of all seven scenes; the full Vitest run (7608), the type
+  check, the build; the built page in Chrome to the film's end.
+
 ## 2026-12-22 — Release 61.2: the drawn film at the top of the landing (from the commit of this entry)
 
 - **Why**: the owner, 22.12: «Поставить ролик на сайт» (the film in the manner of an animator's key drawings, `deck/genga`).

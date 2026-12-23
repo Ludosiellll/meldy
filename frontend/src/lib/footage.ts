@@ -168,10 +168,10 @@ export const LANDING_EXAM_PHONE: Footage = {
  * The film at the top of the landing (owner, 22.12: «Поставить ролик на сайт»): a drawn film in the manner of an
  * animator's key drawings, 554 drawings at 24 fps, no sound. A student falls asleep over a pile of notes, runs after a
  * yellow dot across the days up to the exam, catches it, and it becomes the dot of «Meldy.». Drawn by code in
- * deck/genga (README there). It plays once and stays on its last drawing. 1799 KB in 20 parts.
+ * deck/genga (README there). It plays once and stays on its last drawing. 1804 KB in 20 parts.
  */
 export const LANDING_FILM_WIDE: Footage = {
-  ...files('landing-film-wide', '5ef21b548b', 20),
+  ...files('landing-film-wide', 'c0cb9e4576', 20),
   width: 1280,
   height: 720,
   duration: 23.08,
@@ -179,9 +179,9 @@ export const LANDING_FILM_WIDE: Footage = {
   backdrop: '#fdfdfd',
 };
 
-/** The same film for a phone, 971 KB in 11 parts. */
+/** The same film for a phone, 978 KB in 11 parts. */
 export const LANDING_FILM_PHONE: Footage = {
-  ...files('landing-film-phone', '008415c343', 11),
+  ...files('landing-film-phone', 'b2f37afddf', 11),
   width: 960,
   height: 540,
   duration: 23.08,
@@ -190,7 +190,7 @@ export const LANDING_FILM_PHONE: Footage = {
 };
 
 /** The film's last drawing, the figure beside «Meldy.»: shown instead of the film where it does not start by itself. */
-export const LANDING_FILM_END = `${DIR}landing-film-end-b73c89b4c3-poster.webp`;
+export const LANDING_FILM_END = `${DIR}landing-film-end-46a1d42150-poster.webp`;
 
 /** Every cut a page uses (public/game/footage/ holds exactly these and LANDING_FILM_END; lib/footage.test.ts). */
 export const ALL_FOOTAGE: readonly Footage[] = [

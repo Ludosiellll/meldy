@@ -50,20 +50,13 @@ function shoe(s,a,f,S,id,far){const c=Math.cos(f*D2),n=Math.sin(f*D2),q=(x,y)=>[
   s.ln(m([[-32,2],[-4,3],[28,2],[63,3]]),{w:1.7,ov:2,id:id+5});s.ln(m(SOLE),{w:2.3,i:.04,o:.04,id:id+6});
   s.ln(m([[34,-13],[37,-4],[35,2]]),{w:1.4,o:.4,id:id+7});for(let i=0;i<3;i++)s.ln(m([[7+i*7.5,-31+i*6],[1+i*8,-24+i*6.5]]),{w:1.5,id:id+8+i});s.ln(m([[-8,-29],[0,-14],[14,-4],[30,1]]),{w:1.3,i:.3,o:.4,dk:.8,id:id+11});
   s.ln(m([[5,-36],[-3,-44],[-9,-37],[4,-35],[14,-45],[17,-36],[6,-34]]),{w:1.3,i:.2,o:.2,id:id+12})}
-function drawArm(s,A,S,id,far,rs){const r=rs||[24*S,20*S,17*S],q=limb(A.s,A.e,A.w,r,.1),{ip,N1,N2,d1,d2,bend}=q;(A.hd?palm(s,A.w,d2,A.hd.s?V.m(N2,A.hd.s):N2,S,id+30,far,A.hd):fist(s,A.w,d2,N2,S,id+30,far));s.wipe(q.poly);
+function drawArm(s,A,S,id,far,rs){const r=rs||[24*S,20*S,17*S],q=limb(A.s,A.e,A.w,r,.1),{ip,N1,N2,d1,d2,bend}=q;const hn=handOf(A,far);kist(s,A.w,hn.d,hn.N,S,id+30,far,hn.h.k,hn.h.ball);s.wipe(q.poly);
   if(far)s.hatch(q.poly,'c',{gap:9*S,w:6*S,a:.6,id});else{const m=[V.a(A.s,V.m(N1,r[0]*.2)),V.a(V.mix(A.s,A.e,.6),V.m(N1,r[1]*.05)),V.a(A.e,V.m(N1,-r[1]*.15)),V.a(V.mix(A.e,A.w,.4),V.m(N2,r[1]*.3)),V.a(A.w,V.m(N2,r[2]*.25))];s.hatch(crv(m).concat(crv(q.in2).reverse(),crv(q.in1).reverse()),'c',{gap:9*S,w:6*S,a:.5,id});s.ln(m,{k:'b',w:1.4,id:id+1})}
   s.ln(q.out,{w:2.1,i:.1,o:.05,id:id+2});const f1=V.a(ip,V.a(V.m(d1,10*S),V.m(N1,-9*S)));s.ln([...q.in1,f1],{w:2,i:.1,o:.4,m1:0,id:id+3});s.ln(q.in2,{w:2,i:.05,o:.05,id:id+4});
   const a=V.a(ip,V.m(d2,8*S)),b=V.a(a,V.a(V.m(N2,-13*S),V.m(d2,-4*S)));s.ln([a,V.a(V.mix(a,b,.5),V.m(d2,3*S)),b],{w:1.5,o:.5,m1:0,id:id+5});const c=V.a(ip,V.m(d1,-11*S)),e=V.a(c,V.a(V.m(N1,-15*S),V.m(d1,7*S)));s.ln([c,V.a(V.mix(c,e,.5),V.m(d1,-3*S)),e],{w:1.5,o:.5,m1:0,id:id+6});
   const w0=V.a(A.w,V.m(N2,-r[2])),w1=V.a(A.w,V.m(N2,r[2]));s.ln([w0,V.a(A.w,V.m(d2,5*S)),w1],{w:1.9,ov:1,id:id+7});const y0=V.a(w0,V.m(d2,-13*S)),y1=V.a(w1,V.m(d2,-13*S));s.ln([y0,V.a(V.mix(y0,y1,.5),V.m(d2,3*S)),y1],{w:1.5,id:id+8});for(let i=1;i<4;i++)s.ln([V.mix(w0,w1,i/4),V.mix(y0,y1,i/4)],{w:1,dk:.7,id:id+9+i})}
-function fist(s,w,d,N,S,id,far){const q=(x,y)=>V.a(w,V.a(V.m(d,x*S),V.m(N,y*S)));const P=[q(2,-12),q(12,-16),q(26,-14),q(34,-4),q(33,8),q(24,15),q(10,13),q(2,11)],B=crv(P);s.wipe(B);if(far)s.hatch(B,'c',{gap:8*S,w:5*S,a:.55,id});s.ln(P,{w:2,id});s.ln([q(33,-3),q(22,-2),q(20,3)],{w:1.4,o:.4,id:id+1});s.ln([q(33,4),q(23,5)],{w:1.4,o:.4,id:id+2});s.ln([q(12,12),q(20,6),q(28,8),q(29,13)],{w:1.6,o:.3,id:id+3})}
-// раскрытая ладонь: u=1 пальцы вытянуты, 0 — сжаты; ball рисуется между ладонью и пальцами
-function palm(s,w,d,N,S,id,far,o){const u=o.u,q=(x,y)=>V.a(w,V.a(V.m(d,x*S),V.m(N,y*S))),R=(a,b,x,y)=>[x+a[0]*b,y+a[1]*b];
-  const fg=(x,y,a,l,r,j)=>{const k=(1-u)*1.5,A=[Math.cos(a),Math.sin(a)],B=[Math.cos(a+k*.8),Math.sin(a+k*.8)],D=[Math.cos(a+k*1.7),Math.sin(a+k*1.7)],p1=R(A,l*.46,x,y),p2=R(B,l*.32,...p1),p3=R(D,l*.26,...p2),n=v=>[-v[1],v[0]];
-    const P=[R(n(A),-r,x,y),R(n(B),-r*.98,...p1),R(n(D),-r*.9,...p2),R(D,r*.55,...R(n(D),-r*.5,...p3)),R(D,r*.55,...R(n(D),r*.5,...p3)),R(n(D),r*.9,...p2),R(n(B),r*.98,...p1),R(n(A),r,x,y)].map(p=>q(...p)),L=crv(P);s.wipe(L);if(far)s.hatch(L,'c',{gap:8*S,w:5*S,a:.45,id:id+j});s.ln(P,{w:1.8,i:.04,o:.06,id:id+j});if(u>.5)s.ln([q(...R(n(B),-r*.7,...p1)),q(...R(n(B),r*.4,...p1))],{w:1.1,dk:.7,id:id+j+.5})};
-  const F=[[25,-11,-.26,19,3.5],[28,-4,-.09,24,3.7],[28,3.4,.08,25,3.8],[25,10.5,.24,22,3.7]];
-  F.slice(0,2).forEach((a,i)=>fg(...a,i+1));
-  const P=[q(0,-12),q(12,-15),q(26,-14),q(31,-2),q(29,12),q(16,15),q(2,12)],B=crv(P);s.wipe(B);if(far)s.hatch(B,'c',{gap:8*S,w:5*S,a:.45,id});s.ln(P.slice(0,3),{w:2,i:.05,o:.3,id:id+7});s.ln(P.slice(4),{w:2,i:.3,o:.05,id:id+8});
-  if(o.ball)o.ball(q(lerp(33,37,u),3));F.slice(2).forEach((a,i)=>fg(...a,i+3));fg(9,11,.78+(1-u)*-.5,26,4.4,6);s.ln([q(8,-2),q(15,3),q(17,10)],{w:1.3,o:.4,id:id+9})}
+// кисть (hands.js): без указаний ближняя рука — кулак тылом, дальняя — кулак ладонью; dir и dw доворачивают запястье
+function handOf(A,far){const h=A.hd||{k:far?'B':'A'},d2=V.n(V.s(A.w,A.e)),d=h.dir?V.n(V.mix(d2,h.dir,h.dw==null?1:h.dw)):d2;return{h,d,N:V.r(d)}}
 function drawTorso(s,J,S,id,fl=0){const{hip,ch,up,fw}=J,q=(x,y)=>V.a(hip,V.a(V.m(fw,x*S),V.m(up,y*S))); // x вперёд, y вверх
   const back=[q(-26,168),q(-44,146),q(-50,104),q(-46,58),q(-50,16+fl*6),q(-55-fl*10,-14+fl*8)],front=[q(24,160),q(36,136),q(40,96),q(37,50),q(42,12),q(40,-20)],hem=[back[5],q(-30,-22+fl*4),q(4,-26),q(40,-20)];
   const poly=crv(back).concat(crv(hem),crv(front).reverse());s.wipe(poly);const sb=[q(-14,150),q(-18,110),q(-6,70),q(-20,40),q(-12,6),q(-18,-24)];s.hatch(crv(sb).concat(crv(back).reverse()),'c',{gap:11*S,w:8*S,a:.5,id});s.ln(sb,{k:'b',w:1.5,id:id+1});
