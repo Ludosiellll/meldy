@@ -116,16 +116,46 @@ export function stompPose(k: number): ClockPose {
   return pose;
 }
 
+/** The start of a round: how long the gesture takes, seconds. */
+export const POINT_S = 1.15;
+
+/**
+ * It has just landed on its stage: flat for a moment, a fist shoots up over its head, bells ringing, and comes down on
+ * the class: go. Then it stands as before.
+ */
+function pointPose(k: number): ClockPose {
+  const press = k < 0.04 ? smooth(k / 0.04) : Math.exp(-(k - 0.04) * 9) * Math.cos((k - 0.04) * 14);
+  const chop = smooth((k - 0.5) / 0.12);
+  const up = smooth((k - 0.06) / 0.14) * (1 - chop);
+  const down = chop * (1 - smooth((k - 0.8) / (POINT_S - 0.8)));
+  return {
+    y: 0,
+    z: 0.5 * down,
+    rx: -0.1 * up + 0.3 * down,
+    ry: -0.2 * up + 0.3 * down,
+    rz: 0.14 * up,
+    sx: 1 + 0.14 * press - 0.04 * up,
+    sy: 1 - 0.22 * press + 0.12 * up,
+    legs: [0.25 * down, -0.2 * down],
+    lift: [0, 0],
+    ax: [0.3 * down, -0.3 * down],
+    ay: [0, 1.1 * down],
+    az: [0.15 - 0.35 * up, 0.15 + 1.6 * up + 0.35 * down],
+    ring: k < 0.8 ? 1 : 0,
+  };
+}
+
 /** Stunned: it sways with its fists down, the legs give way. */
 function stunnedPose(t: number): ClockPose {
   return { y: -0.15, z: 0, rx: 0.12 * Math.sin(t * 1.7), ry: 0, rz: 0.22 + 0.06 * Math.sin(t * 2.4), sx: 1, sy: 1, legs: [0, 0], lift: [0.37, 0.37], ax: [0.1, 0.1], ay: [0, 0], az: [-0.3, -0.3], ring: 0 };
 }
 
 /** What it does on its stage: `t` runs all the time, `k` from the moment the phase began. */
-export function stagePose(phase: 'idle' | 'warn' | 'roar' | 'stomp' | 'stunned', t: number, k: number): ClockPose {
+export function stagePose(phase: 'idle' | 'warn' | 'roar' | 'stomp' | 'point' | 'stunned', t: number, k: number): ClockPose {
   if (phase === 'warn') return warnPose(t, 1.5);
   if (phase === 'roar') return warnPose(t, 0.95);
   if (phase === 'stomp') return stompPose(k);
+  if (phase === 'point') return pointPose(k);
   if (phase === 'stunned') return stunnedPose(t);
   return idlePose(t);
 }

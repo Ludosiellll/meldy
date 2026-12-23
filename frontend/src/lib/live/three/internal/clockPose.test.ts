@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAITS, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, stagePose, stompPose, strikePose, whirl, type ClockPose } from './clockPose';
+import { GAITS, POINT_S, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, stagePose, stompPose, strikePose, whirl, type ClockPose } from './clockPose';
 
 /** A pose as a flat list of its numbers. */
 const flat = (p: ClockPose) => [p.y, p.z, p.rx, p.ry, p.rz, p.sx, p.sy, ...p.legs, ...p.lift, ...p.ax, ...p.ay, ...p.az];
@@ -25,6 +25,18 @@ describe('the clock «Дедлайн» on its stage', () => {
     expect(stompPose(STOMP_BLOW + 0.05).sy).toBeLessThan(0.75);
     const end = stompPose(STOMP_S);
     expect(Math.max(...flat(end).map((v, i) => Math.abs(v - flat(stompPose(0))[i])))).toBeLessThan(0.01);
+  });
+
+  it('the start: flat for a moment, a fist up, down on the class, and it stands as before; no jump in it', () => {
+    const at = (k: number) => stagePose('point', 3, k);
+    for (let k = 0; k < POINT_S; k += 1 / 240) {
+      // the first instant is the landing itself
+      expect(jump(at(k), at(k + 1 / 240)), `at ${k.toFixed(3)}`).toBeLessThan(k < 0.05 ? 0.35 : 0.13);
+    }
+    expect(at(0.05).sy).toBeLessThan(0.85);
+    expect(at(0.4).az[1]).toBeGreaterThan(1.6);
+    expect(at(0.7).rx).toBeGreaterThan(0.25);
+    expect(jump(at(POINT_S), stagePose('idle', 3, 0))).toBeLessThan(0.1);
   });
 
   it('a warning lifts the fists over the head; waiting, it keeps them at its sides', () => {

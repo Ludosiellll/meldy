@@ -54,7 +54,7 @@ export interface PoseClip {
   /** The KayKit clip's name. */
   clip: string;
   end: PoseEnd;
-  /** Seconds into the clip where a `once` pose starts: the wind-up of a throw is longer than a game can wait. */
+  /** Seconds into the clip where a `once` pose starts: a throw winds up, and a body lies, longer than a game can wait. */
   from?: number;
   /** A run asked meanwhile cuts this `once` pose short: feet must not slide through a landing. */
   soft?: true;
@@ -72,7 +72,7 @@ export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
   sprint: { clip: 'Running_C', end: 'loop' },
   jog: { clip: 'Running_B', end: 'loop' },
   land: { clip: 'Jump_Land', end: 'once', soft: true },
-  getup: { clip: 'Lie_StandUp', end: 'once' },
+  getup: { clip: 'Lie_StandUp', end: 'once', from: 0.5, soft: true },
   taunt: { clip: 'Taunt', end: 'loop' },
   ready: { clip: 'Unarmed_Idle', end: 'loop' },
   throw: { clip: 'Throw', end: 'once', from: 0.42 },

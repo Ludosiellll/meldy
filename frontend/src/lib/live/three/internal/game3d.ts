@@ -108,7 +108,7 @@ class ArenaFacade implements Arena {
   get map(): MoveMap {
     return this.impl.map;
   }
-  get stage(): { x: number; y: number } {
+  get stage(): { x: number; y: number; z?: number } {
     return this.impl.stage;
   }
   setZoneLabels(labels: Partial<Record<string, string>>): void {

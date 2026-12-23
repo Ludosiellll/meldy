@@ -9,7 +9,7 @@ import type { SnowWorld } from './worlds/snow';
 import type { TrackWorld } from './worlds/track';
 
 export type BossKind = 'skeleton' | 'clock';
-export type BossPhase = 'idle' | 'warn' | 'stomp' | 'roar' | 'stunned' | 'chase';
+export type BossPhase = 'idle' | 'warn' | 'stomp' | 'point' | 'roar' | 'stunned' | 'chase';
 
 export interface Player extends Motion {
   readonly look: PlayerLook;
@@ -60,7 +60,8 @@ export interface Boss {
   /** Seconds from setPhase('stomp') to the blow on the floor: start the collapse at kit.now() + this. */
   readonly stompImpactS: number;
   /**
-   * idle; warn (rings, glows, threatens); stomp (jumps and hits the floor once, then idle by itself); roar;
+   * idle; warn (rings, glows, threatens); stomp (jumps and hits the floor once, then idle by itself); point (thrusts
+   * a fist out at the class once: a round starts; then idle by itself); roar;
    * stunned (the skeleton falls apart and gets up again when the phase changes; the clock reels); chase (runs).
    */
   setPhase(phase: BossPhase): void;
@@ -97,8 +98,8 @@ export interface BossBody {
 
 export interface Arena {
   readonly map: MoveMap;
-  /** Where the boss stands, map units (the shape's stage; without one y < 0: beyond the far edge). */
-  readonly stage: { x: number; y: number };
+  /** Where the boss stands, map units (the shape's stage; without one y < 0: beyond the far edge); z: the stage's top. */
+  readonly stage: { x: number; y: number; z?: number };
   /** The answer shown next to each zone's letter, by zone id (A → «А»); missing ids show the letter only. */
   setZoneLabels(labels: Partial<Record<string, string>>): void;
   /** Zones that take no answer now (a question with fewer options): their tiles go plain and their sign hides. */

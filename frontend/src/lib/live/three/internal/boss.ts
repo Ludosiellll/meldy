@@ -13,7 +13,7 @@ import { merged, roundBox } from './place';
 import { UNITS } from './crowd';
 
 import type { BossKind, BossPhase } from '../types';
-import { GAITS, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, smooth, stagePose, strikePose, whirl, type ClockPose } from './clockPose';
+import { GAITS, POINT_S, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, smooth, stagePose, strikePose, whirl, type ClockPose } from './clockPose';
 
 /** Seconds from setPhase('stomp') to the blow on the floor. */
 export const STOMP_IMPACT: Record<BossKind, number> = { skeleton: 0.7, clock: STOMP_BLOW };
@@ -450,7 +450,7 @@ export class BossImpl {
     }
     if (phase !== 'chase') this.strikeT = -1;
     if (this.kind === 'skeleton') {
-      if (phase === this.phase && this.current && phase !== 'stomp') return;
+      if (phase === this.phase && this.current && !(phase === 'stomp' || phase === 'point')) return;
       if (this.phase === 'stunned' && phase !== 'stunned') {
         // get back up before anything else
         this.rising = true;
@@ -463,7 +463,7 @@ export class BossImpl {
       this.phase = phase;
       this.phaseT = 0;
       this.rising = false;
-      this.play(SKELETON_CLIPS[phase].clip, SKELETON_CLIPS[phase].loop, 0, phase === 'chase' ? SKELETON_GAIT[this.gait] : 1);
+      this.play(SKELETON_CLIPS[phase].clip, SKELETON_CLIPS[phase].loop, phase === 'point' ? SKELETON_POINT_FROM : 0, phase === 'chase' ? SKELETON_GAIT[this.gait] : 1);
     } else {
       this.phase = phase;
       this.phaseT = 0;
@@ -543,6 +543,7 @@ export class BossImpl {
   private updateSkeleton(step: number): void {
     const mixer = this.mixer as THREE.AnimationMixer;
     if (this.phase === 'stomp' && this.current && !this.current.isRunning() && this.phaseT > 0.3) this.setPhase('idle');
+    if (this.phase === 'point' && this.phaseT > POINT_S) this.setPhase('idle');
     if (this.strikeT >= 0) {
       this.strikeT += step;
       // the chop came down (or its clip is over): it runs on
@@ -571,7 +572,7 @@ export class BossImpl {
 
   /** The clock's bones for this frame; returns the pose it is drawn in. */
   private updateClock(step: number): ClockPose {
-    if (this.phase === 'stomp' && this.phaseT > STOMP_S) this.setPhase('idle');
+    if ((this.phase === 'stomp' && this.phaseT > STOMP_S) || (this.phase === 'point' && this.phaseT > POINT_S)) this.setPhase('idle');
     let pose = this.phase === 'chase' ? this.chasePose() : stagePose(this.phase, this.t, this.phaseT);
     if (this.from) {
       this.fromT += step;
@@ -618,11 +619,14 @@ export class BossImpl {
 /** The skeleton runs its one clip faster or slower by its gait; its blow is cut off after this long. */
 const SKELETON_GAIT = [1.15, 0.92, 1.35];
 const SKELETON_STRIKE_S = 0.9;
+/** Where in its long taunt the skeleton throws an arm out at the class, seconds. */
+const SKELETON_POINT_FROM = 1.35;
 
 const SKELETON_CLIPS: Record<BossPhase, { clip: string; loop: boolean }> = {
   idle: { clip: 'Idle_Combat', loop: true },
   warn: { clip: 'Taunt', loop: true },
   stomp: { clip: '1H_Melee_Attack_Jump_Chop', loop: false },
+  point: { clip: 'Taunt_Longer', loop: false },
   roar: { clip: 'Taunt_Longer', loop: true },
   stunned: { clip: 'Death_C_Skeletons', loop: false },
   chase: { clip: 'Running_C', loop: true },

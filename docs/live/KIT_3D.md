@@ -8,9 +8,9 @@ Files: `frontend/public/game/` (licences there, `LICENSES.md`). The server and t
 
 **Phones** (owner, 21.10: the phone shows the projector's game, the camera on the own hero): during a question the
 phone draws the same arena with this kit (`components/live/stand/phone/scene3d.ts`): the projector's 3/4 view from the
-front at the same tilt (52°) and perspective, closer (about 40 % of the arena's width across a 390 px phone), following
-the own hero left and right; the arena's whole depth sits between the question card and the stick (`camera.ts`, a lens
-shift: `CameraSpec.shift`). The own hero wears «Вы» and a white ring (`player.setOwn`). The signs are 0.7 of the
+front (52° down; the projector looks from 44°) with the same perspective, closer (about 40 % of the arena's width across
+a 390 px phone), following the own hero left and right; the arena's whole depth sits between the question card and the
+stick (`camera.ts`, a lens shift: `CameraSpec.shift`). The own hero wears «Вы» and a white ring (`player.setOwn`). The signs are 0.7 of the
 projector's (`createArena(map, shape, { signScale: 0.7 })`). It draws lighter than
 the projector: no outlines, at most 1.25 pixels a point, and its own ladder (`phone/quality.ts`) lowers the glows, then
 the resolution, and at last caps it at 30 frames a second (`view.setMaxFps`): the light view is still 3D. The flat
@@ -94,7 +94,7 @@ interface Motion {                                    // what a character does b
 interface Boss {
   readonly kind: BossKind; readonly phase: BossPhase
   readonly stompImpactS: number                       // setPhase('stomp') → blow on the floor: skeleton 0.7 s, clock 0.85 s
-  setPhase(phase: 'idle' | 'warn' | 'stomp' | 'roar' | 'stunned' | 'chase'): void
+  setPhase(phase: 'idle' | 'warn' | 'stomp' | 'point' | 'roar' | 'stunned' | 'chase'): void
   setPosition(x: number, y: number, z?: number): void // default: the stage of the world being played; without z it
                                                       // stands on what is under it (the stage or the floor)
   setFacing(rad: number): void
@@ -106,7 +106,7 @@ interface BossBody {
   setBody(b: { scale?: number; tilt?: number; roll?: number }): void   // about the point between its feet; scale 0: not drawn
 }
 interface Arena {
-  readonly map: MoveMap; readonly stage: { x: number; y: number }
+  readonly map: MoveMap; readonly stage: { x: number; y: number; z?: number }   // z: the top of the stage
   setZoneLabels(labels: Partial<Record<string, string>>): void   // by zone id; A–D show as А–Г
   setClosedZones(ids: readonly string[]): void                   // zones that take no answer now: plain tiles, no sign
   collapse(correctZoneId: string | string[], tStart?: number): void   // tStart in kit.now() seconds (default: now)
@@ -138,14 +138,19 @@ Poses: `idle`, `run`, `jog`, `sprint`, `fall`, `cheer`, `wave`, `taunt`, `ready`
 `throw`, `nod` play once and go back to the last looping pose asked for (asking for `run` every frame does not cut a hit
 short; it does cut a landing: feet must not slide); `lie` falls down and stays; a pose already shown is not restarted.
 The list and the clips are `pose.ts`. Bosses: `warn` rings the bells and glows, `stomp` jumps once and returns to `idle`
-by itself, `stunned` makes the skeleton fall apart (it gets up when the phase changes) and the clock reel, `chase` runs.
+by itself, `point` is the start of a question (1.15 s: flat from its landing, a fist up, then down on the class) and
+returns to `idle` too, `stunned` makes the skeleton fall apart (it gets up when the phase changes) and the clock reel, `chase` runs.
 
 `createArena` frames the camera on the whole floor and the stage; `view.setCamera({ arena: map, margins: { top: 0.11 } })`
 keeps the top 11 % free for the question board. The fit takes the floor's corners, the boss's top, the tops of the
 upright signs and the corners of the labels lying on the floor, as close as they fit between the margins, then shifts
 the lens so they sit in the middle of the free part (`camera.setViewOffset`; the perspective does not change). `tilt`
-is how steeply the camera looks down (default 27°; the projector of mode A uses 52°, so the boss on its central stage
-hides little behind it).
+is how steeply the camera looks down (default 27°; the projector uses 44°, `stand/camera.ts`: steep enough that the boss on its central stage hides little
+behind it, low enough that the far signs stand clear of the two rows of pills of a question with six answers).
+
+Characters that stand on one spot are drawn apart by `Separation` (`separate.ts`, exported by the kit): at most 22 units
+aside, always inside the zone the room counts them in, coming and going over 0.2 s. The kit does not call it: the screen
+adds the offsets to its own `setPosition` (the projector: `stand/spread.ts`).
 
 Name tags never cover each other: each frame a tag that would overlap one already placed is left out (shown in the
 last frame first, so names do not blink; the living before ghosts; nearer before farther). `ViewOptions.tagDeclutter`

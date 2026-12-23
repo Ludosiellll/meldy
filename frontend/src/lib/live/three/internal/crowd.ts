@@ -342,13 +342,16 @@ export class CrowdPlayer implements Motion {
     const want = this.shownFor(this.asked);
     if (isGait(want) && isGait(machine.pose)) machine.set(want);
     const gait = isGait(machine.pose) ? machine.pose : null;
-    machine.rate = machine.pose === want ? this.askedRate : 1;
+    // a pose that plays once keeps its pace while the next one already waits
+    if (machine.pose === want) machine.rate = this.askedRate;
+    else if (!machine.busy) machine.rate = 1;
     if (gait && this.speed >= 0) machine.rate *= gaitRate(gait, this.speed);
     const before = machine.turn;
     const switches = machine.switches;
     posed.step(step);
-    // in a block of ice a body only slides
-    const speed = this.iced ? 0 : Math.max(0, this.speed);
+    // in a block of ice or on its back a body only slides
+    const slides = this.iced || machine.pose === 'lie' || machine.pose === 'getup';
+    const speed = slides ? 0 : Math.max(0, this.speed);
     this.foot = -1;
     if (gait && switches === machine.switches && speed > DUST_SPEED && this.onFloor) {
       const down = footDown(gait, before, machine.turn);
