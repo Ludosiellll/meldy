@@ -7,12 +7,16 @@
  */
 
 /** The page's one face: the title is «Meldy — <FACE with a small first letter>» (index.html, manifest, README). */
-export const FACE = 'Подготовка к экзамену и конструктор тестов';
+export const FACE = 'Подготовка к экзамену, тесты и игры для класса';
 export const SITE_TITLE_V3 = `Meldy — ${FACE.charAt(0).toLowerCase()}${FACE.slice(1)}`;
 
-export const HEADLINE = 'Готовьтесь к экзамену и собирайте свои тесты';
+/** The first screen's heading is the page's name itself (23.12: the games are named too). */
+export const HEADLINE = FACE;
+/** The one sentence under it: what the visitor gives and what Meldy makes. */
+export const INTRO = 'Загрузите лекцию или вопросы. Meldy сделает конспект, карточки и план по дням.';
+/** What the app is, for the manifest (vite.config.ts). */
 export const LEAD =
-  'Meldy сделает из лекции конспект и самопроверку. Вопросы к экзамену разложит по дням. Свой тест вы соберёте сами и отправите по ссылке.';
+  'Meldy сделает из лекции конспект и карточки. Вопросы к экзамену разложит по дням. По своему тесту можно провести игру в классе.';
 
 export const SITE = 'https://ludosiel-studyforge.hf.space';
 
@@ -24,20 +28,27 @@ export const SAMPLE_TEST_URL = '/k/kb0dxmwb21fb';
 
 export const CTA = {
   example: 'Попробовать на примере',
-  test: 'Пройти тест без входа',
-  signUp: 'Создать аккаунт',
+  /** The same button in the header; a phone has room for its first word only, beside «Войти». */
+  exampleShort: 'Попробовать',
+  exampleRest: '\u00a0на\u00a0примере',
+  /** Under the blue button: why it costs nothing to press. */
+  exampleNote: 'Готовый пример, аккаунт не нужен',
+  /** The public example test, for someone who builds one: what their students will see. */
+  test: 'Пройти тест как ученик',
   signIn: 'Войти',
+  /** Beside the last blue button, for who has seen the page to its end. */
+  signUp: 'Создать аккаунт',
   build: 'Собрать свой тест',
   game: 'Провести игру',
+  /** A student with the code from the projector (/play is open to guests). */
+  code: 'Ввести код игры',
 } as const;
 
-/**
- * The top line: the page's two halves (advice at the final of 20.11; owner, 21.11: «разделение на преподов и
- * студентов»). Each link lands on its group of tiles; the same two words head the groups.
- */
+/** The links of the header that comes after the first screen: the page's three parts. */
 export const NAV = [
-  { id: 'student', label: 'Студентам' },
-  { id: 'teacher', label: 'Преподавателям' },
+  { id: 'games', label: 'Игры' },
+  { id: 'study', label: 'Учёба' },
+  { id: 'builder', label: 'Конструктор' },
 ] as const;
 
 /** The drawn film at the top: what it shows, for who does not see it, and the names of its one button. */
@@ -50,26 +61,23 @@ export const FILM = {
 } as const;
 
 /**
- * The first screen's two doors (owner, 21.11: «делай как лучше всего» of the three sketches; the one with two equal
- * doors). Who it is for, what they come to do, three things they get, one thing to press. A teacher reads their door
- * once and knows it is theirs; sign-up from a door remembers the choice (Register ?role=), so the app opens on the
- * right first screen and never asks.
+ * The first screen's two doors (owner, 21.11 and 23.12): the main choice of the page. A door leads to its part of the page;
+ * the link beside it creates an account of that role (Register ?role= remembers the choice, so the app never asks).
+ * `signUpLabel` is the link's full name for a screen reader, where two links say the same words.
  */
 export const DOORS = {
   student: {
     who: 'Я учусь',
-    title: 'Подготовиться к экзамену',
-    points: ['План по дням из вопросов к экзамену', 'Ответ вслух и вопросы экзаменатора', 'Конспект и карточки из лекции'],
+    to: '#study',
     signUp: 'Создать аккаунт',
+    signUpLabel: 'Создать аккаунт студента',
     signUpUrl: '/register?role=student',
   },
   teacher: {
     who: 'Я преподаю',
-    title: 'Провести пару и контрольную',
-    points: ['Контрольная по ссылке, ученикам аккаунт не нужен', 'Игра по вашим вопросам на проекторе', 'Видно, как группа готовится к экзамену'],
-    /** The sample test: what a student sees when the teacher sends a link. */
-    test: 'Пройти тест как ученик',
-    signUp: 'Создать аккаунт преподавателя',
+    to: '#games',
+    signUp: 'Создать аккаунт',
+    signUpLabel: 'Создать аккаунт преподавателя',
     signUpUrl: '/register?role=teacher',
   },
 } as const;
@@ -135,46 +143,34 @@ export const EXAMPLE = {
  * noun. copy3.test.ts holds the parts a test can see.
  */
 
-/**
- * The tiles under the first screen (owner, 22.10: the layout «D — Плитки»). Each tile is a short heading and at most one
- * line; a video next to it shows the real screen, and the words say what it shows.
- */
-export const TILES = {
-  /** The first screen's blue tile: a ticket answered aloud on a phone. */
-  oral: 'Ответ вслух, как на экзамене',
-  /**
-   * What the phone shows, step by step (owner 19.11: «мне нравится концепция экрана телефона, но что-то тут не так» —
-   * the phone played with no word of what happens on it). The page lights the step that plays
-   * (lib/footage.ts LANDING_ORAL_STEPS).
-   */
-  oralSteps: ['Отвечаете вслух', 'Meldy слышит главное', 'Экзаменатор задаёт вопрос', 'Видно, что названо, а что нет'],
-  lecture: {
-    title: 'Лекция → конспект, карточки, самопроверка',
-    text: 'У каждого раздела видно, откуда он взят в лекции.',
-  },
-  exam: {
-    title: 'Вопросы кафедры → план по дням',
-    text: 'Ответы Meldy находит в самом файле.',
-  },
-  /**
-   * Two facts, each true as said: a new test is open to guests by default (quizzes.guests, the author may ask for an
-   * account), and the bot sends the day's plan at the time the student picked (supabase/functions/_shared/bot/tick.ts).
-   */
-  link: 'Тест по ссылке, без аккаунта',
-  telegram: 'План на день приходит в Telegram',
+/** The games' part: the names and the rules themselves are in games.ts, one entry a game. */
+export const GAMES_SECTION = {
+  /** The heading counts the games the page really shows. */
+  title: (count: number): string => `${({ 2: 'Две игры', 3: 'Три игры', 4: 'Четыре игры', 5: 'Пять игр' } as Record<number, string>)[count] ?? 'Игры'} для класса`,
+  text: 'Вопросы берутся из вашего теста. Ученики входят с телефона по коду, аккаунт им не нужен.',
+  pick: 'Игры для класса',
+  stop: 'Остановить запись',
+  go: 'Показать запись',
 } as const;
 
-/**
- * The game's tile (owner, 21.10: «не забудь сделать это»; 22.10: «игру оставить как есть»): the live game «Встань на
- * ответ», shown by the real recorded game (lib/footage STAND_RUN and the phone's STAND_RUN_PHONE). The words are the
- * tile's in the layout «D — Плитки». GAME below are the recorded game's own words (its projector shows them), and the
- * reel's.
- */
-export const GAME_SECTION = {
-  title: 'Игра на паре',
-  text: 'Класс бегает к ответам на проекторе с телефонов.',
+/** The student's part: one recording and one or two sentences a thing (owner, 21.10: plain words). */
+export const STUDY = {
+  title: 'Подготовка к экзамену',
+  text: 'Загрузите документ, фото, аудио или видео. Вопросы к экзамену Meldy возьмёт из файла.',
+  /** True as said: the bot sends the day's plan at the hour the student picked (supabase/functions/_shared/bot/tick.ts). */
+  plan: { title: 'План по дням', text: 'Вопросы из файла разложены по дням до экзамена. План на день приходит в Telegram.' },
+  lecture: { title: 'Конспект и карточки', text: 'У каждого раздела видно, откуда он взят в лекции.' },
+  /**
+   * The phone answering aloud (owner, 19.11: the phone played with no word of what happens on it): the line of the step
+   * that plays is lit (lib/footage.ts LANDING_ORAL_STEPS).
+   */
+  oral: {
+    title: 'Устный экзамен',
+    steps: ['Вы отвечаете вслух', 'Meldy слышит главное', 'Экзаменатор задаёт вопрос', 'Видно, что вы назвали, а\u00a0что\u00a0нет'],
+  },
 } as const;
 
+/** The recorded game's own words (its projector shows them): the reel's. */
 export const GAME = {
   mode: 'Встань на ответ',
   question: 'Какая планета ближе всего к Солнцу?',
@@ -198,39 +194,16 @@ const TAKE_TAB = 'Как видит участник';
 
 export const BUILDER_SECTION = {
   title: 'Конструктор тестов',
-  text: 'Соберите свой тест из текста, картинок, видео и вопросов. Отправьте ссылку. Участникам не нужен аккаунт, а их ответы вы видите сразу.',
-  tryTitle: 'Попробуйте прямо здесь',
-  tryText: 'Добавьте блок, смените цвет и фон. Справа видно, каким тест увидит участник.',
-  /** The same on a phone, where nothing is on the right: the participant's view is the switch's second half. */
-  tryTextPhone: `Добавьте блок, смените цвет и фон. Нажмите «${TAKE_TAB}» и пройдите тест сами.`,
+  /** The last sentence is the exam's group line (containers/GroupLine: the group's numbers, never a name). */
+  text: 'Добавьте блок, смените цвет и фон прямо здесь. Контрольную отправьте ссылкой или QR-кодом. Ученикам не нужен аккаунт, а их ответы вы видите сразу. Экзамен можно открыть всей группе и видеть, как она готовится.',
   takeTab: TAKE_TAB,
-  sendTitle: 'Ссылка и QR-код',
-  sendText: 'Участник открывает ссылку на телефоне и отвечает без аккаунта. Ответы приходят вам сразу.',
-  /** Under the two pills: the same test as a game in class (the live game, release 47.12). */
-  game: 'Ещё тест можно провести как игру в классе. Вопросы на проекторе, ученики отвечают с телефонов.',
-  statsTitle: 'Результаты',
-  statsText: 'Видно, кто пишет сейчас и кто уже сдал. Видны средний балл и самые трудные вопросы. Таблицу можно скачать.',
 } as const;
 
-/** Words inside the constructor's pictures (the page's own lines, so the rules above hold for them too). */
-export const PICTURES = {
-  linkLabel: 'Ссылка для участников',
-  copyLink: ['Скопировать ссылку', 'Ссылка скопирована'],
-  results: 'Результаты теста «Эластичность спроса»',
-  resultsLine: 'Сдали 23, пишут сейчас 3. Средний балл 71 %.',
-  hardest: 'Самый трудный вопрос',
-  hardestQuestion: 'Неэластичный спрос и выручка',
-  hardestRight: 'верно 38 %',
-  writing: 'пишет',
-  noAccount: 'без аккаунта',
-} as const;
-
-/** The end of the page: the prototype's «Попробуйте на примере — без регистрации», said without the dash (rules above). */
+/** The end of the page: the same student, holding the dot out. */
 export const FINAL = {
-  title: 'Попробуйте на примере, без регистрации',
+  title: 'Пример открывается без регистрации',
 } as const;
 
-export const FOOTER = 'Meldy помогает готовиться к экзамену и собирать тесты.';
 /** lib/telemetry's note in the page's words (the same facts; the profile keeps its own line). */
 export const FOOTER_NOTE = 'Meldy собирает статистику использования и отчёты об ошибках. Тексты лекций и ответы туда не попадают.';
 /** The link to /privacy after the note (audit of 07.11: the site said nowhere what it keeps and how to delete it). */

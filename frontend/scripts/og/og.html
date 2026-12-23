@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
   The link preview of https://ludosiel-studyforge.hf.space/ (og:image, 1200 × 630). Rendered to
-  public/og-image-4.jpg by render.mjs; open this file in a browser to see it. The font comes from the
+  public/og-image-5.jpg by render.mjs; open this file in a browser to see it. The font comes from the
   app's own package (Onest).
-  Since 2026-10-20 the preview says what the landing v3 says (components/home3/copy3.ts): its headline, and a
-  test from the constructor as a participant sees it on a phone, the public example test of «Команда Meldy»
-  (/k/kb0dxmwb21fb, «Эластичность спроса», 5 questions), its first question answered.
+  Since 2026-12-23 the preview says what the landing says (components/home3/copy3.ts): its headline on the film's white
+  paper, the student of the film holding the yellow dot out, and a recorded game («Встань на ответ»: the projector and
+  a pupil's phone) on the colour of its own edge (components/home3/games.ts).
 -->
 <html lang="ru">
   <head>
@@ -14,13 +14,9 @@
     <link rel="stylesheet" href="../../node_modules/@fontsource-variable/onest/wght.css" />
     <style>
       :root {
-        --canvas: #f3f3f0;
-        --ink: #0b121c;
-        --muted: #4b515b;
-        --blue: #2869dd;
-        --blue-deep: #1c4db1;
-        --yellow: #f4c45b;
-        --line: #e4e4de;
+        --paper: #fdfdfd;
+        --pen: #111317;
+        --yellow: #f8c421;
       }
       * {
         box-sizing: border-box;
@@ -28,32 +24,22 @@
       html,
       body {
         margin: 0;
-        background: var(--canvas);
+        background: var(--paper);
       }
       .og {
         position: relative;
         width: 1200px;
         height: 630px;
         overflow: hidden;
-        background: var(--canvas);
-        color: var(--ink);
+        background: var(--paper);
+        color: var(--pen);
         font-family: 'Onest Variable', system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
-
-      /* ------------------------------------------------------------ words */
-      .copy {
-        position: absolute;
-        left: 64px;
-        top: 60px;
-        bottom: 62px;
-        width: 560px;
-        display: flex;
-        flex-direction: column;
-      }
       .logo {
-        display: inline-flex;
-        align-items: baseline;
+        position: absolute;
+        left: 60px;
+        top: 50px;
         font-size: 44px;
         line-height: 1;
         font-weight: 600;
@@ -62,171 +48,67 @@
       .logo::after {
         content: '';
         display: inline-block;
-        width: 0.3em;
-        height: 0.3em;
-        margin-left: 0.08em;
+        width: 0.27em;
+        height: 0.27em;
+        margin-left: 0.06em;
         border-radius: 50%;
         background: var(--yellow);
       }
       h1 {
-        margin: 48px 0 0;
-        font-size: 50px;
-        line-height: 1.04;
-        font-weight: 500;
-        letter-spacing: -0.035em;
-      }
-      .sub {
-        margin: 22px 0 0;
-        font-size: 25px;
-        line-height: 1.3;
-        color: var(--muted);
-        letter-spacing: -0.01em;
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 16px;
-        align-self: flex-start;
-        margin-top: auto;
-        height: 66px;
-        padding: 0 10px 0 30px;
-        border-radius: 999px;
-        background: var(--blue);
-        color: #fff;
-        font-size: 24px;
-        font-weight: 500;
-      }
-      .pill i {
-        display: grid;
-        place-items: center;
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: var(--blue-deep);
-      }
-      .pill svg {
-        width: 22px;
-        height: 22px;
-      }
-
-      /* ------------------------------------------------------------ the test */
-      .panel {
         position: absolute;
-        left: 640px;
-        top: 34px;
-        width: 526px;
-        height: 562px;
+        left: 58px;
+        top: 134px;
+        margin: 0;
+        font-size: 68px;
+        line-height: 1;
+        font-weight: 700;
+        letter-spacing: -0.045em;
+      }
+      .floor {
+        position: absolute;
+        left: 0;
+        bottom: 46px;
+        width: 560px;
+        height: 2px;
+        background: var(--pen);
+      }
+      .student {
+        position: absolute;
+        left: 262px;
+        bottom: 46px;
+        width: 220px;
+      }
+      .game {
+        position: absolute;
+        inset: 0 0 0 560px;
         overflow: hidden;
-        border-radius: 52px;
-        background: var(--blue);
+        background: linear-gradient(#282153, #1e1c46 34%, #131a38 66%, #080a21);
+      }
+      .wall {
+        position: absolute;
+        left: -136px;
+        top: 34px;
+        width: 900px;
       }
       .phone {
         position: absolute;
-        left: 718px;
-        top: 70px;
-        width: 370px;
-        height: 600px;
-        padding: 14px;
-        border-radius: 52px;
-        background: var(--ink);
-      }
-      .screen {
-        height: 100%;
-        overflow: hidden;
-        border-radius: 40px;
-        background: var(--canvas);
-        padding: 18px 16px;
-      }
-      .cover {
-        padding: 22px 22px 20px;
-        border-radius: 26px;
-        background: #fff;
-      }
-      .cover b {
-        display: block;
-        font-size: 30px;
-        line-height: 1.1;
-        font-weight: 600;
-        letter-spacing: -0.03em;
-      }
-      .cover span {
-        display: block;
-        margin-top: 8px;
-        font-size: 17px;
-        color: var(--muted);
-      }
-      .q {
-        margin-top: 12px;
-        padding: 20px 22px 22px;
-        border-radius: 26px;
-        background: #fff;
-      }
-      .q-no {
-        margin: 0;
-        font-size: 16px;
-        color: var(--muted);
-      }
-      .q-stem {
-        margin: 8px 0 16px;
-        font-size: 21px;
-        line-height: 1.25;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-      }
-      .opt {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        height: 50px;
-        margin-top: 8px;
-        padding: 0 16px;
-        border-radius: 16px;
-        border: 1.5px solid var(--line);
-        font-size: 19px;
-      }
-      .opt i {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        border: 2px solid #b9bcc2;
-      }
-      .opt.on {
-        border-color: var(--blue);
-        background: #e8effc;
-      }
-      .opt.on i {
-        border: 6px solid var(--blue);
+        right: 40px;
+        bottom: -96px;
+        width: 236px;
+        border: 9px solid #05060f;
+        border-radius: 38px;
       }
     </style>
   </head>
   <body>
     <main class="og">
-      <section class="copy">
-        <div class="logo">Meldy</div>
-        <h1>Готовьтесь к&nbsp;экзамену<br />и&nbsp;собирайте свои тесты</h1>
-        <p class="sub">Из лекции Meldy делает конспект и&nbsp;тест. Свой&nbsp;тест собирается из&nbsp;блоков и&nbsp;уходит по&nbsp;ссылке.</p>
-        <div class="pill">
-          Попробовать на&nbsp;примере
-          <i>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          </i>
-        </div>
-      </section>
-      <div class="panel"></div>
-      <div class="phone">
-        <div class="screen">
-          <div class="cover">
-            <b>Эластичность спроса</b>
-            <span>Микроэкономика · 5 вопросов</span>
-          </div>
-          <div class="q">
-            <p class="q-no">Вопрос 1 из&nbsp;5</p>
-            <p class="q-stem">Спрос неэластичный. Что будет с&nbsp;выручкой, если поднять цену?</p>
-            <div class="opt"><i></i>Снизится</div>
-            <div class="opt on"><i></i>Вырастет</div>
-            <div class="opt"><i></i>Не&nbsp;изменится</div>
-          </div>
-        </div>
+      <div class="logo">Meldy</div>
+      <h1>Подготовка<br />к&nbsp;экзамену,<br />тесты и&nbsp;игры<br />для&nbsp;класса</h1>
+      <img class="student" src="../../src/components/home3/kneel.webp" alt="" />
+      <div class="floor"></div>
+      <div class="game">
+        <img class="wall" src="../../public/game/footage/landing-stand-4d5d79989d-poster.webp" alt="" />
+        <img class="phone" src="../../public/game/footage/landing-stand-phone-1b7b77892b-poster.webp" alt="" />
       </div>
     </main>
   </body>

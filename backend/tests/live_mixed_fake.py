@@ -17,8 +17,10 @@ from live_stand_fake import FakeRefusal, iso
 class FakeMixedDb:
     def __init__(self, game_id: str, host_token: str, questions: list[tuple[int, int]], *, every: int = 3,
                  time_s: int = 20, speed: bool = True, boss: str = "clock", countdown_s: float = 3.0,
-                 open_s: float | None = None, tap_grace_s: float = 1.5, room_grace_s: float = 8.0, clock=time.time) -> None:
+                 open_s: float | None = None, tap_grace_s: float = 1.5, room_grace_s: float = 8.0, clock=time.time,
+                 round_kind: str | None = None) -> None:
         self.game_id = game_id
+        self.round_kind = round_kind      # settings.round_kind; None: a game from before the setting
         self.host_token = host_token
         self.every = every
         self.time_s = time_s
@@ -224,7 +226,8 @@ class FakeMixedDb:
             "mixed": {"every": self.every, "rounds": [i for i, x in enumerate(self.questions) if x["stand"]]},
             "pin": "123456", "topic": "t" * 22,
             "settings": {"mode": "boss", "time_s": self.time_s, "speed": self.speed, "who": "pin", "chat_names": True,
-                         "boss": self.boss, "stand_every": self.every},
+                         "boss": self.boss, "stand_every": self.every,
+                         **({"round_kind": self.round_kind} if self.round_kind else {})},
             "skipped": 0,
             "roster": [{"player_id": pid, "name": p["name"], "look": p["look"], "dmg": p["dmg"], "right": p["right"],
                         "streak": p["streak"], "frozen": p["frozen"], "joined_at": iso(p["joined"]), "answered": False}

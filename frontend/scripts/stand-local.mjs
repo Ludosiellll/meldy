@@ -16,12 +16,15 @@
  *                                                     on the video's clock (scripts/sound-render.mjs soundtrack);
  *                                                     FPS=25, START_MS / END_MS (a stretch of the recording),
  *                                                     TITLE and JOIN_URL (what the lobby shows), CRF=21,
- *                                                     PRESET=veryfast, JPEG_Q=90 (a film's master: 14, slow, 96)
+ *                                                     PRESET=veryfast, JPEG_Q=90 (a film's master: 14, slow, 96),
+ *                                                     HIDE=<css> (what a film leaves out: the footer's buttons)
  *
  * It starts backend/scripts/live_stand_local.py (the room with the database in memory and the bots; MELDY_PY names
  * the Python with the backend's packages), then Vite with VITE_SUPABASE_URL pointing at it and /api proxied with
  * WebSockets, and opens /live/<game> with the host token in sessionStorage. Options: BOTS=30, QUESTIONS=4, TIME=15,
- * BOSS=clock|skeleton, PORT=8000. Playwright: the project's own package if installed, else one on NODE_PATH.
+ * BOSS=clock|skeleton, PORT=8000, KIND (stand, chase, track, snow, or mix: all four in turn; without it the release's
+ * kinds), RIGHT=some|all|none (who answers right), OPTIONS=4,3,6 (how many answers each question has). Playwright: the
+ * project's own package if installed, else one on NODE_PATH.
  * Headless WebGL runs on SwiftShader (a GPU emulated on the CPU): its frame rate says nothing about a real GPU.
  */
 import { spawn } from 'node:child_process';
@@ -30,6 +33,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { allWorlds, kindArgs, newWorlds, recordedWorlds } from './live-worlds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -63,6 +67,9 @@ function startRoom() {
     '--questions', env('QUESTIONS', '4'),
     '--time', env('TIME', '15'),
     '--boss', env('BOSS', 'clock'),
+    '--right', env('RIGHT', 'some'),
+    '--options', env('OPTIONS', ''),
+    ...kindArgs(),
   ];
   const child = spawn(py, args, { stdio: ['ignore', 'pipe', 'inherit'] });
   return new Promise((ok, fail) => {
@@ -76,7 +83,7 @@ function startRoom() {
   });
 }
 
-async function startVite() {
+async function startVite(worlds) {
   process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${PORT}`;
   const { createServer } = await import('vite');
   const server = await createServer({
@@ -85,13 +92,14 @@ async function startVite() {
     // its own bundle cache: node_modules may be shared with other checkouts' dev servers
     cacheDir: env('VITE_CACHE', join(tmpdir(), 'meldy-stand-vite')),
     logLevel: 'error',
+    plugins: [allWorlds(worlds)],
     server: {
       host: '127.0.0.1',
-      port: 3000,
+      port: Number(env('VPORT', 3000)),
       strictPort: false,
       proxy: { '/api': { target: `http://127.0.0.1:${PORT}`, ws: true } },
       // node_modules may be a link to another checkout
-      fs: { allow: [root, realpathSync(join(root, 'node_modules'))] },
+      fs: { allow: [root, realpathSync(join(root, 'node_modules')), dirname(realpathSync(join(root, 'node_modules', 'vite')))] },
       // a long recording must not be reloaded by an edit meanwhile
       hmr: env('HMR', '') === '1',
       watch: env('HMR', '') === '1' ? {} : { ignored: ['**/*'] },
@@ -99,6 +107,14 @@ async function startVite() {
   });
   await server.listen();
   return { server, base: `http://127.0.0.1:${server.httpServer.address().port}` };
+}
+
+function logErrors(page) {
+  page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  page.on('console', (m) => {
+    // Vite's own client misses the socket a replay takes from it
+    if (m.type() === 'error' && !m.text().startsWith('[vite]')) console.log('[page]', m.text().slice(0, 240));
+  });
 }
 
 async function openPage(browser, base, game, token, viewport, extra = {}) {
@@ -114,10 +130,7 @@ async function openPage(browser, base, game, token, viewport, extra = {}) {
     [game, token, env('SOUND', 'on')],
   );
   const page = await context.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') console.log('[page]', m.text().slice(0, 240));
-  });
+  logErrors(page);
   // the first visit lets Vite bundle the game's dependencies (it reloads the page once when it does)
   await page.goto(`${base}/live/${game}${query ?? ''}`, { waitUntil: 'load' });
   await waitPhase(page, ['lobby', 'countdown', 'open', 'reveal', 'leaderboard', 'podium', 'ended'], 120000);
@@ -230,7 +243,7 @@ function replayScript(rec) {
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes('/auth/v1/health')) return json({});
+    if (url.includes('/auth/v1/health') || url.includes('/api/telemetry')) return json({});
     const m = /\/rest\/v1\/rpc\/(\w+)/.exec(url);
     if (!m) return realFetch(input, init);
     const t = goAt === null ? -1 : performance.now() - goAt;
@@ -318,7 +331,7 @@ function keyFrames(rec) {
 async function replay(recPath, dir, W, H) {
   const rec = JSON.parse(readFileSync(recPath, 'utf8'));
   process.env.VITE_SUPABASE_URL = 'http://127.0.0.1:8999';
-  const { server, base } = await startVite();
+  const { server, base } = await startVite(recordedWorlds(rec));
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ args: ARGS, headless: !MESA });
   const fps = Number(env('FPS', 25));
@@ -335,7 +348,7 @@ async function replay(recPath, dir, W, H) {
     );
     await context.addInitScript(replayScript, rec);
     const page = await context.newPage();
-    page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+    logErrors(page);
     await page.clock.install();
     // the first visit lets Vite bundle the dependencies (it may reload the page once)
     const soundLog = env('SOUNDLOG', '');
@@ -355,9 +368,9 @@ async function replay(recPath, dir, W, H) {
       await sleep(300);
     }
     console.log('the projector draws; recording');
-    await page.addStyleTag({ content: '[class*="tsqd"]{display:none!important}' });
+    await page.addStyleTag({ content: '[class*="tsqd"]{display:none!important}' + env('HIDE', '') });
     const now = await page.evaluate(() => Date.now());
-    await page.clock.pauseAt(now + 200);
+    await page.clock.pauseAt(now + 2000);
     const cdp = await context.newCDPSession(page);
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: Number(env('CSS_RATE', 0.12)) });
@@ -423,7 +436,7 @@ async function main() {
     return;
   }
   const room = await startRoom();
-  const { server, base } = await startVite();
+  const { server, base } = await startVite(newWorlds());
   console.log(`room ${room.url}\npage ${base}/live/${room.game}\nhost token ${room.host_token}`);
   const stop = async () => {
     room.child.kill('SIGTERM');
@@ -517,7 +530,7 @@ async function perf(page) {
     await page.evaluate(() => window.__standBench?.(20));
     const r = await page.evaluate(() => window.__standBench?.(150));
     const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v.toFixed(2)]));
-    console.log(JSON.stringify({ cpu: rate, players: BOTS, total: round(r.total), scene: round(r.scene), kitAndDraw: round(r.kitAndDraw), kitUpdate: round(r.update), drawSubmit: round(r.draw), hudCallsPerFrame: +(r.hudCalls / r.frames).toFixed(2), drawCalls: r.drawCalls }));
+    console.log(JSON.stringify({ cpu: rate, players: BOTS, total: round(r.total), scene: round(r.scene), kitAndDraw: round(r.kitAndDraw), kitUpdate: round(r.update), drawSubmit: round(r.draw), drawCalls: r.drawCalls }));
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 }

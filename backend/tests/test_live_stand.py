@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import live_move as lm  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
 import live_move_stand as stand  # noqa: E402
 from live_stand_fake import FakeLiveDb  # noqa: E402
 
@@ -34,9 +35,9 @@ class World:
         self.db = FakeLiveDb(GAME, HOST, list(questions), time_s=time_s, clock=lambda: self.t[0])
         self.game = stand.StandGame(time_s=time_s, q_count=len(questions))
         if not chase:
-            # mode A's rules alone: no round is a chase (mode B's tests ask for it)
-            self.game.chase_round = lambda qi: False  # type: ignore[method-assign]
-        self.room = lm.Room(GAME, stand.arena_map(), hooks=self.game)
+            # «Встань на ответ» alone: no round is a chase (its own tests ask for it)
+            self.game.kind_for = lambda qi: "stand"  # type: ignore[method-assign]
+        self.room = lm.Room(GAME, stand.arena_map(), hooks=self.game, world="arena")
         self.game.room = self.room
         self.decided: list[tuple[int, list]] = []
         self.changes = 0
@@ -242,7 +243,7 @@ def test_ghosts_fall_float_and_come_back_on_the_right_zone_with_half_points():
     me0 = g.me_of(pid(0))
     assert me0["pts"] == 1000 and me0["streak"] == 1 and me0["place"] == 1 and me0["last"]["ok"] and not me0["ghost"]
     assert g.me_of(pid(1))["ghost"] and g.me_of(pid(1))["last"]["fell"] and g.me_of(pid(3))["last"]["choice"] is None
-    w.run(stand.FLOOR_MS)
+    w.run(rounds.FLOOR_MS)
     assert g.floor == "up" and not frozen(w.room, p0) and ghost(w.room, p1)
     # question 1: three options, key 2 (В). P0 again (streak 2: × 1.1), ghost P1 on В (half, revived), ghost P3 on А
     # (stays a ghost, does not fall again), P2 on Г (closed): falls.
@@ -266,7 +267,7 @@ def test_ghosts_fall_float_and_come_back_on_the_right_zone_with_half_points():
     assert ghost(w.room, p1) and frozen(w.room, p1)             # a ghost on the island until the floor returns
     assert ghost(w.room, p3) and not frozen(w.room, p3)         # still a ghost, floating
     assert g.me_of(pid(1))["last"]["revived"] and not g.me_of(pid(1))["ghost"]
-    w.run(stand.FLOOR_MS + 50)
+    w.run(rounds.FLOOR_MS + 50)
     assert not ghost(w.room, p1) and ghost(w.room, p3) and ghost(w.room, p2)
 
 
@@ -286,7 +287,7 @@ def test_a_late_joiner_does_not_count_falls_and_comes_back():
     assert row["out"] and row["c"] is None and not row["ghost"] and row["pts"] == 0
     assert w.game.res["fell"] == [late.id] and w.game.res["back"] == [late.id] and ghost(w.room, late)
     assert w.game.me_of(pid(2))["last"]["late"] and w.game.res["of"] == 2
-    w.run(stand.FLOOR_MS + 50)
+    w.run(rounds.FLOOR_MS + 50)
     assert not ghost(w.room, late)
 
 
@@ -309,7 +310,7 @@ def test_messages_never_carry_the_key_before_the_close_and_phones_get_no_points_
     w = World(3)
     p0, p1, p2 = w.ps
     hello = w.game.hello()
-    assert hello["letters"] == ["А", "Б", "В", "Г", "Д", "Е"] and hello["stage"] == [800, 520, 80] and hello["floor_ms"] == stand.FLOOR_MS
+    assert hello["letters"] == ["А", "Б", "В", "Г", "Д", "Е"] and hello["stage"] == [800, 520, 80] and hello["floor_ms"] == rounds.FLOOR_MS == 3400
     w.start()
     st = w.game.state(True)
     assert st["phase"] == "countdown" and st["q"]["options"] == ["Ответ 1", "Ответ 2", "Ответ 3", "Ответ 4"]

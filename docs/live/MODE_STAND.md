@@ -47,7 +47,7 @@ battle. The room follows the database; it never moves the state itself, except b
 | `lobby` | `lobby` | players join (`live_join`), connect the socket, run around freely |
 | `countdown` (3 s) | `countdown` | the question, its options and the live zones are shown; running allowed |
 | `open` (`time_s`) | `open` | run to an answer; the last 3 s the alarm shakes (client side) |
-| → closed by the room | `reveal` | the stomp, the floor drops, results; the floor returns after 4 s |
+| → closed by the room | `reveal` | the stomp, the floor drops, results; the floor returns after 3.4 s |
 | `leaderboard` | `leaderboard` | top five |
 | `podium` | `podium` | top five (the first three on the podium), class accuracy, own place |
 | `ended` | `ended` | the room closes the sockets with 4410 one second later |
@@ -85,7 +85,7 @@ The map comes in the `welcome` (`MOVE.md` §4, unchanged format). Units: 1600 ×
   Б 18–24 / 1–4, В 1–7 / 7–10, Г 18–24 / 7–10, Д 9–16 / 1–3, Е 9–16 / 8–10. At the stomp every tile outside the right zone drops (corridors too).
 - The boss is not an entity (no snapshot entry): it stands on the stage and acts from the phase and the clock.
 - Snapshot flags gain `F_GHOST = 1 << 5` (bits 5–7 belong to the mode; a mixed room uses bit 6 for the battle's ice,
-  `F_ICE`, MODE_MIXED.md; a room has one mode, so mode B may reuse 6–7).
+  `F_ICE`, MODE_MIXED.md; «Снежки» uses bit 7 for the throw, MODE_SNOW.md).
 
 ## 4. Messages
 
@@ -98,8 +98,12 @@ seven per question per socket, each under 2 KB. Times are **room ms**: the snaps
 ```jsonc
 {"t": "stand", "k": "hello", "v": 1, "boss": "clock", "q_count": 6, "time_s": 15, "speed": true,
  "stage": [800, 520, 80], "floor": {"x": 20, "y": 160, "tile": 60, "cols": 26, "rows": 12},
- "letters": ["А", "Б", "В", "Г"], "alarm_ms": 3000, "fall_ms": 900, "floor_ms": 4000}
+ "letters": ["А", "Б", "В", "Г", "Д", "Е"], "alarm_ms": 3000, "fall_ms": 900, "floor_ms": 3400,
+ "kinds": ["stand", "track", "snow", "chase"]}       // the kinds this game can come to (MOVE.md §9)
 ```
+
+`floor_ms` is the arena's hold. A round in another place holds longer, so a screen takes the moment of the return from
+`res.back_at`, never from `res.at + floor_ms`.
 
 ### 4.2 `state` — the whole picture, after `hello` and on every change
 
@@ -116,10 +120,12 @@ seven per question per socket, each under 2 KB. Times are **room ms**: the snaps
    "fastest": {"id": 12, "pts": 980, "ms": 1450} | null,  // the alive one who got onto the right zone first
    "fell": [3, 9, 31],                                // characters that fall at this stomp
    "back": [5, 7],                                    // characters that come back to life when the floor returns
-   "at": 96620, "back_at": 100620,                    // room ms of the stomp and of the floor's return
+   "at": 96620, "back_at": 100020,                    // room ms of the stomp and of the floor's return
    "pts": [[12, 980], [5, 380]] },                    // HOST ONLY: every point scorer
  "top": null | [{"id": 12 | null, "name": "Дима", "look": {…}, "pts": 2450, "move": 1}],  // leaderboard, podium (5)
- "acc": null | 69}                                    // podium: right answers in % of all asked
+ "acc": null | 69,                                    // podium: right answers in % of all asked
+ "chase": false, "caught": 0,                         // the hunt (MODE_RUN.md)
+ "kind": "stand"}                                     // the round's kind (MOVE.md §9); absent in the lobby
 ```
 
 - A client animates by **transitions**: `open` → `reveal` plays the stomp and the fall of `res.fell`; `floor`
@@ -144,7 +150,7 @@ did not count (§6). `place`/`of` are among players not kicked.
 
 - Host: `{"t": "cmd", "op": "sync"}` after every `live_next`, `live_kick`, `live_end`. Other host commands as in
   `MOVE.md`; `map` and `npc` are refused in a stand room (`{"t": "err", "code": "op"}`): the arena is the mode's.
-- Phones send nothing new: only the joystick (binary) and pings.
+- Phones send nothing new: only the joystick and presses (binary) and pings.
 
 ## 5. One question, step by step (room ms; T = `time_s` × 1000)
 
@@ -157,7 +163,7 @@ did not count (§6). `place`/`of` are among players not kicked.
 | `closes` | phones stop moving: `MoveClient` sends a still stick from its own `closes` on; the boss jumps |
 | `closes + 250` | the room reads every zone (commands sent before zero have arrived), freezes everyone, writes the answers (one call) |
 | + the call (≈ 0.2–0.6 s) | `state` reveal with `res` (`floor: down`), `me` to each phone. Fallen: frozen for `fall_ms`, then they move as ghosts. Alive on the right zone and ghosts on it: frozen until `back_at` |
-| `res.at + 4000` | `state` with `floor: up`; `F_GHOST` cleared for `res.back`; everyone moves |
+| `res.back_at` | `state` with `floor: up`; `F_GHOST` cleared for `res.back`; everyone moves |
 | host `live_next` | `state` leaderboard with `top`; then the next countdown, … |
 | after the last reveal | `live_next` → `state` podium with `top`, `acc`; `me` with the final numbers |
 
@@ -247,12 +253,17 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
   sends `{"t":"cmd","op":"sync"}` (useHostGame's `onMoved`); a kick is also sent to the room (`kick`).
 - The 3D arena is the welcome's map with the hello's `floor` and `stage` (KIT_3D.md): the boss stands on the stage in
   the middle; the frame and the stage's column are exactly the server's solids.
-- Timeline of a question: the zones light (closed zones plain) at `countdown`; the timer counts `closes −
-  serverNow()`; the live counts per zone come from the snapshot flags; at `closes − alarm_ms` the boss rings and the
-  timer shakes; at `closes` (room clock) the boss jumps; its blow drops the floor at once if the `reveal` is already
+- Timeline of a question (`rounds/run/scene.ts`): the zones light (closed zones plain) at `countdown`; the boss jumps in
+  time to land on its stage at `opens`, the zones' edges light up from the middle outwards and it points at the class; the
+  timer counts `closes − serverNow()`; the live counts per zone come from the snapshot flags; at `closes − alarm_ms` the
+  boss rings, the timer shakes, the floor trembles, the light goes down, the camera moves in by 8 %, whoever stands is on
+  guard and looks at the boss, whoever is on no answer hops; at `closes` (room clock) the boss jumps; its blow drops the floor at once if the `reveal` is already
   here (usually: closes + 0.25 s + the call), else as soon as it comes. Each character in `res.fell` stays where it
-  stood, drops with its tile, and rises out of the pit as a ghost (about 1.7 s), then follows the room again. Survivors
-  on the right zone cheer. `floor: up` raises the tiles and brings `res.back` back to life. A `reveal` older than 1 s
+  stood, totters for the last 0.3 s, hangs in the air a moment after its tile has gone, drops, and rises out of the pit
+  as a ghost (about 1.8 s), then follows the room again. Those on the right zone turn to the class and hop (`cheers.ts`:
+  each at its own pace, every third in its own way, the fastest twice as high under paper) until the floor is back; the
+  camera steps 12 % towards the zone when there is one right one. `floor: up` raises the tiles and brings `res.back` back
+  to life, out of the ghost with a hop in a puff of dust. A `reveal` older than 1 s
   is drawn as it is (the floor down, ghosts floating).
 - Any frame rate (`stand/plan.ts`, `FloorShow` and `fallFrame`; the kit's clock is real time, KIT_3D §4): the floor is
   drawn down at least once between the stomp and its return. The room's `floor: up` waits for a frame that has shown
@@ -260,23 +271,45 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
   itself, and the next frame raises the floor; meanwhile those standing stay where they stood. Each fallen character
   is drawn in its fall at least once (a frame that would skip it shows it ~70 units down, its climb starts after).
   Checked at 2, 0.22 and 0.15 frames a second and with the loop stopped through the reveal (scratch probe, 21.10).
+- A crowd on one spot is drawn apart (`stand/spread.ts`), for every kind of round: up to 22 units aside, never in another
+  zone than the one the room counts a character in; those who run, fly or fall are where the room has them.
+- The camera (`stand/camera.ts`): the whole arena from 44° above the floor, the lowest at which a question with six
+  answers leaves its far signs clear of the pills (a battle's board is lower: a second row of answers there lowers the
+  arena by about 4 % of the height, in one glide of the camera); every move from there is a share of the way to a point
+  of the floor.
+  A viewer who asks for less motion gets the still view, no hops, no somersaults, no tottering.
 - A character is drawn from the room's first position of it (the model is made then): a mixed game's lobby sends no
   positions, and a character drawn before them stood in the arena's corner for the first second of a round.
 - Per frame: positions straight into the scene in the kit's requestAnimationFrame; the timer's second, the zone counts
   and alive/ghosts are written into their elements only when they change; React renders on the room's `state` (about
   seven a question) and the database's polls.
-- A local whole game: `python backend/scripts/live_stand_local.py --local` (the real room, the database in memory,
-  bots) and `node frontend/scripts/stand-local.mjs open | shots | video | perf | replay` (README in the script).
+- A local whole game: `python backend/scripts/live_stand_local.py --local --kind stand` (the real room, the database in
+  memory, bots; `--auto --record` writes the whole game to a file) and `node frontend/scripts/stand-local.mjs open |
+  shots | video | perf | replay` (README in the script).
 
 The phone (`components/live/stand/phone`): during countdown, open and reveal the projector's game in 3D (the kit;
 KIT_3D.md): the same arena, signs, heroes, boss, stomp and ghosts, seen at the projector's tilt, closer, the camera
 following the own hero («Вы» and a white ring) with the arena's whole depth between the question card on top (the four
 answers in the floor's layout) and the stick bottom left, a small map and «Вы на ответе Б» bottom right; the result
-cards over the arena. A weak phone draws the same 3D lighter (resolution, then 30 frames a second); a phone without
+cards over the arena. On its side the phone has the card on the left and the arena in the rest of the screen.
+
+- **One shell for every kind of round** (`scene3d.ts`, `sprites.ts`): the round's plug-in (`rounds/types.ts`, side
+  `phone`) draws the world, says how the thumbs play it (the stick, or the stick and one round button) and where the
+  camera stands. The worlds a game can come to are built in the lobby; the room's map puts one on, never on a second
+  WebGL context.
+- **The status line** is the only line of the screen, read aloud too: how to play until the first touch, the own
+  answer, who caught the player, «Время вышло» from the zero to the blow.
+- **The result waits for the own tile**: the card, its vibration, the ghost's look and the line come in the frame in
+  which the player's own tile falls (`useBlow`), not when the room's message comes.
+- **The own hero is always seen**: its ring and name are drawn over everybody, whoever stands before it is thinned
+  out (`veil.ts`), and on a phone on its side it is kept between the card and the small map or the round button.
+
+A weak phone draws the same 3D lighter (resolution, then 30 frames a second); a phone without
 WebGL 2 plays the flat view, and any phone plays it while its 3D is still loading or being tried again (KIT_3D.md:
 the 3D comes in between questions). A number question is played as four ranges (`20261102090200_live_ranges.sql`,
 CONTRACT.md §4): the card says «Встаньте на промежуток с ответом», the reveal names the true value beside the right
-range (`res.num`). The lobby, the leaderboard and the podium are pages with the 2D map. Others carry no
+range (`res.num`). The lobby, the leaderboard and the podium are pages with the 2D map
+(the leaderboard after a round in another place has none: that place is seen only in its round's picture). Others carry no
 name tag on a phone (§5 of CONTRACT.md: a phone is told no one else's name). The
 database is read at the join, at the podium (`final.unlocked_now`) and when the room is gone, never while it works.
 The hero picker shows the kit's pictures before the join when the link says `mode=stand` (else after the join, in the
@@ -322,7 +355,9 @@ lobby).
    no answers).
 3. The projector and the phone screens.
 
-## 12. Mode B «Убеги от Дедлайна»
+## 12. The other kinds of round
 
-Every second movement round «Дедлайн» leaves its stage and hunts the class (MODE_RUN.md): the same round, zones, write
-and points; `state.chase` and `state.caught` say it, the hunters are the room's NPC entities.
+A question of a full game can also be «Убеги от Дедлайна» (MODE_RUN.md: the same arena, the boss hunts), «Полоса
+препятствий» (MODE_TRACK.md) or «Снежки» (MODE_SNOW.md): `settings.round_kind`, MOVE.md §9. The phases, the write, the
+points, the ghosts and the messages of this file are the same for all four. On the arena of a full game the class goes on
+from where it stands; a round in another place, and the first one back on the arena, begins from a line-up.

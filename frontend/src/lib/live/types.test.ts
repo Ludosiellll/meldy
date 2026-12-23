@@ -7,6 +7,8 @@ import {
   miniGameOf,
   miniGameSettings,
   mixedOf,
+  ROUND_PICKS,
+  roundPickOf,
   STAND_EVERY,
   untilStandRound,
   type HostState,
@@ -48,6 +50,14 @@ describe('the setup’s «Мини-игра с движением»', () => {
     expect(miniGameOf({ mode: 'boss' })).toBe('none'); // a game made before the setting
     expect(STAND_EVERY).toEqual([0, 3, 5, 10]);
     expect(DEFAULT_STAND_EVERY).toBe(5);
+  });
+});
+
+describe('the setup’s «Какая»', () => {
+  it('reads a pick from an address or a game’s settings; anything else is «Все по очереди»', () => {
+    expect(ROUND_PICKS).toEqual(['mix', 'stand', 'chase', 'track', 'snow']);
+    for (const k of ROUND_PICKS) expect(roundPickOf(k)).toBe(k);
+    for (const odd of [undefined, null, '', 'tower', 'Snow', 3]) expect(roundPickOf(odd)).toBe('mix');
   });
 });
 

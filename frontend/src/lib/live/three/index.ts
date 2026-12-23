@@ -11,12 +11,17 @@
  *   …
  *   kit.dispose();                                        // on unmount: frees the GPU and stops the loop
  *
- * Nothing here imports three.js: this file, look.ts, pose.ts, arenaPlan.ts, quality.ts and thumbs.ts stay in the
- * screens' own chunks; only loadKit() fetches the 3D chunk.
+ * Nothing here imports three.js: this file, look.ts, pose.ts, arenaPlan.ts, separate.ts, quality.ts, breathe.ts and thumbs.ts
+ * stay in the screens' own chunks; only loadKit() fetches the 3D chunk.
  */
 import type { Kit, LoadOptions } from './types';
 
-export type { Arena, ArenaLook, Boss, BossKind, BossOptions, BossPhase, CameraSpec, FrameStats, Kit, LoadOptions, Player, View, ViewOptions } from './types';
+export type {
+  Arena, ArenaLook, Boss, BossBody, BossKind, BossOptions, BossPhase, BurstKind, BurstOptions, CameraPlace, CameraSpec, FrameStats, Kit, LightLook, LoadOptions,
+  Motion, MotionKit, Player, PropBatch, PropId, PropSpot, View, ViewOptions, World, WorldId,
+} from './types';
+export type { TrackWorld } from './worlds/track';
+export type { SnowWorld } from './worlds/snow';
 export type { PlayerLook, KitHatId, ExtraHatId, BodyOption, ColourOption, HatOption, ModelId } from './look';
 export {
   ACCESSORIES,
@@ -34,6 +39,8 @@ export {
 export { POSES, type Pose } from './pose';
 export { BOSS_KINDS, BOSS_PHASES, STAGE_BOSS_HEIGHT, ZONE_COLOURS } from './constants';
 export type { ArenaShape, FloorGrid, MoveMap } from './arenaPlan';
+export { Breath } from './breathe';
+export { Separation, type Rect } from './separate';
 export { thumbUrl, paintThumb, bossPictureUrl } from './thumbs';
 
 let chunk: Promise<unknown> | null = null;

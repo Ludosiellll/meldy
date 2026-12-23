@@ -4,6 +4,7 @@
  * phase or the fall), and what a phone says about its own round. Pure, tested in mixed.test.ts.
  */
 import { arenaLive, type StandLast, type StandResult, type StandState } from '../../../lib/live/move/protocol';
+import { WORDS } from './rounds/words';
 import { isStandRound, type GameState, type PlayerResult, type Question } from '../../../lib/live/types';
 
 const ORDER: readonly string[] = ['lobby', 'countdown', 'open', 'reveal', 'leaderboard', 'podium', 'ended'];
@@ -50,11 +51,17 @@ export interface RevealPlan {
   end: number;
 }
 
-/** When the first hit lands after the result came: the boss's jump, the floor's drop and the fall go first. */
-export const HITS_AFTER_MS = 1100;
-/** All the hits within about this long, each at least MIN and at most MAX apart. */
-const HITS_SPREAD_MS = 2400;
-const HIT_MIN_MS = 60;
+/** When a reveal's hits land, ms: the first one `after` its start, all of them within `spread`. */
+export interface HitsTiming {
+  after: number;
+  spread: number;
+  /** But at least this far apart (a hit someone leaps for has to be seen). */
+  gap?: number;
+}
+
+/** A movement round's hits land within this long after the first (RoundKind.hitsAfterMs after the blow). */
+export const ROUND_HITS_SPREAD_MS = 1500;
+/** However few they are, no further apart than this. */
 const HIT_MAX_MS = 280;
 
 /** The boss's HP before a movement round's hits: the first hit's HP plus its damage, else the HP before the heal. */
@@ -66,18 +73,18 @@ export function hpBefore(res: Pick<StandResult, 'hits' | 'hp' | 'healed'>): numb
 }
 
 /**
- * How a movement round's reveal plays on the projector (MODE_MIXED §8, projector 4): after the stomp and the fall the
- * hits land one by one (each with its damage and the HP after it), then one thud for all of them, then the heal, the
- * new phase or the boss's fall. A void round has nothing to play.
+ * How a reveal plays on the projector (MODE_MIXED §8, projector 4), from its start: a movement round's blow, a button
+ * question's key. The hits land one by one (each with its damage and the HP after it), then one thud for all of them,
+ * then the heal, the new phase or the boss's fall. A void round has nothing to play.
  */
-export function revealPlan(res: StandResult, firstMs = HITS_AFTER_MS): RevealPlan {
+export function revealPlan(res: StandResult, { after, spread, gap = 0 }: HitsTiming): RevealPlan {
   const hits = res.void ? [] : (res.hits ?? []);
   const from = hpBefore(res) ?? res.hp ?? 0;
-  const step = hits.length > 1 ? Math.min(HIT_MAX_MS, Math.max(HIT_MIN_MS, HITS_SPREAD_MS / (hits.length - 1))) : 0;
-  const steps = hits.map(([id, dmg, hp], i) => ({ at: firstMs + i * step, id, dmg, hp }));
+  const step = hits.length > 1 ? Math.min(HIT_MAX_MS, Math.max(gap, spread / (hits.length - 1))) : 0;
+  const steps = hits.map(([id, dmg, hp], i) => ({ at: after + i * step, id, dmg, hp }));
   const blow = steps.length ? steps[steps.length - 1].at + 260 : null;
   const tell = !res.void && ((res.healed ?? 0) > 0 || res.phase_changed === 1 || res.phase_changed === 2 || res.defeated === true);
-  const news = tell ? (blow ?? firstMs) + 650 : null;
+  const news = tell ? (blow ?? after) + 650 : null;
   const end = (news ?? blow ?? 0) + 400;
   return { from, hits: steps, blow, news, end };
 }
@@ -107,15 +114,16 @@ export interface MixedOutcome {
 
 /**
  * The phone's line about its own movement round (MODE_MIXED §8, phone 4), from the room's `me.last` and the battle's
- * freeze after the round (`frozen`): «Верно. −141 Дедлайну», «Лёд растаял», «Мимо. Вы заморожены», «Вы не встали ни на
- * один ответ. Вы заморожены», «Вы зашли позже. Этот вопрос не считаем», «Мини-игра не засчитана».
+ * freeze after the round (`frozen`): «Верно. −141 Дедлайну», «Лёд растаял», «Мимо. Вы заморожены», «Вы не встали на
+ * ответ. Вы заморожены» (`missed`: the round's own words, rounds/words.ts), «Вы зашли позже. Этот вопрос не считаем»,
+ * «Мини-игра не засчитана».
  */
-export function mixedOutcome(last: StandLast, frozen: boolean, nb: (n: number) => string = String): MixedOutcome {
+export function mixedOutcome(last: StandLast, frozen: boolean, nb: (n: number) => string = String, missed: string = WORDS.stand.missed): MixedOutcome {
   if (last.void) return { tone: 'void', title: 'Мини-игра не засчитана', big: null, lines: ['Связь с ареной пропала.', 'Урон и лёд не изменились.'] };
   if (last.late) return { tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] };
   if (last.ok && last.thawed) return { tone: 'thaw', title: 'Лёд растаял', big: null, lines: ['Ответ верный. Урона в этот раз нет.', 'Со следующего вопроса бьёте как все.'] };
   if (last.ok) return { tone: 'ok', title: 'Верно', big: `−${nb(last.pts)}`, lines: ['урона Дедлайну'] };
-  const what = last.choice === null ? 'Вы не встали ни на один ответ' : 'Мимо';
+  const what = last.choice === null ? missed : 'Мимо';
   const still = frozen && !last.froze;
   return { tone: 'frozen', title: what, big: null, lines: [still ? 'Вы всё ещё заморожены.' : 'Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] };
 }

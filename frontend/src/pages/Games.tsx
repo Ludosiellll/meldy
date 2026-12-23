@@ -6,13 +6,14 @@ import { Character } from '../components/live/art/Character';
 import GamePicker from '../components/games/GamePicker';
 import ChallengeList from '../components/challenge/ChallengeList';
 import { DUEL_ENTRY } from '../components/duel/copy';
-import { GAMES, PLAY_PATH } from '../components/games/copyGames';
+import { GAMES, NEW_GAMES_READY, PLAY_PATH, gameModes, type GameId } from '../components/games/copyGames';
+import { GAME_FRAMES } from '../components/games/frames';
 import { liveGameOpen } from '../components/test/gameEntry';
 import { STAND_RUN, STAND_RUN_PHONE } from '../lib/footage';
 import { follow } from '../lib/footageSync';
 import { bossPictureUrl } from '../lib/live/three/thumbs';
+import { ROUND_KIND_PICK } from '../lib/live/types';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
-import run from '../components/home3/game/run.webp';
 import '../styles/paper.css';
 import '../components/games/games.css';
 
@@ -21,8 +22,8 @@ import '../components/games/games.css';
  * как "лекции"»): the live game in one place. What it is — the real game on the projector and one student's phone in the
  * same moment (lib/footage STAND_RUN and STAND_RUN_PHONE, kept in step as on the landing); «Начать игру» — the user's own
  * tests and exams (GamePicker), each to the game's setup /live/new; beside it «Соревнование по ссылке» (the same list, to
- * /live/challenge, docs/live/CHALLENGE.md), whose challenges are listed under the games with their results; the three
- * games in plain words; and for a student
+ * /live/challenge, docs/live/CHALLENGE.md), whose challenges are listed under the games with their results; the
+ * battle and its movement games in plain words; and for a student
  * «Войти в игру по коду», the phone's page /play. The games a teacher played are not listed: the server keeps no list a
  * page can read (live_games is closed to the client), and the tab that ran a game forgets it when closed.
  *
@@ -37,6 +38,7 @@ export default function Games() {
   const [follower, setFollower] = useState<HTMLVideoElement | null>(null);
   useEffect(() => (lead && follower ? follow(lead, follower, STAND_RUN.duration) : undefined), [lead, follower]);
   const open = liveGameOpen();
+  const modes = gameModes(NEW_GAMES_READY);
 
   return (
     // «?» here opens the guide on its chapter (chapters.ts «game»).
@@ -97,8 +99,8 @@ export default function Games() {
         <h2 id="gm-modes-h" className="gm-h2">
           {GAMES.modesTitle}
         </h2>
-        <ul className="gm-mode-list">
-          {GAMES.modes.map((mode) => (
+        <ul className="gm-mode-list" data-games={modes.length}>
+          {modes.map((mode) => (
             <li key={mode.id} className="gm-mode" data-mode={mode.id}>
               <ModePicture id={mode.id} />
               <h3 className="gm-mode-h">{mode.name}</h3>
@@ -106,7 +108,7 @@ export default function Games() {
             </li>
           ))}
         </ul>
-        <p className="gm-note">{GAMES.modesNote}</p>
+        <p className="gm-note">{GAMES.modesNote(ROUND_KIND_PICK)}</p>
       </section>
 
       {picking ? <GamePicker mode={picking} onClose={() => setPicking(null)} /> : null}
@@ -114,31 +116,26 @@ export default function Games() {
   );
 }
 
-/** Each game's picture: the battle as the setup draws it, the stand game's real frame, the boss that hunts. */
-function ModePicture({ id }: { id: string }) {
-  if (id === 'stand') {
-    return (
-      <div className="gm-mode-pic" data-pic="stand" aria-hidden="true">
-        <img src={run} alt="" width={800} height={450} loading="lazy" decoding="async" />
-      </div>
-    );
-  }
-  if (id === 'chase') {
-    return (
-      <div className="gm-mode-pic" data-pic="chase" aria-hidden="true">
-        <img className="gm-chase-boss" src={bossPictureUrl('clock')} alt="" width={200} height={200} loading="lazy" decoding="async" />
-        <Character look={{ body: 'drop', colour: 'green', eyes: 'round', hat: 'none' }} size={44} className="gm-runner" style={{ left: '12%', bottom: 14 }} />
-        <Character look={{ body: 'round', colour: 'pink', eyes: 'round', hat: 'antenna' }} size={40} className="gm-runner" style={{ right: '10%', bottom: 22 }} phaseMs={300} />
-      </div>
-    );
-  }
+/** Each game's picture: its real frame (frames.ts); until it has one, the battle as the setup draws it and the boss that hunts. */
+function ModePicture({ id }: { id: GameId }) {
+  const frame = GAME_FRAMES[id];
   return (
-    <div className="gm-mode-pic" data-pic="battle" aria-hidden="true">
-      <div className="gm-battle">
-        <Boss size={112} phase={0} />
-        <Character look={{ body: 'round', colour: 'blue', eyes: 'round', hat: 'none' }} size={46} style={{ left: 10, top: 74 }} />
-        <Character look={{ body: 'drop', colour: 'yellow', eyes: 'round', hat: 'antenna' }} size={46} style={{ left: 168, top: 70 }} phaseMs={300} />
-      </div>
+    <div className="gm-mode-pic" data-pic={frame ? 'frame' : id} aria-hidden="true">
+      {frame ? (
+        <img src={frame} alt="" width={800} height={450} loading="lazy" decoding="async" />
+      ) : id === 'chase' ? (
+        <>
+          <img className="gm-chase-boss" src={bossPictureUrl('clock')} alt="" width={200} height={200} loading="lazy" decoding="async" />
+          <Character look={{ body: 'drop', colour: 'green', eyes: 'round', hat: 'none' }} size={44} className="gm-runner" style={{ left: '12%', bottom: 14 }} />
+          <Character look={{ body: 'round', colour: 'pink', eyes: 'round', hat: 'antenna' }} size={40} className="gm-runner" style={{ right: '10%', bottom: 22 }} phaseMs={300} />
+        </>
+      ) : id === 'battle' ? (
+        <div className="gm-battle">
+          <Boss size={112} phase={0} />
+          <Character look={{ body: 'round', colour: 'blue', eyes: 'round', hat: 'none' }} size={46} style={{ left: 10, top: 74 }} />
+          <Character look={{ body: 'drop', colour: 'yellow', eyes: 'round', hat: 'antenna' }} size={46} style={{ left: 168, top: 70 }} phaseMs={300} />
+        </div>
+      ) : null}
     </div>
   );
 }

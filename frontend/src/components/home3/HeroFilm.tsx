@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { LANDING_FILM_PHONE, LANDING_FILM_WIDE } from '../../lib/footage';
 import Footage from '../film/Footage';
 import { usePrefersReducedMotion } from '../landing/usePrefersReducedMotion';
@@ -14,12 +15,29 @@ const ICON: Record<State, string> = {
   ended: 'M4.5 12a7.5 7.5 0 1 0 2.6-5.7M4.5 4v4.5H9',
 };
 
+/** The second the film leaves the desk for the close-up: no scene from here on has the desk's floor. */
+export const FIRST_CUT = 4.57;
+/** The second the film's last scene begins: its floor is a little higher than the desk's (measured on the file). */
+export const LAST_SCENE = 18.02;
+
+/** The floor the page goes on with: the desk's, none in the middle scenes, the last drawing's. */
+export type Floor = 'start' | 'none' | 'end';
+
+export function floorAt(second: number): Floor {
+  if (second < FIRST_CUT) return 'start';
+  return second < LAST_SCENE ? 'none' : 'end';
+}
+
 /**
  * The landing's drawn film over its picture (HeroTop): it starts by itself, plays once and stays on its last drawing.
  * Its one button stops it, lets it go on and shows it again (a picture that moves for longer than five seconds must
  * be possible to stop). With reduced motion or on a thin connection nothing is fetched until the button is pressed.
+ *
+ * `onFloor` says which floor the film stands on, for the page draws that line on to the window's edge (HeroTop `floor`);
+ * in the middle scenes there is none, the line goes, and on a laptop the film grows down to the row below (hero3.css
+ * --ext), for the close-up is black to its foot. Nothing else of the page answers the film.
  */
-export default function HeroFilm({ phone, thin }: { phone: boolean; thin: boolean }) {
+export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thin: boolean; onFloor?: (floor: Floor) => void }) {
   const reduce = usePrefersReducedMotion();
   const [asked, setAsked] = useState(false);
   const [held, setHeld] = useState(false);
@@ -43,6 +61,32 @@ export default function HeroFilm({ phone, thin }: { phone: boolean; thin: boolea
     };
   }, [video]);
 
+  useEffect(() => {
+    if (!video || !onFloor) return undefined;
+    let ask = 0;
+    let told: Floor | undefined;
+    const read = (at: number) => {
+      const floor = floorAt(at);
+      if (floor === told) return;
+      told = floor;
+      // Now, not in the next frame: the page's floor and the film's size change with the film's own cut.
+      flushSync(() => onFloor(floor));
+    };
+    // On the very frame where the browser can say so; every quarter of a second otherwise.
+    const onFrame = (_now: number, frame: { mediaTime: number }) => {
+      read(frame.mediaTime);
+      ask = video.requestVideoFrameCallback(onFrame);
+    };
+    const onTime = () => read(video.currentTime);
+    const byFrame = typeof video.requestVideoFrameCallback === 'function';
+    if (byFrame) ask = video.requestVideoFrameCallback(onFrame);
+    else video.addEventListener('timeupdate', onTime);
+    return () => {
+      if (byFrame) video.cancelVideoFrameCallback(ask);
+      else video.removeEventListener('timeupdate', onTime);
+    };
+  }, [video, onFloor]);
+
   const press = () => {
     if (state === 'playing') {
       setHeld(true);
@@ -58,7 +102,7 @@ export default function HeroFilm({ phone, thin }: { phone: boolean; thin: boolea
   return (
     <>
       {on ? <Footage key={tries} ref={setVideo} footage={phone ? LANDING_FILM_PHONE : LANDING_FILM_WIDE} still={false} play={!held} once /> : null}
-      <button type="button" className="p3-film-btn" aria-label={LABEL[state]} title={LABEL[state]} onClick={press}>
+      <button type="button" className="p3-play p3-play--film" aria-label={LABEL[state]} title={LABEL[state]} onClick={press}>
         <svg viewBox="0 0 24 24" fill={state === 'still' || state === 'paused' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d={ICON[state]} />
         </svg>

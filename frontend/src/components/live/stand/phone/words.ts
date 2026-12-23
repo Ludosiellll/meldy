@@ -5,12 +5,12 @@
 import type { StandLast, StandMe, StandState } from '../../../../lib/live/move/protocol';
 import type { UnlockId } from '../../../../lib/live/types';
 import { NBSP, nb, plural } from '../../player/copy';
+import { WORDS } from '../rounds/words';
 
-export const TITLE = 'Встань на ответ';
+export const TITLE = WORDS.stand.name;
 
 /** Zone index = option index: the letters and the floor colours of the projector's arena (lib/live/three/internal/arena.ts). */
-export const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'] as const;
-export const ZONE_COLOURS = ['#ff6f61', '#4d8dff', '#ffc531', '#36c47c', '#b07cff', '#ff8fc8'] as const;
+export { LETTERS, ZONE_COLOURS } from './letters';
 
 export const points = (n: number) => `${nb(n)}${NBSP}${plural(n, 'очко', 'очка', 'очков')}`;
 /** «4 место из 24». */
@@ -18,13 +18,6 @@ export const placeLine = (place: number, of: number) => `${place}${NBSP}мест
 /** «3 верных подряд» (only from 2). */
 export const streakLine = (n: number) => `${n}${NBSP}${plural(n, 'верный', 'верных', 'верных')} подряд`;
 export const playersLine = (n: number) => `${plural(n, 'Играет', 'Играют', 'Играют')} ${n}`;
-
-/** Where the own character stands: a live zone, a closed one (fewer options than zones), or none. */
-export function zoneLine(zone: number, options: number): string {
-  if (zone < 0) return 'Бегите к ответу';
-  if (zone >= options) return 'Здесь нет ответа';
-  return `Вы на ${LETTERS[zone]}`;
-}
 
 /** ok: right; fell: wrong or none (now a ghost: calm, not alarming); ghost: a ghost on the right answer; seen: late. */
 export type Tone = 'ok' | 'fell' | 'ghost' | 'seen';
@@ -39,15 +32,16 @@ export interface Outcome {
 
 /**
  * The reveal's sheet from the room's `me.last` (§4.3): right, wrong (the fall), a ghost on the right answer, a late
- * joiner. A ghost's wrong answer is no new fall (`fell` false): it stays a ghost.
+ * joiner. A ghost's wrong answer is no new fall (`fell` false): it stays a ghost. `missed`: the round's own words for
+ * no answer (rounds/words.ts).
  */
-export function outcomeOf(last: StandLast, streak: number): Outcome {
+export function outcomeOf(last: StandLast, streak: number, missed: string): Outcome {
   if (last.late) return { tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] };
   if (last.ok && last.revived) return { tone: 'ghost', title: 'Призрак на верном ответе', big: `+${nb(last.pts)}`, lines: ['Скоро вернётесь.'] };
   if (last.ok) return { tone: 'ok', title: 'Верно', big: `+${nb(last.pts)}`, lines: streak >= 2 ? [streakLine(streak)] : [] };
-  const what = last.choice === null ? 'Вы не встали на ответ' : 'Мимо';
-  if (last.fell) return { tone: 'fell', title: what, big: null, lines: ['Теперь вы призрак.', 'Встаньте на верный ответ, и вы вернётесь.'] };
-  return { tone: 'fell', title: what, big: null, lines: ['Вы пока призрак.', 'Встаньте на верный ответ, и вы вернётесь.'] };
+  const what = last.choice === null ? missed : 'Мимо';
+  if (last.fell) return { tone: 'fell', title: what, big: null, lines: ['Теперь вы призрак.', 'Ответьте верно, и вы вернётесь.'] };
+  return { tone: 'fell', title: what, big: null, lines: ['Вы пока призрак.', 'Ответьте верно, и вы вернётесь.'] };
 }
 
 /** The own result of the question in this state, once the room has sent it (`me` can come a moment after `state`). */

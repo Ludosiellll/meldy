@@ -2,7 +2,7 @@
    dark), its buttons and pages. Only transform and opacity animate; prefers-reduced-motion: none. The answer letters
    and the map use the projector's floor colours (lib/live/three/internal/arena.ts), the same in both themes. */
 
-.sp { --sp-red: #ff6f61; --sp-blue: #4d8dff; --sp-yellow: #ffc531; --sp-green: #36c47c; --sp-ghost: #ddd8fb; --sp-back: #a9dfbb; }
+.sp { --sp-red: #ff6f61; --sp-blue: #4d8dff; --sp-yellow: #ffc531; --sp-green: #36c47c; --sp-violet: #b07cff; --sp-pink: #ff8fc8; --sp-ghost: #ddd8fb; --sp-back: #a9dfbb; }
 .dark .sp { --sp-ghost: #4a4478; --sp-back: #2f5c40; }
 
 /* ─── a character's picture: the kit's WebP, the clothes painted through its own mask ─── */
@@ -62,9 +62,10 @@
 /* The question: its number, the big timer, the text. */
 .sp-q { padding: 12px 14px 14px 16px; }
 .sp-q__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sp-q__n { font: 600 14px/1.2 var(--ph-sans, sans-serif); color: var(--lp-ink-2); }
-.sp-q__chase { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #e5483a; color: #fff; font: 700 12px/1.4 var(--ph-sans, sans-serif); }
-.sp-q__multi { display: block; margin-top: 4px; font: 700 13px/1.3 var(--ph-sans, sans-serif); color: #1d4fb0; }
+.sp-q__n { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 14px/1.2 var(--ph-sans, sans-serif); color: var(--lp-ink-2); }
+.sp-q__badge { padding: 2px 8px; border-radius: 999px; background: var(--lp-ink); color: var(--lp-canvas); font: 700 12px/1.4 var(--ph-sans, sans-serif); white-space: nowrap; }
+.sp-q__badge[data-kind='chase'] { background: #c93a2d; color: #fff; }
+.sp-q__multi { flex-basis: 100%; font: 700 13px/1.3 var(--ph-sans, sans-serif); color: var(--lp-blue-ink); }
 .sp-clock {
   width: 62px;
   height: 62px;
@@ -123,10 +124,10 @@
 .sp-opt[data-mark='dim'] { opacity: 0.5; }
 .sp-opt__ok { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--sp-green); color: #0b121c; }
 
-.sp-ghostline { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--sp-ghost); color: #0b121c; font: 600 14px/1.3 var(--ph-sans, sans-serif); flex: none; }
-/* a battle's movement round (MixedPhone): frozen in the battle, the way out of the ice; shown in 3D too */
-.sp-iceline { position: relative; z-index: 1; align-self: flex-start; margin: 0; padding: 8px 12px; border-radius: 12px; background: #dff3ff; box-shadow: inset 0 0 0 1.5px #9fd6f2; color: #0b121c; font: 600 14px/1.3 var(--ph-sans, sans-serif); flex: none; }
-.dark .sp-ghostline { color: #fff; }
+/* What the player is in this question (a ghost, frozen in the battle) and the way out of it: the card's last line. */
+.sp-note { margin: 10px 0 0; padding: 7px 11px; border-radius: 11px; background: var(--sp-ghost); color: #0b121c; font: 600 14px/1.3 var(--ph-sans, sans-serif); }
+.dark .sp-note { color: #fff; }
+.sp-note[data-ice] { background: #dff3ff; box-shadow: inset 0 0 0 1.5px #9fd6f2; color: #0b121c; }
 
 /* The field: the map and the stick, no box of its own. Pressing anywhere here starts the stick (also on the map). */
 .sp-field {
@@ -140,7 +141,12 @@
   touch-action: none;
   cursor: grab;
 }
+.sp-side { display: contents; }
 .sp-mapbox { position: relative; flex: 1 1 auto; min-height: 0; }
+/* The small map is the arena's: another world shows the whole of itself, and between two questions nothing to run in. */
+.sp-play[data-world='track'] .sp-map, .sp-play[data-world='snow'] .sp-map { visibility: hidden; }
+.sp-play:not([data-world='arena'])[data-phase='leaderboard'] .sp-stick, .sp-play:not([data-world='arena'])[data-phase='leaderboard'] .sp-knob { display: none; }
+/* The one line of the round: where the own answer is, a catch, a fall; seen and read aloud. */
 .sp-status {
   align-self: center;
   margin: 0 0 8px;
@@ -151,22 +157,55 @@
   background: var(--lp-card);
   box-shadow: inset 0 0 0 1.5px var(--lp-line);
   pointer-events: none;
-  white-space: nowrap;
+  text-align: center;
 }
 .sp-status[data-zone='0'] { background: var(--sp-red); color: #0b121c; box-shadow: none; }
 .sp-status[data-zone='1'] { background: var(--sp-blue); color: #0b121c; box-shadow: none; }
 .sp-status[data-zone='2'] { background: var(--sp-yellow); color: #0b121c; box-shadow: none; }
 .sp-status[data-zone='3'] { background: var(--sp-green); color: #0b121c; box-shadow: none; }
+.sp-status[data-zone='4'] { background: var(--sp-violet); color: #0b121c; box-shadow: none; }
+.sp-status[data-zone='5'] { background: var(--sp-pink); color: #0b121c; box-shadow: none; }
 .sp-map { display: block; width: 100%; aspect-ratio: 1560 / 720; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 1.5px var(--lp-line); }
-.sp-hint { position: absolute; left: 0; right: 0; top: 0; margin: 0; text-align: center; font: 500 14px/1.3 var(--ph-sans, sans-serif); color: var(--lp-ink-2); pointer-events: none; transition: opacity 0.3s ease; }
-.sp-hint[data-gone='true'] { opacity: 0; }
-.sp-field:not([data-ready]) .sp-hint { opacity: 0; }
 .sp-stick, .sp-knob { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; will-change: transform; transition: opacity 0.18s ease; }
 .sp-stick { width: 112px; height: 112px; margin: -56px 0 0 -56px; background: rgba(11, 18, 28, 0.07); box-shadow: inset 0 0 0 2px rgba(11, 18, 28, 0.16); }
 .sp-knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; background: #fff; box-shadow: 0 2px 8px rgba(11, 18, 28, 0.22), inset 0 0 0 2px rgba(11, 18, 28, 0.1); }
 .dark .sp-stick { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.2); }
 .sp-stick[data-state='rest'], .sp-knob[data-state='rest'] { opacity: 0.5; }
 .sp-stick[data-state='off'], .sp-knob[data-state='off'] { opacity: 0; }
+/* the room holds the character: the stick is there and waits */
+.sp-stick[data-held='true'], .sp-knob[data-held='true'] { filter: grayscale(1) brightness(0.75); }
+
+/* The round's own button: the colour and the letter of the wagon opposite, a ring that fills between two throws. */
+.sp-throw {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--zone, var(--lp-soft));
+  color: #0b121c;
+  box-shadow: 0 6px 18px rgba(10, 12, 40, 0.32), inset 0 0 0 3px rgba(255, 255, 255, 0.55);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+  transition: transform 0.09s ease-out, opacity 0.18s ease, background-color 0.16s ease;
+}
+:where(.lp) .sp-throw { touch-action: none; }
+.sp-throw b { font: 800 44px/0.95 var(--ph-sans, sans-serif); letter-spacing: -0.02em; }
+.sp-throw span { font: 700 14px/1 var(--ph-sans, sans-serif); }
+.sp-throw svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); opacity: 0; pointer-events: none; }
+.sp-throw circle { fill: none; stroke: #0b121c; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 302; stroke-dashoffset: 302; }
+.sp-throw[data-state='pale'] { opacity: 0.45; }
+.sp-throw[data-cooling='true'] b, .sp-throw[data-cooling='true'] span { opacity: 0.45; }
+.sp-throw[data-cooling='true'] svg { opacity: 1; }
+.sp-throw[data-cooling='true'] circle { animation: sp-cool 1s linear both; }
+.sp-throw[data-again='true'] { animation: sp-again 0.42s ease-in-out 2; }
+.sp-throw[data-down='true'] { transform: scale(0.94); }
 .sp-field:not([data-ready]) .sp-stick, .sp-field:not([data-ready]) .sp-knob { opacity: 0; }
 
 /* The result of a question, in the question's place. */
@@ -185,7 +224,7 @@
 .sp-place { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: sp-rise 0.42s var(--lp-ease) both; }
 .sp-place__big { margin: 0; font: 800 30px/1.1 var(--ph-sans, sans-serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .sp-board { list-style: none; margin: 0; padding: 4px 0; display: grid; gap: 2px; flex: none; background: var(--lp-card); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--lp-line); }
-.sp-board__row { display: flex; align-items: center; gap: 8px; padding: 2px 14px 2px 10px; min-height: 38px; font: 600 15px/1.2 var(--ph-sans, sans-serif); }
+.sp-board__row { display: flex; align-items: center; gap: 8px; margin: 0 4px; padding: 2px 10px 2px 6px; border-radius: 14px; min-height: 38px; font: 600 15px/1.2 var(--ph-sans, sans-serif); }
 .sp-board__row[data-me='true'] { background: var(--lp-soft); }
 .sp-board__n { width: 18px; text-align: right; color: var(--lp-ink-2); font-variant-numeric: tabular-nums; }
 .sp-board__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -219,60 +258,63 @@
 .sp-play { z-index: 1; }
 .sp-play[data-view='3d'] { background: transparent; gap: 0; }
 .sp-play[data-view='3d'] .sp-card { box-shadow: 0 6px 22px rgba(10, 12, 40, 0.28); }
-.sp-play[data-view='3d'] .sp-opts,
-.sp-play[data-view='3d'] .sp-status,
-.sp-play[data-view='3d'] .sp-ghostline { display: none; }
-.sp-qopts { display: none; }
-.sp-play[data-view='3d'] .sp-qopts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; list-style: none; margin: 10px 0 0; padding: 0; }
-.sp-qopts li { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 13px/1.2 var(--ph-sans, sans-serif); }
+/* The own result says the answer too: the hero may stand far from it. */
+.sp-play[data-view='3d'] .sp-opts { margin-top: 8px; z-index: 1; }
+.sp-play[data-view='3d'] .sp-opt:not([data-mark='key']) { display: none; }
+.sp-play[data-view='3d'] .sp-opt { animation: sp-rise 0.42s var(--lp-ease) 0.08s both; }
+.sp-qopts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; list-style: none; margin: 8px -6px 0; padding: 0; }
+.sp-qopts[data-long] { grid-template-columns: 1fr; }
+.sp-qopts li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 6px 2px 4px; border-radius: 8px; font: 600 13.5px/1.2 var(--ph-sans, sans-serif); }
+.sp-qopts li[data-here='true'] { background: color-mix(in srgb, var(--zone) 30%, transparent); box-shadow: inset 0 0 0 2px var(--zone); }
 .sp-qopts b { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: var(--zone); color: #0b121c; font: 800 12px/1 var(--ph-sans, sans-serif); }
-.sp-qopts span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-qopts li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-play[data-view='3d'] .sp-field { padding: 0; }
-.sp-play[data-view='3d'] .sp-mapbox {
-  position: absolute;
-  right: 0;
-  bottom: 74px;
-  width: 152px;
-  height: 84px;
-  flex: none;
-}
-.sp-play[data-view='3d'] .sp-map { border-radius: 12px; box-shadow: 0 0 0 3px rgba(17, 19, 38, 0.82), 0 6px 18px rgba(10, 12, 40, 0.3); }
-.sp-here { display: none; }
-.sp-play[data-view='3d'] .sp-here {
+/* The controls of the right thumb, from the bottom up: the line, the small map over it; with a round button under it. */
+.sp-play[data-view='3d'] .sp-side {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 216px;
-  min-height: 64px;
+  max-width: calc(100% - 160px);
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 10px;
-  border-radius: 18px;
-  background: var(--lp-card);
-  color: var(--lp-ink);
-  box-shadow: 0 6px 22px rgba(10, 12, 40, 0.28);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
   pointer-events: none;
 }
-.sp-here__l { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--lp-soft); color: #0b121c; font: 800 22px/1 var(--ph-sans, sans-serif); }
-.sp-here[data-zone='0'] .sp-here__l { background: var(--sp-red); }
-.sp-here[data-zone='1'] .sp-here__l { background: var(--sp-blue); }
-.sp-here[data-zone='2'] .sp-here__l { background: var(--sp-yellow); }
-.sp-here[data-zone='3'] .sp-here__l { background: var(--sp-green); }
-.sp-here:not([data-zone='0']):not([data-zone='1']):not([data-zone='2']):not([data-zone='3']) .sp-here__l { display: none; }
-.sp-here__w { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sp-here__k { font: 600 12.5px/1.2 var(--ph-sans, sans-serif); color: var(--lp-ink-2); }
-.sp-here:not([data-zone='0']):not([data-zone='1']):not([data-zone='2']):not([data-zone='3']) .sp-here__k { font-size: 15px; color: var(--lp-ink); font-weight: 700; }
-.sp-here__t { font: 750 15px/1.15 var(--ph-sans, sans-serif); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.sp-play[data-view='3d'] .sp-hint { left: 0; right: auto; width: 184px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.sp-play[data-view='3d'] .sp-mapbox { order: -1; width: 152px; height: 84px; flex: none; }
+.sp-play[data-world='track'] .sp-side .sp-mapbox, .sp-play[data-world='snow'] .sp-side .sp-mapbox { display: none; }
+.sp-play[data-view='3d'] .sp-status { align-self: auto; margin: 0; padding: 10px 16px; border-radius: 20px; font-size: 16px; }
+.sp-play[data-view='3d'] .sp-status:not([data-zone]), .sp-play[data-view='3d'] .sp-status[data-zone=''] { box-shadow: 0 6px 22px rgba(10, 12, 40, 0.28); }
+.sp-play[data-view='3d'] .sp-throw { margin: 4px 8px 8px 0; }
+.sp-play[data-view='3d'] .sp-map { border-radius: 12px; box-shadow: 0 0 0 3px rgba(17, 19, 38, 0.82), 0 6px 18px rgba(10, 12, 40, 0.3); }
 .sp-play[data-view='3d'] .sp-stick { background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.75); }
 .sp-play[data-view='3d'] .sp-stick[data-state='rest'], .sp-play[data-view='3d'] .sp-knob[data-state='rest'] { opacity: 0.85; }
 
-/* A phone on its side: the game is drawn for a phone held upright. A laptop's short window is no phone on its side: the
-   game is played there with the keys (review of 08.11), so only a touch screen is asked to turn. */
-.sp-turn { display: none; }
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .sp-turn { display: grid; place-items: center; position: absolute; inset: 0; z-index: 60; background: var(--lp-canvas); font: 600 18px/1.3 var(--ph-sans, sans-serif); padding: 24px; text-align: center; }
+/* The answers outside the picture (track, snow): their letters at the edge they are past, on a sign that points there. */
+.sp-edges { position: absolute; top: 10px; left: -4px; right: -4px; display: flex; justify-content: space-between; pointer-events: none; }
+.sp-edges > div { display: flex; gap: 2px; }
+.sp-edges b { position: relative; display: grid; place-items: center; width: 42px; height: 34px; background: #fff; clip-path: polygon(0 50%, 13px 0, 100% 0, 100% 100%, 13px 100%); }
+.sp-edges b[hidden] { display: none; }
+.sp-edges b::before { content: ''; position: absolute; inset: 3px 3px 3px 4px; background: var(--zone); clip-path: polygon(0 50%, 11px 0, 100% 0, 100% 100%, 11px 100%); }
+.sp-edges i { position: relative; left: 4px; font: 800 18px/1 var(--ph-sans, sans-serif); font-style: normal; color: #0b121c; }
+.sp-edges b[data-side='1'], .sp-edges b[data-side='1'] i { transform: scaleX(-1); }
+
+/* A phone on its side (a laptop's short window too): the card stands beside the game. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sp-play { display: grid; grid-template-columns: minmax(0, min(43%, 360px)) minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 12px; align-content: start; }
+  .sp-play > * { grid-column: 1; }
+  .sp-play > .sp-field { grid-column: 2; grid-row: 1 / span 6; min-height: 0; height: calc(100vh - var(--lp-top) - var(--lp-bottom) - 20px); height: calc(100dvh - var(--lp-top) - var(--lp-bottom) - 20px); }
+  .sp-play[data-view='3d'] > .sp-card, .sp-play[data-view='3d'] > .sp-opts { position: relative; z-index: 1; }
+  .sp-play[data-view='3d'] > .sp-field { grid-area: auto; position: absolute; inset: calc(var(--lp-top) + 10px) calc(var(--lp-right) + 12px) calc(var(--lp-bottom) + 10px) calc(var(--lp-left) + 12px); height: auto; }
+  /* the line in the sky: down here it would lie over the runner's feet and the wagons' letters */
+  .sp-play[data-view='3d'] .sp-side { top: 0; justify-content: space-between; }
+  .sp-play[data-view='3d'] .sp-mapbox { order: 0; }
+  .sp-play .sp-q__text { font-size: 17px; }
+  .sp-play .sp-clock { width: 52px; height: 52px; font-size: 26px; }
+  .sp-out__big { font-size: 34px; }
+}
+@media (max-width: 380px) {
+  .sp-play[data-view='3d'] .sp-throw { width: 92px; height: 92px; }
 }
 
 /* ─── the hero picker ─── */
@@ -324,6 +366,8 @@
   60% { transform: rotate(-6deg); }
   80% { transform: rotate(4deg); }
 }
+@keyframes sp-cool { to { stroke-dashoffset: 0; } }
+@keyframes sp-again { 0%, 100% { transform: none; } 50% { transform: scale(1.12); } }
 @keyframes sp-hop { 0% { transform: translateY(14px) scale(0.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes sp-pop { 0% { transform: scale(0.86); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
 @keyframes sp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
@@ -332,5 +376,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sp *, .sp *::before, .sp *::after { animation: none !important; transition: none !important; }
+  /* the wait between two throws is told by the button's own colour */
+  .sp-throw[data-cooling='true'] svg { opacity: 0; }
   .sp-lost { animation: none; }
 }

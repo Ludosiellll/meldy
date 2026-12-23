@@ -231,6 +231,7 @@ class Conn:
         self.ip = ip
         self.limits = limits
         self.role = ""
+        self.worlds = False                   # its page knows the places of the new kinds (hello: "worlds": 1)
         self.player: lm.Player | None = None
         self.runner: RoomRunner | None = None
         self.outbox: deque[str] = deque()
@@ -321,7 +322,7 @@ class RoomRunner:
                             hooks=self.mode.hooks if self.mode else None)
         if self.mode is not None:
             self.mode.attach(self.room)
-        self.tick_at = time.perf_counter()              # when the last tick started (a mode maps its clock with it)
+        self.tick_at = time.perf_counter()              # when the last tick started (now_ms counts from it)
         self.host_hash = host_hash
         self._host_token = host_token   # kept in memory only, for the periodic «has the game ended» check
         self.hosts: list[Conn] = []
@@ -367,23 +368,7 @@ class RoomRunner:
     def tick(self) -> None:
         room = self.room
         room.step()
-        if room.events:
-            for event in room.events:
-                text = _dumps(event)
-                for c in self.hosts:
-                    c.send_text(text)
-                if event.get("t") == "add" and event["e"][1] == lm.KIND_PLAYER:
-                    # Phones learn another player's look only (CONTRACT.md §5: names are the projector's); the
-                    # newcomer itself already has its own entry from the welcome.
-                    entry = event["e"]
-                    text = _dumps({"t": "add", "e": _for_phones(entry)})
-                    for c in self.conns.values():
-                        if c.player is not None and c.player.id != entry[0]:
-                            c.send_text(text)
-                else:
-                    for c in self.conns.values():
-                        c.send_text(text)
-            room.events.clear()
+        self.send_events()
         if room.tick % lm.SNAP_EVERY == 0 and (self.mode is None or self.mode.snapshots()):
             head, body = room.snapshot_parts()
             if self.hosts:
@@ -394,6 +379,32 @@ class RoomRunner:
                 c.send_snapshot(b"".join((head, lm.pack_ack(c.player.ack if c.player else 0), body)))
         if room.tick % room.tick_hz == 0:
             self.housekeeping(self.hub.clock())
+
+    def send_events(self) -> None:
+        """The room's events so far, in their order (each tick; a mode sends them before a message that follows them)."""
+        events = self.room.events
+        if not events:
+            return
+        for event in events:
+            text = _dumps(event)
+            for c in self.hosts:
+                c.send_text(text)
+            if event.get("t") == "add" and event["e"][1] == lm.KIND_PLAYER:
+                # Phones learn another player's look only (CONTRACT.md §5: names are the projector's); the
+                # newcomer itself already has its own entry from the welcome.
+                entry = event["e"]
+                text = _dumps({"t": "add", "e": _for_phones(entry)})
+                for c in self.conns.values():
+                    if c.player is not None and c.player.id != entry[0]:
+                        c.send_text(text)
+            else:
+                for c in self.conns.values():
+                    c.send_text(text)
+        events.clear()
+
+    def now_ms(self) -> float:
+        """Room ms now: the last tick's time plus what passed since it started."""
+        return self.room.t_ms() + max(0.0, time.perf_counter() - self.tick_at) * 1000.0
 
     def housekeeping(self, now: float) -> None:
         limits = self.hub.limits
@@ -486,7 +497,7 @@ class RoomRunner:
             "t": "welcome", "v": lm.PROTOCOL_VERSION, "role": conn.role,
             "tick": room.tick, "ms": room.t_ms(), "hz": room.tick_hz, "snap": lm.SNAP_EVERY, "q": lm.Q,
             "speed": lm.PLAYER_SPEED, "r": lm.PLAYER_R, "npc_r": lm.NPC_R,
-            "map": room.map.to_json(), "roster": room.roster(), "frozen": room.frozen_all,
+            **room.place(), "roster": room.roster(), "frozen": room.frozen_all,
         }
         if conn.player is not None:
             me = conn.player.id
@@ -627,6 +638,8 @@ class Hub:
             if not _UUID_RE.match(game) or not _TOKEN_RE.match(token):
                 raise Refused(CLOSE_BAD_TOKEN, "bad_token")
             conn = Conn(ws, ip, self.clock(), limits)
+            worlds = hello.get("worlds")
+            conn.worlds = isinstance(worlds, int) and worlds > 0
             if role == "host":
                 await self._join_host(conn, game, token)
             else:
@@ -750,7 +763,7 @@ class Hub:
         if keep < len(cmds):
             conn.violation(now)
         if keep and conn.player is not None and conn.runner is not None:
-            conn.runner.room.push_commands(conn.player, first, cmds[:keep])
+            conn.runner.room.push_commands(conn.player, first, cmds[:keep], conn.runner.now_ms())
 
     def _on_text(self, conn: Conn, text: str) -> None:
         try:

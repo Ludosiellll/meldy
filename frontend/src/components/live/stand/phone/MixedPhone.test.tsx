@@ -170,6 +170,9 @@ describe('a battle with movement rounds on the phone', () => {
     // its reveal and the own result from the room's «me», in the battle's words
     await room(state({ phase: 'reveal', qi: 2, round: 'stand', q: { text: q.text, options: q.options }, opens: 1, closes: 2, floor: 'down', res: { qi: 2, key: q.key, counts: [0, 1, 0, 0], stood: 1, of: 4, fastest: { id: 7, pts: 141, ms: 2500 }, fell: [], back: [], at: tick * 50, back_at: tick * 50 + 4000, thawed: [], froze: [], hp: 872, hp_max: 1320, phase: 1, defeated: false, healed: 0, phase_changed: null, void: false } }));
     await room({ t: 'stand', k: 'me', ghost: false, frozen: false, pts: 341, streak: 3, best: 3, right: 3, place: 1, of: 4, last: { qi: 2, choice: q.key, ok: true, pts: 141, ms: 2500, fell: false, revived: false, late: false, thawed: false, froze: false, void: false } });
+    // told when the picture has shown it: in its next frame, for this result is long past its blow
+    expect(screen.queryByRole('heading', { name: 'Верно' })).toBeNull();
+    await snaps(1);
     expect(screen.getByRole('heading', { name: 'Верно' })).toBeInTheDocument();
     expect(screen.getByText('−141')).toBeInTheDocument();
     expect(document.querySelector('.sp-out')?.textContent).toContain('3\u00a0верных подряд');

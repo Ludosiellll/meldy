@@ -43,11 +43,14 @@
 # and behaviour above still green, lib/challenge/rules.ts against the SQL on a grid, its rollback, applied again) → the
 # duel stage: 20261106090200_live_duel.sql («Дуэль») the same way (tests/live_duel.sql, live_duel_behaviour.sql, every
 # live and challenge contract and behaviour above still green, lib/duel/rules.ts against the duel's close and the
-# challenge's phase 0 on a grid, two seats answering at the same moment, its rollback twice, applied again).
+# challenge's phase 0 on a grid, two seats answering at the same moment, its rollback twice, applied again) → the round
+# kind stage: the rest of the live order, then 20261223090000_live_round_kind.sql («Какая мини-игра») the same way
+# (tests/live_round_kind.sql, live_round_kind_behaviour.sql, every contract and behaviour above still green, real.ts and
+# the mixed room end to end, its rollback twice, applied again).
 # The last line is LIVE GAME CHECKS PASSED and the exit code 0 only when every step is green.
 # Env (optional): LIVE_PG_PORT (54460), LIVE_DB (live: the scratch database it drops and makes), LIVE_WORK (${TMPDIR:-/tmp}/meldy-live-game), PG_BIN (/usr/lib/postgresql/16/bin),
 # LIVE_PGRST (a PostgREST 12 binary), LIVE_PGRST_PORT (54461), LIVE_E2E=0 skips the end-to-end stages, LIVE_STAND=0 the
-# stand stage, LIVE_MIXED=0 the mixed stage, LIVE_PIN=0 the PIN stage, LIVE_PICTURES=0 the pictures stage, LIVE_WIDE=0 the wide rounds stage, LIVE_KINDS=0 the kinds and teams stage, LIVE_NUMBERS=0 the numbers stage, LIVE_RANGES=0 the ranges stage, LIVE_CALM=0 the calm stage, LIVE_CHALLENGE=0 the challenge stage, LIVE_DUEL=0 the duel stage, LIVE_PHONE_MIG (20261023090000_live_stand_phone.sql by default, applied
+# stand stage, LIVE_MIXED=0 the mixed stage, LIVE_PIN=0 the PIN stage, LIVE_PICTURES=0 the pictures stage, LIVE_WIDE=0 the wide rounds stage, LIVE_KINDS=0 the kinds and teams stage, LIVE_NUMBERS=0 the numbers stage, LIVE_RANGES=0 the ranges stage, LIVE_CALM=0 the calm stage, LIVE_CHALLENGE=0 the challenge stage, LIVE_DUEL=0 the duel stage, LIVE_ROUND_KIND=0 the round kind stage, LIVE_PHONE_MIG (20261023090000_live_stand_phone.sql by default, applied
 # before the mixed stage; none skips it), LIVE_PY (python3: a Python with the backend's packages for the room's end to end).
 set -u -o pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -1283,6 +1286,99 @@ SQL
   [ "$(fingerprint)" = "$FDUEL" ] && ok "the same catalog as the first duel apply" || bad "another catalog than the first duel apply"
   step "contract: live_duel.sql again" "$DCONTRACT"
   behave "duel behaviour again" "$DBEHAVIOUR" 'LIVE DUEL BEHAVIOUR PASSED'
+fi
+
+# ─── «Какая мини-игра» (20261223090000_live_round_kind.sql) on top of the duel step ───
+# First the rest of the live order before it, as live has it: the 13 later migrations that are not a stage of
+# this file (the quiz statistics, the group links, the AI's mark on a key and the games that skip such a question, the
+# studio's pages, a question's points, the avatars' owner, the group summary, the bot's support); every live, challenge
+# and duel contract and behaviour still hold on them. Then its contract (tests/live_round_kind.sql) and behaviour
+# (live_round_kind_behaviour.sql: the setting's refusals and values, a game without it as before key for key, the table's
+# check, a round of a new kind closed as any other) fail before it; it gives up a lock after 2 s, as its rollback;
+# applied twice (one catalog); every contract and behaviour above still holds, and live_no_ai_keys.sql; real.ts and the
+# mixed room end to end; the rollback twice (the catalog before it); applied again. LIVE_ROUND_KIND=0 skips the stage.
+if [ "${LIVE_ROUND_KIND:-1}" = 0 ] || [ "${LIVE_DUEL:-1}" = 0 ] || [ "${LIVE_CHALLENGE:-1}" = 0 ] || [ "${LIVE_CALM:-1}" = 0 ] || [ "${LIVE_RANGES:-1}" = 0 ] || [ "${LIVE_NUMBERS:-1}" = 0 ] || [ "${LIVE_KINDS:-1}" = 0 ] || [ "${LIVE_WIDE:-1}" = 0 ] || [ "${LIVE_PICTURES:-1}" = 0 ]; then
+  echo "  skip  the round kind stage (LIVE_ROUND_KIND=0, or a stage it needs skipped)"
+else
+  OMIG=$SB/migrations/20261223090000_live_round_kind.sql
+  ODOWN=$SB/rollback/20261223090000_live_round_kind_down.sql
+  OCONTRACT=$SB/tests/live_round_kind.sql
+  OBEHAVIOUR=$HERE/live_round_kind_behaviour.sql
+  OBASE=0
+  for f in 20261105090000_quiz_stats.sql 20261105090100_quiz_telegram.sql 20261107090000_container_orals_go.sql \
+           20261107090100_group_link_restore.sql 20261107090200_group_link_life.sql 20261107090300_ai_key_flag.sql \
+           20261107090400_studio_color_bg.sql 20261107090500_studio_pages.sql 20261107090600_live_no_ai_keys.sql \
+           20261107090700_item_points.sql 20261107090800_avatars_owner.sql 20261109090000_group_summary.sql \
+           20261109090100_bot_support.sql; do
+    if run "$SB/migrations/$f"; then OBASE=$((OBASE + 1)); else bad "the live order before the round kind: $f"; fi
+  done
+  [ $OBASE = 13 ] && ok "the live order before the round kind: the 13 other migrations up to 20261109090100_bot_support.sql"
+  round_kind_contracts() {
+    duel_contracts "$1"
+    step "contract: live_duel.sql $1" "$DCONTRACT"
+    step "contract: live_no_ai_keys.sql $1" "$SB/tests/live_no_ai_keys.sql"
+  }
+  round_kind_behaviours() {
+    duel_behaviours "$1"
+    behave "duel behaviour $1" "$DBEHAVIOUR" 'LIVE DUEL BEHAVIOUR PASSED'
+  }
+  round_kind_contracts "on the live order before the round kind"
+  round_kind_behaviours "on the live order before the round kind"
+  FNOKIND=$(fingerprint)
+  if run "$OCONTRACT"; then bad "live_round_kind.sql passes before its migration (it tests nothing)"; else ok "live_round_kind.sql fails before its migration"; fi
+  if passes "$OBEHAVIOUR" 'LIVE ROUND KIND BEHAVIOUR PASSED' >/dev/null; then
+    bad "live_round_kind_behaviour passes before its migration (it tests nothing)"
+  else
+    ok "live_round_kind_behaviour fails before its migration"
+  fi
+  if grep -q "^set local lock_timeout = '2s';$" "$OMIG" && grep -q "^set local lock_timeout = '2s';$" "$ODOWN"; then
+    ok "the round kind migration and its rollback give up a lock after 2 s"
+  else
+    bad "the round kind migration or its rollback: lock_timeout is not 2 s"
+  fi
+  step "round kind migration, first apply" "$OMIG"
+  FKIND=$(fingerprint)
+  [ "$FKIND" != "$FNOKIND" ] && ok "the round kind migration changed the catalog" || bad "the round kind migration changed nothing"
+  step "round kind migration, second apply (re-runnable)" "$OMIG"
+  [ "$(fingerprint)" = "$FKIND" ] && ok "a second round kind apply changes nothing in the catalog" || bad "a second round kind apply changed the catalog"
+  step "contract: live_round_kind.sql (the column, its check, the setting, who names it)" "$OCONTRACT"
+  round_kind_contracts "still holds after the round kind migration"
+  behave "round kind behaviour: the refusals, every value, a game without it as before, a new kind's round closed" "$OBEHAVIOUR" 'LIVE ROUND KIND BEHAVIOUR PASSED'
+  round_kind_behaviours "unchanged after the round kind migration"
+  if [ "${LIVE_E2E:-1}" = 0 ]; then
+    echo "  skip  end to end after the round kind migration (LIVE_E2E=0)"
+  elif [ -z "$PGRST" ] || [ ! -x "$PGRST" ]; then
+    echo "  skip  end to end after the round kind migration: no PostgREST binary (LIVE_PGRST)"
+  else
+    if LIVE_E2E_PIN=1 bash "$HERE/live_game_e2e.sh" "$PGRST" "$DB" > "$WORK/e2e_kind.log" 2>&1; then
+      ok "end to end after the round kind migration: real.ts through PostgREST ($(grep -E 'Tests +[0-9]+ passed' "$WORK/e2e_kind.log" | head -1 | sed 's/^ *//'))"
+    else
+      bad "end to end after the round kind migration (log: $WORK/e2e_kind.log)"; grep -E 'FAIL|Error|×|expected' "$WORK/e2e_kind.log" | head -8 | sed 's/^/    /'
+    fi
+    if ! "$PY" -c "import fastapi, uvicorn, websockets, httpx" 2>/dev/null; then
+      echo "  skip  the mixed room end to end after the round kind migration: needs LIVE_PY"
+    elif LIVE_PY="$PY" bash "$HERE/live_mixed_e2e.sh" "$PGRST" "$DB" > "$WORK/mixed_e2e_kind.log" 2>&1; then
+      ok "the mixed room end to end after the round kind migration: $(grep -E '^MIXED E2E' "$WORK/mixed_e2e_kind.log" | tail -1)"
+    else
+      bad "the mixed room end to end after the round kind migration (log: $WORK/mixed_e2e_kind.log)"
+      grep -Ev '^\s*$' "$WORK/mixed_e2e_kind.log" | tail -8 | sed 's/^/    /'
+    fi
+  fi
+  # the rooms above leave their games: set back, they do not count against the author's 10 creates an hour below
+  q "update public.live_games set created_at = created_at - interval '2 hours'" >/dev/null || bad "the rooms' games set back"
+  [ "$(fingerprint)" = "$FKIND" ] && ok "the catalog unchanged by the round kind runs" || bad "the round kind runs changed the catalog"
+  step "round kind rollback" "$ODOWN"
+  [ "$(fingerprint)" = "$FNOKIND" ] && ok "after the round kind rollback: the catalog before it (fingerprint)" \
+    || bad "after the round kind rollback: another catalog than before it"
+  step "round kind rollback again (re-runnable)" "$ODOWN"
+  [ "$(fingerprint)" = "$FNOKIND" ] && ok "after the second round kind rollback: still the catalog before it" || bad "after the second round kind rollback: another catalog"
+  if run "$OCONTRACT"; then bad "live_round_kind.sql passes after its rollback"; else ok "live_round_kind.sql fails after its rollback"; fi
+  round_kind_contracts "after the round kind rollback"
+  round_kind_behaviours "after the round kind rollback"
+  step "round kind migration after its rollback" "$OMIG"
+  [ "$(fingerprint)" = "$FKIND" ] && ok "the same catalog as the first round kind apply" || bad "another catalog than the first round kind apply"
+  step "contract: live_round_kind.sql again" "$OCONTRACT"
+  behave "round kind behaviour again" "$OBEHAVIOUR" 'LIVE ROUND KIND BEHAVIOUR PASSED'
 fi
 
 echo "ok: $OKS, failures: $FAILS"

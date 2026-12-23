@@ -52,7 +52,8 @@ export function PlayerApp({ ctl, platform, shareUrl, onBackChange, onLeave }: Pl
   const rootRef = useRef<HTMLElement | null>(null);
   useFocusAfterSwap(rootRef, `${s.step}:${st?.state ?? ''}:${st?.qi ?? ''}`);
   const stand = st ? st.mode === 'stand' : s.modeHint === 'stand';
-  const title = stand ? 'Встань на ответ' : 'Битва с монстром';
+  // Before the PIN no game is known (PinScreen says the same).
+  const title = s.step === 'pin' ? 'Игра в классе' : stand ? 'Встань на ответ' : 'Битва с монстром';
   useEffect(() => {
     document.title = `${title} — Meldy`;
   }, [title]);

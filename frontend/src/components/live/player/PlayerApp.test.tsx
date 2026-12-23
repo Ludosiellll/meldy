@@ -90,7 +90,7 @@ afterEach(() => {
 describe('player screens on the fake server', () => {
   it('PIN: six digits, then the builder', async () => {
     await mount(null);
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
     const next = screen.getByRole('button', { name: 'Дальше' });
     expect(next).toBeDisabled();
     fireEvent.change(screen.getByLabelText('PIN игры'), { target: { value: '482913' } });
@@ -271,7 +271,7 @@ describe('player screens on the fake server', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Дальше' }));
     });
     expect(screen.getByRole('alert').textContent?.replace(/\u00a0/g, ' ')).toBe('Игры с PIN 111 111 нет. Проверьте цифры у ведущего.');
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Ваш персонаж' })).toBeNull();
   });
 
@@ -372,7 +372,7 @@ describe('player screens on the fake server', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
     expect(screen.getByRole('heading', { name: 'Игра закончилась' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Войти по PIN' }));
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
   });
 
   it('ended by the host in the lobby: «Игра закончилась», no review to open', async () => {

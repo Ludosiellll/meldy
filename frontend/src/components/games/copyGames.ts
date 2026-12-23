@@ -2,10 +2,9 @@
  * The words of «Игры» (owner, 31.10: «мне интересно есть ли обучение о том что эти мини-игры есть, да и в целом может
  * отдельный Блок сверху как "лекции"»): the section in the top line, its page /games, its row on «Сегодня» on a phone,
  * and the picker. Plain short sentences that say what happens; the names of the games and of
- * the buttons are the game's own (components/live: MODE, STAND). copyGames.test.tsx checks the rules.
+ * the buttons are the game's own (components/live/host/copy.ts: MODE, ROUND_NAME). copyGames.test.tsx checks the rules.
  */
-import { MODE } from '../live/host/copy';
-import { STAND } from '../live/stand/copy';
+import { MODE, ROUND_CARD, ROUND_NAME } from '../live/host/copy';
 
 /** The section's address. */
 export const GAMES_PATH = '/games';
@@ -20,8 +19,39 @@ function plural(n: number, forms: readonly [string, string, string]): string {
   return forms[a === 1 && b !== 11 ? 0 : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? 1 : 2];
 }
 
-/** The name of the third game: the boss leaves its stage in every second round with movement (docs/live/MODE_RUN.md). */
-export const CHASE_NAME = 'Убеги от Дедлайна';
+/**
+ * Whether the page shows «Полоса препятствий» and «Снежки»: the landing's own switch. On only when each of the five
+ * games has its real frame (frames.ts): a card without a picture, or with a drawn one, never goes out.
+ */
+export { NEW_GAMES_READY } from '../../lib/live/newGames';
+
+export type GameId = 'battle' | 'stand' | 'chase' | 'track' | 'snow';
+export interface GameMode {
+  id: GameId;
+  name: string;
+  text: string;
+}
+
+const MODES: readonly GameMode[] = [
+  { id: 'battle', name: MODE.name, text: `${MODE.about} Отвечают кнопками на телефоне.` },
+  {
+    id: 'stand',
+    name: ROUND_NAME.stand,
+    text: 'Каждый ведёт своего героя к ответу. Когда время выйдет, пол под неверными ответами провалится.',
+  },
+  {
+    id: 'chase',
+    name: ROUND_NAME.chase,
+    text: 'Дедлайн спрыгивает со сцены и гонится за классом. Кого поймал, того отбрасывает с ответа.',
+  },
+  { id: 'track', name: ROUND_NAME.track, text: ROUND_CARD.track.about },
+  { id: 'snow', name: ROUND_NAME.snow, text: ROUND_CARD.snow.about },
+];
+
+/** The games the page tells: the battle and its movement games; `ready` — with the two new ones (NEW_GAMES_READY). */
+export function gameModes(ready: boolean): readonly GameMode[] {
+  return ready ? MODES : MODES.filter((mode) => mode.id !== 'track' && mode.id !== 'snow');
+}
 
 export const GAMES = {
   /** The section's name in the menu and the page's title. */
@@ -40,28 +70,14 @@ export const GAMES = {
     alt: 'Игра «Встань на ответ» на проекторе. Класс бежит к ответам, потом пол под неверными ответами проваливается.',
   },
   modesTitle: 'Что бывает в игре',
-  modes: [
-    {
-      id: 'battle',
-      name: MODE.name,
-      text: `${MODE.about} Отвечают кнопками на телефоне.`,
-    },
-    {
-      id: 'stand',
-      name: STAND.name,
-      text: 'Каждый ведёт своего героя к ответу. Когда время выйдет, пол под неверными ответами провалится.',
-    },
-    {
-      id: 'chase',
-      name: CHASE_NAME,
-      text: 'В каждом втором раунде с движением Дедлайн спрыгивает со сцены и гонится за классом. Кого поймал, того отбрасывает с ответа.',
-    },
-  ],
-  /** Under the games: how a game is chosen at its start. */
-  modesNote: 'Перед игрой выберите, как часто класс будет бегать к ответам. Например, раз в 5 вопросов или на каждом.',
+  /** Under the games: how a game is chosen at its start. `kind`: the setup asks which mini-game too (ROUND_KIND_PICK). */
+  modesNote: (kind: boolean) =>
+    kind
+      ? 'Перед игрой выберите, как часто будет мини-игра и какая.'
+      : 'Перед игрой выберите, как часто класс будет бегать к ответам. Например, раз в 5 вопросов или на каждом.',
   pick: {
     title: 'Выберите тест или экзамен',
-    lede: 'В игру идут вопросы с одним верным ответом.',
+    lede: 'В игру идут вопросы с вариантами и с ответом словами или числом.',
     /** «Соревнование по ссылке» (docs/live/CHALLENGE.md). */
     challengeTitle: 'Соревнование по какому тесту',
     challengeLede: 'Каждый пройдёт тест сам, когда удобно, до срока. Таблица лидеров будет по той же ссылке.',

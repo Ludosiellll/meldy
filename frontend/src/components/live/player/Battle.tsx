@@ -268,12 +268,12 @@ interface SheetProps {
 }
 
 /**
- * The sheet's words for a miss: a button question «Не успели» / «Неверно», a movement round of a mixed game «Не встали
- * на ответ» / «Мимо» (MODE_MIXED §8), and what the freeze means for the player.
+ * The sheet's words for a miss: a button question «Не успели» / «Неверно», a movement round of a mixed game «Без
+ * ответа» / «Мимо» (MODE_MIXED §8), and what the freeze means for the player.
  */
 export function missWords(r: { none: boolean; frozen: boolean; stand?: boolean }, newlyFrozen: boolean, calm = false): { title: string; line: string } {
   const stand = !!r.stand;
-  const title = stand ? (r.none ? 'Не встали на ответ' : 'Мимо') : r.none ? 'Не успели' : 'Неверно';
+  const title = stand ? (r.none ? 'Без ответа' : 'Мимо') : r.none ? 'Не успели' : 'Неверно';
   // «Без спешки» (20261106090000_live_calm.sql): nobody freezes
   if (calm) return { title, line: CALM.miss };
   const line = newlyFrozen

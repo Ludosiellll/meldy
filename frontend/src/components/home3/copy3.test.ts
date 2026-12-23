@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as COPY from './copy3';
-import { BUILDER_SECTION, CHAPTER_LABELS, CTA, FACE, FINAL, GAME, GAME_SECTION, HEADLINE, LEAD, SAMPLE_TEST_URL, SAY, SITE_TITLE_V3, TILES, bind } from './copy3';
+import { BUILDER_SECTION, CHAPTER_LABELS, CTA, DOORS, FACE, FINAL, GAME, GAMES_SECTION, HEADLINE, INTRO, LEAD, SAMPLE_TEST_URL, SAY, SITE_TITLE_V3, STUDY, bind } from './copy3';
+import { landingGames } from './games';
 
 /** Every string of the landing's words, nested objects and arrays included. */
 function strings(value: unknown): string[] {
@@ -10,19 +11,17 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-const ALL = strings(COPY);
+const GAMES = landingGames().flatMap(({ name, rule }) => [name, rule]);
+const ALL = [...strings(COPY), ...GAMES, GAMES_SECTION.title(3), GAMES_SECTION.title(5)];
 const HEADINGS = [
   HEADLINE,
-  TILES.oral,
-  TILES.lecture.title,
-  TILES.exam.title,
-  TILES.link,
-  TILES.telegram,
-  GAME_SECTION.title,
+  GAMES_SECTION.title(3),
+  ...landingGames().map(({ name }) => name),
+  STUDY.title,
+  STUDY.plan.title,
+  STUDY.lecture.title,
+  STUDY.oral.title,
   BUILDER_SECTION.title,
-  BUILDER_SECTION.tryTitle,
-  BUILDER_SECTION.sendTitle,
-  BUILDER_SECTION.statsTitle,
   FINAL.title,
   ...Object.values(CHAPTER_LABELS),
 ];
@@ -40,19 +39,21 @@ describe('the landing v3 words (owner, 2026-10-19: plain, no AI-looking lines)',
     // The owner, 2026-10-21: «бесят эти надписи, ты когда их читаешь нихуя не понятно». The reel's words (SAY,
     // CHAPTER_LABELS, EXAMPLE) are the reel's.
     const page = strings([
+      COPY.HEADLINE,
+      COPY.INTRO,
       COPY.LEAD,
       COPY.CTA,
       COPY.NAV,
-      COPY.TILES,
-      COPY.GAME_SECTION,
-      COPY.GAME,
+      COPY.DOORS.student.who,
+      COPY.DOORS.teacher.who,
+      COPY.GAMES_SECTION,
+      GAMES,
+      COPY.STUDY,
       COPY.BUILDER_SECTION,
-      COPY.PICTURES,
       COPY.FINAL,
-      COPY.FOOTER,
       COPY.FOOTER_NOTE,
     ]);
-    expect(page.length).toBeGreaterThan(40);
+    expect(page.length).toBeGreaterThan(30);
     for (const text of page) {
       expect(text, text).not.toMatch(/\s—\s|:|\s·\s/);
       expect(text, text).not.toMatch(/подтвержд|в сч[её]т|пункт|строк|подсмотр|по правилу|с первого раза|вернутся|вернётся|сесси|обработан|ключ/i);
@@ -85,21 +86,28 @@ describe('the landing v3 words (owner, 2026-10-19: plain, no AI-looking lines)',
     expect(builder.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('name the page one way: the headline covers the exam and the tests, the title says the face', () => {
-    expect(HEADLINE).toBe('Готовьтесь к экзамену и собирайте свои тесты');
-    expect(SITE_TITLE_V3).toBe('Meldy — подготовка к экзамену и конструктор тестов');
-    expect(FACE).toBe('Подготовка к экзамену и конструктор тестов');
-    expect(LEAD).toMatch(/лекци/);
-    expect(LEAD).toMatch(/по ссылке/);
+  it('name the page one way, with the games in it: the headline is the face, the title says it after the name (owner, 23.12)', () => {
+    expect(FACE).toBe('Подготовка к экзамену, тесты и игры для класса');
+    expect(HEADLINE).toBe(FACE);
+    expect(SITE_TITLE_V3).toBe('Meldy — подготовка к экзамену, тесты и игры для класса');
+    for (const word of [/лекци/, /экзамен/, /тест/, /игру/]) expect(LEAD).toMatch(word);
   });
 
-  it('tell the game in class plainly: where it is played, from what, a verb on its button (owner, 21.10; the tile of 22.10)', () => {
-    // The tile's words are the layout «D — Плитки»'s: one heading, one line.
-    expect(GAME_SECTION.title).toBe('Игра на паре');
-    expect(GAME_SECTION.text.split(/(?<=\.)\s+/)).toHaveLength(1);
-    expect(GAME_SECTION.text.length).toBeLessThanOrEqual(60);
-    expect(GAME_SECTION.text).toMatch(/проектор/);
-    expect(GAME_SECTION.text).toMatch(/телефон/);
+  it('say on the first screen what to give and what comes back, in one breath, and that the example costs nothing', () => {
+    expect(INTRO.split(/(?<=\.)\s+/)).toHaveLength(2);
+    expect(INTRO.length).toBeLessThanOrEqual(90);
+    expect(CTA.example).toBe('Попробовать на примере');
+    expect(CTA.exampleNote).toBe('Готовый пример, аккаунт не нужен');
+    expect([DOORS.student.who, DOORS.teacher.who]).toEqual(['Я учусь', 'Я преподаю']);
+    // two links say the same words, so each has a full name of its own for a screen reader
+    expect(DOORS.student.signUpLabel).not.toBe(DOORS.teacher.signUpLabel);
+    for (const door of [DOORS.student, DOORS.teacher]) expect(door.signUpLabel.startsWith(door.signUp)).toBe(true);
+  });
+
+  it('tell the games plainly: from what, how a pupil comes in, a verb on the button (owner, 21.10)', () => {
+    expect(GAMES_SECTION.text).toMatch(/из вашего теста/);
+    expect(GAMES_SECTION.text).toMatch(/с телефона по коду/);
+    expect(GAMES_SECTION.text).toMatch(/аккаунт им не нужен/);
     expect(CTA.game).toBe('Провести игру');
     // The reel keeps its own chapter and says it in two lines: where the class plays, and who falls.
     expect(CHAPTER_LABELS.game).toBe('Игра в классе');
@@ -111,29 +119,25 @@ describe('the landing v3 words (owner, 2026-10-19: plain, no AI-looking lines)',
     expect(GAME.post.join(' ')).toContain('Заходите по PIN\u00a0123\u00a0456.');
     expect(GAME.mode).toBe('Встань на ответ');
     // No game words of our own on the page: no «режим», «раунд», «лобби», «зона», «босс».
-    for (const text of strings([GAME_SECTION, GAME, SAY.game])) expect(text, text).not.toMatch(/режим|раунд|лобби|зон[аеуы]|босс/i);
+    for (const text of [...GAMES, ...strings([GAMES_SECTION, GAME, SAY.game])]) expect(text, text).not.toMatch(/режим|раунд|лобби|зон[аеуы]|босс/i);
   });
 
-  it('give each tile a short heading and at most one short line; the two facts are headings alone', () => {
-    for (const tile of [TILES.lecture, TILES.exam]) {
-      expect(tile.title.length, tile.title).toBeLessThanOrEqual(45);
-      expect(tile.text.split(/(?<=\.)\s+/), tile.text).toHaveLength(1);
-      expect(tile.text.length, tile.text).toBeLessThanOrEqual(60);
+  it('give each thing of the student’s part a short heading and one or two short sentences', () => {
+    for (const { title, text } of [STUDY.plan, STUDY.lecture]) {
+      expect(title.length, title).toBeLessThanOrEqual(24);
+      expect(text.split(/(?<=\.)\s+/).length, text).toBeLessThanOrEqual(2);
     }
-    // The arrow is drawn (glyphs.tsx), never fetched with Onest's symbols file.
-    expect(TILES.lecture.title).toContain('→');
-    for (const fact of [TILES.oral, TILES.link, TILES.telegram]) {
-      expect(fact.length, fact).toBeLessThanOrEqual(34);
-      expect(fact, fact).not.toMatch(/[.!?]$/);
+    expect(STUDY.oral.steps).toHaveLength(4);
+    for (const step of STUDY.oral.steps) {
+      expect(step.length, step).toBeLessThanOrEqual(34);
+      expect(step, step).not.toMatch(/[.!?]$/);
     }
-    // True as said: a new test is open to guests by default; the bot sends the day's plan.
-    expect(TILES.link).toMatch(/по ссылке.*без аккаунта/);
-    expect(TILES.telegram).toMatch(/План на день.*Telegram/);
+    // True as said: the bot sends the day's plan.
+    expect(STUDY.plan.text).toMatch(/План на день приходит в Telegram/);
   });
 
-  it('end on the example, the prototype’s heading without its dash', () => {
-    expect(FINAL.title).toBe('Попробуйте на примере, без регистрации');
-    expect(CTA.example).toBe('Попробовать на примере');
+  it('end on the example', () => {
+    expect(FINAL.title).toBe('Пример открывается без регистрации');
   });
 
   it('send «Пройти тест без входа» to the public example test on this site', () => {

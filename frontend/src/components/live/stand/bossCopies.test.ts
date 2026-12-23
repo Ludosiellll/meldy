@@ -1,6 +1,6 @@
 /** The hunters' copies of the boss (mode B): a skeleton copy needs a loaded skeleton of its own; a clock does not. */
 import { describe, expect, it } from 'vitest';
-import type { Boss, BossKind } from '../../../lib/live/three';
+import type { Boss, BossBody, BossKind } from '../../../lib/live/three';
 import { BossCopies, type CopyKit } from './bossCopies';
 
 /** The kit's rule: one loaded skeleton per boss; createBoss of a skeleton with none loaded throws. */
@@ -13,7 +13,7 @@ function fakeKit() {
         k.loaded = false;
       }
       k.made++;
-      return {} as Boss;
+      return {} as Boss & BossBody;
     },
     loadBoss() {
       k.loads++;
@@ -32,7 +32,7 @@ describe('the hunters\' copies of the boss', () => {
     const { k, kit } = fakeKit();
     kit.createBoss('skeleton');                       // the main boss takes the loaded one
     const copies = new BossCopies(() => kit, 'skeleton', 3);
-    copies.taken();
+    copies.prepare();
     expect(k.loads).toBe(1);
     expect(copies.make()).toBeNull();                 // not loaded yet: the hunter is not drawn this frame
     expect(k.loads).toBe(1);                          // one load at a time
@@ -50,7 +50,7 @@ describe('the hunters\' copies of the boss', () => {
   it('a clock copy needs no load', () => {
     const { k, kit } = fakeKit();
     const copies = new BossCopies(() => kit, 'clock', 3);
-    copies.taken();
+    copies.prepare();
     expect(copies.make()).not.toBeNull();
     expect(copies.make()).not.toBeNull();
     expect(k.loads).toBe(0);

@@ -10,7 +10,7 @@
 import { lazy, Suspense, useCallback, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { liveApi, liveFakeWanted } from '../../lib/live/api';
-import { miniGameOf, mixedOf, type LiveApi } from '../../lib/live/types';
+import { miniGameOf, mixedOf, roundPickOf, type LiveApi } from '../../lib/live/types';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { MODE, SCREEN } from '../../components/live/host/copy';
 import { HostScreen } from '../../components/live/host/HostScreen';
@@ -69,10 +69,14 @@ export function LiveHostView({ gameId, api }: { gameId: string; api: LiveApi }) 
     const p = new URLSearchParams(search);
     if (info?.containerId) p.set('c', info.containerId);
     if (info?.quizId) p.set('quiz', info.quizId);
-    // the same game again: «Встань на ответ» opens its own setup, a battle its own mini-games (or none)
+    // the same game again: «Встань на ответ» opens its own setup, a battle its own mini-games (or none), and the movement
+    // game the teacher picked. The address may still carry the choice the setup was opened with: this game's is written over it.
     const settings = game.state?.settings;
+    if (settings) for (const key of ['mode', 'mini', 'kind']) p.delete(key);
     if (game.state?.mode === 'stand' || settings?.mode === 'stand') p.set('mode', 'stand');
     else if (settings) p.set('mini', String(miniGameOf(settings)));
+    const kind = roundPickOf(settings?.round_kind);
+    if (kind !== 'mix') p.set('kind', kind);
     navigate(`/live/new?${p.toString()}`);
   }, [info, navigate, search, game.state]);
   const s = game.state;

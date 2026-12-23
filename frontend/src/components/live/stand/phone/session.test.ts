@@ -90,6 +90,21 @@ describe('StandSession: the room for the phone (MODE_STAND §4, §9)', () => {
     expect(session.getSnapshot().state?.phase).toBe('lobby');
   });
 
+  it('follows the room to another world and hands a round’s moments to the picture', () => {
+    const heard: unknown[] = [];
+    session.sceneHooks.add({ onWorld: (w) => heard.push(w), onEvent: (e) => heard.push(e.k) });
+    session.connect();
+    sock().open();
+    sock().text(welcome);
+    expect(session.getSnapshot().world).toBe('arena');
+    sock().text({ t: 'map', world: 'track', map: STAND_ARENA });
+    expect(session.getSnapshot().world).toBe('track');
+    sock().text({ t: 'ev', k: 'caught', id: 7 });
+    sock().text({ t: 'map', map: STAND_ARENA });
+    expect(session.getSnapshot().world).toBe('arena');
+    expect(heard).toEqual(['track', 'caught', 'arena']);
+  });
+
   it('says «connection lost» after a second without snapshots, and takes it back when they come', () => {
     session.connect();
     sock().open();
