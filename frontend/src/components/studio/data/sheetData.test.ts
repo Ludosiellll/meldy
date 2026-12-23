@@ -329,6 +329,17 @@ describe('the order of the test', () => {
     expect(await done).toEqual({ kind: 'saved' });
     expect([at(id).itemId !== null, server.rowsById.size, server.stored?.doc.blocks.length]).toEqual([true, 1, 1]);
   });
+  it('cuts a pasted test into pages: 960 questions at once, one step back', async () => {
+    const { data, server } = await open('empty');
+    const added = data.addReady(Array.from({ length: 960 }, (_, at) => ({ ref: `x:${at}`, stem: `Вопрос ${at + 1}?`, options: ['да', 'нет'], correct: [0] })), 0)!;
+    const { blocks } = data.get().doc;
+    expect([added.ids.length, blocks.filter((block) => block.type === 'page').length, data.get().full]).toEqual([960, 2, null]);
+    await data.save();
+    await rest();
+    expect([server.rowsById.size, server.stored?.doc.blocks.length]).toEqual([960, 962]);
+    data.undo();
+    expect(data.get().doc.blocks).toHaveLength(0);
+  });
   it('puts ready questions in the place of an empty one and names those without an answer', async () => {
     const { data, server } = await open('empty');
     const empty = data.addQuestion('single', 0)!;

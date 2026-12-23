@@ -114,7 +114,8 @@ async function takeQuestions(text: string, room: Room, id: string | null): Promi
     const draft = id ? data.get().questions.get(id)?.draft : undefined;
     const instead = id && draft && isEmptyQuestion(draft) ? id : null;
     const at = id ? acts.indexOf(id) : -1;
-    putPasted(data, place, read, at < 0 ? acts.endOfPage() : instead ? at : at + 1, instead);
+    // No room in the test: that is said over the sheet, and nothing is being read any more.
+    if (!putPasted(data, place, read, at < 0 ? acts.endOfPage() : instead ? at : at + 1, instead)) data.hush();
   } catch {
     data.tell(words.paste.offlineKept);
     room.tools.openPaste(text);

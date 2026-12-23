@@ -37,7 +37,7 @@ describe.each([30, 2100])('the page of a test of %i blocks', (n) => {
   it('a letter: one commit, the question and its line in the contents, nothing of the bars', async () => {
     const s = await stand(n);
     s.type('Вопрос 2 а');
-    const commits = await budget.counted(() => s.type('Вопрос 2 аб'));
+    const commits = await budget.counted(() => { s.type('Вопрос 2 аб'); });
     expect(commits).toHaveLength(1);
     expect(commits[0].length, commits[0].join(', ')).toBeLessThanOrEqual(18);
     for (const name of ['TopBar', 'Slot', 'Contents', 'Page', 'Frame']) expect(commits[0]).not.toContain(name);

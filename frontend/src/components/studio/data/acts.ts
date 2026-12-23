@@ -3,7 +3,7 @@
  * down one step of the history and says what is to be sent; the sending is outbox.ts.
  */
 import { insertBlock, moveBlock, newBlock, newId, removeBlock, replaceBlock, sameValue } from '../../../lib/studio/doc';
-import { pagesBySubject, pagesFit } from '../../../lib/studio/pages';
+import { fitPages, pagesBySubject, pagesFit } from '../../../lib/studio/pages';
 import { answerBack, isNewLine } from '../../../lib/studio/questionEdits';
 import { blankDraft, blankPart, lackOf, refusal, sheetDraft, tidyDraft, withHead } from '../../../lib/studio/sheetModel';
 import { templateDoc } from '../../../lib/studio/templates';
@@ -59,12 +59,14 @@ export function createActs(core: Core, outbox: Outbox): SheetData {
     core.refused.delete(id);
     return true;
   }
-  function put(made: ReadonlyArray<readonly [QuestionBlock, SheetDraft]>, index: number, instead: string | null = null): string[] | null {
+  /** `ready`: a whole test may come at once, and a page of the sheet that would hold too much is cut into pages. */
+  function put(made: ReadonlyArray<readonly [QuestionBlock, SheetDraft]>, index: number, instead: string | null = null, ready = false): string[] | null {
     const before = core.state.doc;
     const { blocks } = instead ? removeBlock(before, instead) : before;
     if (instead) core.rememberPlace(instead);
     return core.batch(() => {
-      if (!page({ ...before, blocks: [...blocks.slice(0, index), ...made.map(([block]) => block), ...blocks.slice(index)] }, { kind: 'page', index })) return null;
+      const next = { ...before, blocks: [...blocks.slice(0, index), ...made.map(([block]) => block), ...blocks.slice(index)] };
+      if (!page(ready ? fitPages(next) : next, { kind: 'page', index })) return null;
       for (const [block, draft] of made) core.drafts.set(block.id, sendable(draft));
       const ids = made.map(([block]) => block.id);
       core.publish(ids);
@@ -246,7 +248,7 @@ export function createActs(core: Core, outbox: Outbox): SheetData {
     addReady: (inputs, index, instead = null) => {
       const made = inputs.map((input) => [question({ points: input.points ?? 1 }), drafted(input)] as const);
       made.forEach(([{ id }], at) => core.origins.set(id, originOf(inputs[at], null)));
-      const ids = put(made, index, instead);
+      const ids = put(made, index, instead, true);
       core.wake();
       return ids && { ids, bare: made.filter(([, draft]) => lackOf(draft)).map(([{ id }]) => id) };
     },

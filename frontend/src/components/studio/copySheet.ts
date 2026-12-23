@@ -147,7 +147,8 @@ export function saveWords(line: SaveLine): string {
     case 'saved': return line.at ? tie(`Сохранено в ${line.at}`) : 'Сохранено';
     case 'offline': return tie('Нет связи. Правки пока в этом браузере');
     case 'waits': return tie(`Вопрос ${line.n}: ${waitWords(line.what).toLowerCase()}`);
-    case 'failed': return tie(`Не сохранено. ${line.message}`);
+    // The general message begins with the same thing in other words.
+    case 'failed': return tie(`Не сохранено. ${line.message.replace(/^Не получилось\. /, '')}`);
     case 'stale': return tie('Не сохранено. Страницу поменяли в другой вкладке');
   }
 }

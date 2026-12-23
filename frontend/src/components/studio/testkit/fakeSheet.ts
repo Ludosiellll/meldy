@@ -7,7 +7,7 @@
 import { applyFix } from '../../../lib/studio/checker';
 import { foresee, putBack, putBackShape } from '../../../lib/studio/changeRule';
 import { DEFAULT_TITLE, insertBlock, moveBlock, newBlock, newId, removeBlock, replaceBlock } from '../../../lib/studio/doc';
-import { pagesBySubject, pagesFit } from '../../../lib/studio/pages';
+import { fitPages, pagesBySubject, pagesFit } from '../../../lib/studio/pages';
 import { blankDraft, blankPart, cleanDraft, lackOf, numbersIn, refusal, sheetDraft, sheetKind, tidyDraft, withHead } from '../../../lib/studio/sheetModel';
 import { templateDoc } from '../../../lib/studio/templates';
 import type { ItemInput, TestItem } from '../../../types/container';
@@ -235,7 +235,7 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
     return true;
   }
   const toast = (text: string, back: boolean, stay = false): SheetToast => ({ id: (toasts += 1), words: text, back, stay });
-  function put(made: ReadonlyArray<readonly [QuestionBlock, SheetDraft]>, index: number, instead: string | null = null): string[] | null {
+  function put(made: ReadonlyArray<readonly [QuestionBlock, SheetDraft]>, index: number, instead: string | null = null, ready = false): string[] | null {
     let { doc } = state;
     if (instead) doc = removeBlock(doc, instead);
     const before = drafts;
@@ -243,7 +243,7 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
     doc = { ...doc, blocks: [...doc.blocks.slice(0, index), ...made.map(([block]) => block), ...doc.blocks.slice(index)] };
     const after = drafts;
     drafts = before;
-    if (!page(doc, { kind: 'page', index })) return null;
+    if (!page(ready ? fitPages(doc) : doc, { kind: 'page', index })) return null;
     drafts = after;
     const ids = made.map(([block]) => block.id);
     publish(ids);
@@ -327,7 +327,7 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
     },
     addReady: (inputs, index, instead = null) => {
       const made = inputs.map((input) => [block({ points: input.points ?? 1 }), drafted(input)] as const);
-      const ids = put(made, index, instead);
+      const ids = put(made, index, instead, true);
       return ids && { ids, bare: made.filter(([, draft]) => lackOf(draft)).map(([entry]) => entry.id) };
     },
     addTemplate: (id): ReadyAdded | null => {
