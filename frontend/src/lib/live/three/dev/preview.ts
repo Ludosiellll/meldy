@@ -6,9 +6,12 @@
  *   ?scene=arena&boss=clock    mode A: 30 players run to the zones, the stomp, the collapse, ghosts (a 9 s loop)
  *   ?scene=bench&players=40    the perf scene: players run about, the floor drops and comes back
  *     &grid                    on the server's map and floor grid (MODE_STAND §3) instead of the style board's
- *     &look=phone              the phone's arena: smaller signs, simpler tiles (stand/phone/scene3d.ts)
+ *     &look=phone              the phone's arena: smaller signs (stand/phone/scene3d.ts)
  *   ?scene=chase&boss=clock    mode B's hunters up close: three bosses, one of each run (Boss.setGait), running on
  *                              the spot; each deals a blow in turn, the first a catch (it comes down at once)
+ *   ?scene=props               every prop of the two worlds with its outline; dust, snow, chips and paper in turn
+ *   ?scene=track&n=4           the world of «Полоса препятствий»: bars, balls, the pens spring up at 4 s
+ *   ?scene=snow&n=4            the world of «Снежки»: the train, rings, heaps, the wagons tip at 4 s, then a snowman
  *   ?scene=thumbs              renders the phone's pictures (scripts/game-thumbs.mjs drives it)
  *   ?scene=bossthumbs          renders the bosses' pictures for the game's setup (game-kit.mjs bosses)
  *   &capture                   no loop: window.__render(t) draws the state at t seconds (screenshots)
@@ -25,6 +28,7 @@ import type { Boss, BossKind, Player, View } from '../types';
 import type { ColourId } from '../../types';
 import { paintThumb, thumbUrl } from '../thumbs';
 import { STAGE_BOSS_HEIGHT } from '../constants';
+import { propsSheet, snowScene, trackScene, type Script } from './worlds';
 
 const Q = new URLSearchParams(location.search);
 const SCENE = Q.get('scene') ?? 'lineup';
@@ -253,7 +257,7 @@ async function arena(count: number, bench: boolean): Promise<void> {
   const view = kit.mount(canvas, { preserveDrawingBuffer: CAPTURE, quality: Q.has('q') ? Number(Q.get('q')) : 'auto' });
   const grid = Q.has('grid');
   const map = grid ? SERVER_MAP : MODE_A_MAP;
-  const ar = kit.createArena(map, grid ? SERVER_SHAPE : undefined, Q.get('look') === 'phone' ? { signScale: 0.7, tileSegments: 1 } : undefined);
+  const ar = kit.createArena(map, grid ? SERVER_SHAPE : undefined, Q.get('look') === 'phone' ? { signScale: 0.7 } : undefined);
   ar.setZoneLabels({ A: 'Меркурий', B: 'Венера', C: 'Марс', D: 'Земля' });
   const boss: Boss = kit.createBoss(bossKind, grid ? { height: STAGE_BOSS_HEIGHT[bossKind] } : {});
   view.setCamera({ arena: map, margins: { top: bench ? 0 : 0.11 } });
@@ -308,6 +312,8 @@ async function arena(count: number, bench: boolean): Promise<void> {
   let phase = 0;
   let lastLoop = 0;
   let stomped = false;
+  let started = false;
+  let shown = false;
   const correct = 'A';
   const correctIndex = 0;
 
@@ -318,7 +324,7 @@ async function arena(count: number, bench: boolean): Promise<void> {
       lastLoop = now;
       T = 0;
       ar.restore();
-      stomped = false;
+      stomped = started = shown = false;
       impactAt = Infinity;
       boss.setPhase('idle');
       for (const p of plans) {
@@ -347,6 +353,18 @@ async function arena(count: number, bench: boolean): Promise<void> {
         p.player.setPose(i % 11 === 0 ? 'cheer' : 'run');
       }
       return;
+    }
+    // the start, the last three seconds and the right zone after the blow, as the rounds ask for them
+    const blow = T_STOMP + boss.stompImpactS;
+    if (T >= 0.1 && !started) {
+      started = true;
+      ar.lightEdges();
+      ar.tremble(now - T + blow - 3, now - T + blow);
+    }
+    kit.setTension(T < blow ? Math.min(1, Math.max(0, (T - blow + 3) / 3)) : 0);
+    if (T >= blow + 1 && !shown) {
+      shown = true;
+      ar.brighten([correct], 0.12);
     }
     if (T >= T_WARN && phase < 1) {
       phase = 1;
@@ -441,6 +459,14 @@ async function arena(count: number, bench: boolean): Promise<void> {
     };
     return { frames, players: count, total: stat(total), update: stat(update), draw: stat(draw), drawCallsMax: Math.max(...calls), drawCallsMean: calls.reduce((a, b) => a + b, 0) / frames, triangles: tris };
   };
+}
+
+// ------------------------------------------------------------------ the worlds and their props
+async function world(make: (kit: KitImpl, view: View) => Promise<Script>): Promise<void> {
+  const kit = await KitImpl.load();
+  window.__kit = kit;
+  const view = kit.mount(canvas, { preserveDrawingBuffer: CAPTURE, quality: Q.has('q') ? Number(Q.get('q')) : 'auto' });
+  finish(kit, view, await make(kit, view));
 }
 
 // ------------------------------------------------------------------ the phone's pictures, tinted (QA of thumbs.ts)
@@ -604,6 +630,9 @@ function finish(kit: KitImpl, view: View, onFrame: (dt: number, now: number) => 
     else if (SCENE === 'hats') await hats();
     else if (SCENE === 'chase') await chase();
     else if (SCENE === 'thumbsheet') await thumbSheet();
+    else if (SCENE === 'props') await world(propsSheet);
+    else if (SCENE === 'track') await world((kit, view) => trackScene(kit, view, Number(Q.get('n') ?? 4), Number(Q.get('players') ?? 24)));
+    else if (SCENE === 'snow') await world((kit, view) => snowScene(kit, view, Number(Q.get('n') ?? 4), Number(Q.get('players') ?? 24)));
     void ACCESSORIES;
   } catch (e) {
     console.error(e);
