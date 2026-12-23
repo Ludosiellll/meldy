@@ -121,6 +121,23 @@ describe('the line under the player’s eyes', () => {
     expect(p.felt).toEqual(['select', 'hit']);
   });
 
+  it('the answer stays on the card from zero to the blow, though the room has moved the one who erred', () => {
+    const p = phone(state());
+    p.touch();
+    p.at({ x: 1200, y: 300, flags: flagsIn(1) });
+    p.frame();
+    const here = () => [...document.querySelectorAll<HTMLElement>('[data-here]')].map((row) => row.dataset.here);
+    const before = here();
+    expect(before).toContain('true');
+    p.hold(true);
+    p.at({ x: 1000, y: 450, flags: flagsIn(-1) });
+    p.frame();
+    expect(here()).toEqual(before);
+    p.hold(false);
+    p.frame();
+    expect(here()).not.toContain('true');
+  });
+
   it('a zone the question has no option for is no answer', () => {
     const p = phone(state({ q: { text: '?', options: ['да', 'нет'] } }));
     const g = mapFromJson(STAND_ARENA).zones[3].rect!;

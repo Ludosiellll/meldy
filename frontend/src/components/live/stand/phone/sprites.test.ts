@@ -14,12 +14,14 @@ interface Drawn {
   /** Fills of rectangles, by colour. */
   rects: string[];
   circles: string[];
+  /** The middles of the shadows and of the own character's ring. */
+  ovals: Array<{ x: number; y: number }>;
   texts: string[];
 }
 const canvases = new Map<HTMLCanvasElement, Drawn>();
 const drawnOn = (c: HTMLCanvasElement): Drawn => {
   let d = canvases.get(c);
-  if (!d) canvases.set(c, (d = { images: [], rects: [], circles: [], texts: [] }));
+  if (!d) canvases.set(c, (d = { images: [], rects: [], circles: [], ovals: [], texts: [] }));
   return d;
 };
 
@@ -30,6 +32,7 @@ function context(this: HTMLCanvasElement) {
     measureText: () => ({ width: 40 }),
     drawImage: (img: HTMLImageElement | HTMLCanvasElement, x: number, y: number) => void d.images.push({ src: img instanceof HTMLImageElement ? img.src : 'canvas', x, y }),
     fillRect: () => void d.rects.push(String(g.fillStyle)),
+    ellipse: (x: number, y: number) => void d.ovals.push({ x, y }),
     fill: () => void d.circles.push(String(g.fillStyle)),
     fillText: (t: string) => void d.texts.push(t),
   };
@@ -135,5 +138,20 @@ describe('another world from above', () => {
     expect(calls).toEqual(['under', 'over']);
     // the middle of its view is the middle of the screen
     expect(d.images[0].x + (190 * 390) / 1200 / 2).toBeCloseTo(195);
+  });
+
+  it('puts a character where the round has it on its way through the air, its ring and name with it', async () => {
+    const flat: FlatRound = {
+      view: () => ({ x: 600, y: 1000, w: 1200 }), under() {}, over() {}, event() {},
+      actor: (id) => (id === 1 ? { x: 300, y: 1000, z: 80, turn: 1, ghost: false } : null),
+    };
+    vi.spyOn(ROUNDS.track, 'load').mockResolvedValue({ scene: () => ({}) as never, flat });
+    world = 'track';
+    view.setState(race, 12_000);
+    await Promise.resolve();
+    await Promise.resolve();
+    const d = draw(input(12_000, [[1, { x: 600, y: 2000, flags: flagsIn(-1) }], [2, { x: 900, y: 1000, flags: flagsIn(-1) }]], course));
+    // the ring's far half, the other's shadow, the own one, the ring's near half; the screen is 1200 units wide
+    expect(d.ovals.map((o) => Math.round((o.x * 1200) / 390)).sort((a, b) => a - b)).toEqual([300, 300, 300, 900]);
   });
 });

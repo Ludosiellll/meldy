@@ -202,4 +202,15 @@ export interface FlatRound {
   under(c: CanvasRenderingContext2D, st: StandState, t: number, poses: ReadonlyMap<number, EntityPose>): void;
   over(c: CanvasRenderingContext2D, st: StandState, t: number, poses: ReadonlyMap<number, EntityPose>): void;
   event(e: RoundEvent, t: number): void;
+  /** Where a character is on its way through the air or on the ground; null, or no such part: as the room has it. */
+  actor?(id: number, p: EntityPose, st: StandState, t: number): FlatActor | null;
+}
+
+/** A character of the flat view while the round moves it: map units, its turn about the hips in radians. */
+export interface FlatActor {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  ghost: boolean;
 }

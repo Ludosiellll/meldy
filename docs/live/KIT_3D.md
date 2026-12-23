@@ -365,7 +365,7 @@ Re-render after a model or accessory change: `node scripts/game-kit.mjs thumbs` 
 | `kaykit-<body>-*` × 5 | the bodies with their own outline, about 2,000 triangles each | 0.46 MB | 0.24 MB |
 | `kaykit-anims-*` | the rig and the clips all bodies share | 0.17 MB | 0.07 MB |
 | `kaykit-skeleton-*` | the skeleton boss and its clips (loaded only if picked) | 0.40 MB | 0.16 MB |
-| `props-track-*`, `props-snow-*` | a world's props, one file and one 256 px picture each (loaded by `loadProps`) | 0.20, 0.25 MB | 0.07, 0.08 MB |
+| `props-track-*`, `props-snow-*` | a world's props, one file and one 256 px picture each (loaded by `loadProps`) | 0.12, 0.25 MB | 0.05, 0.08 MB |
 
 Every name carries a hash of its content (`scripts/game_assets.py` and `game_props.py`, which also write `crew.gen.ts`
 and `props.gen.ts`); nginx serves them for a year, gzipped (`location ~ ^/game/…`); the 3D chunk (`game3d-*.js`) is left
