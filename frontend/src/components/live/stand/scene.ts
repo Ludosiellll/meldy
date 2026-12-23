@@ -86,6 +86,8 @@ export class StandScene {
   private zoneIds: string[] = [];
   private worldKey = '';
   private world: WorldId = 'arena';
+  /** The room changed its map and has not said yet where everyone stands: the counts keep. */
+  private cut = false;
   private hello: StandHello | null = null;
   private state: StandState | null = null;
   private disposed = false;
@@ -137,7 +139,11 @@ export class StandScene {
       },
       onRoster: (e, id) => (e ? this.crowd.add(e) : this.crowd.remove(id)),
       onState: (s, prev) => this.onState(s, prev),
-      onWorld: (world) => this.rounds.setWorld(world),
+      onWorld: (world) => {
+        this.cut = true;
+        this.crowd.lift();
+        this.rounds.setWorld(world);
+      },
       onEvent: (e) => this.rounds.active?.event(e),
     };
     room.sceneHooks.add(this.hooks);
@@ -464,7 +470,8 @@ export class StandScene {
       else if (ice === 'broke') thawed = true;
     }
     // the room has the fallen as ghosts with the result, the picture not before the blow
-    if (!waits) this.tellTally();
+    if (this.poses.size > 0) this.cut = false;
+    if (!waits && !this.cut) this.tellTally();
     // one sound each, however many
     if (froze) this.cue('freeze');
     if (thawed) this.cue('thaw');

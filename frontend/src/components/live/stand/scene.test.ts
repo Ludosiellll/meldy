@@ -315,12 +315,23 @@ describe('another world’s round', () => {
     w.frame();
     const whole = w.cameras[w.cameras.length - 1];
     expect(whole.arena).toBeDefined();
+    w.poses.set(1, { x: 1200, y: 300, flags: flagsIn(1) });
+    w.frame();
+    w.heard.length = 0;
+    // the room's new map takes everyone's place away until its next snapshot
+    w.poses.clear();
     w.hooks.forEach((h) => h.onWorld?.('track'));
     w.say(race);
     await settle();
     w.frame();
     expect(w.worlds).toEqual(['track']);
     expect(w.cameras[w.cameras.length - 1]).toBe(shot);
+    expect(w.log('Аня').slice(-1)).toEqual(['unseen']);
+    expect(w.heard.filter((l) => l.startsWith('tally'))).toEqual([]);
+    w.poses.set(1, { x: 600, y: 1760, flags: flagsIn(-1) });
+    w.frame();
+    // it stands on the line, it did not run there
+    expect(w.log('Аня').slice(-2)).toEqual(['at 600 1760 0', 'pose idle']);
     w.hooks.forEach((h) => h.onWorld?.('arena'));
     w.say(state({ phase: 'leaderboard', qi: 1, q: null }));
     w.frame();

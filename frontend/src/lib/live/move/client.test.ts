@@ -460,6 +460,17 @@ describe('the places and the taps of the new rounds', () => {
     return { c, ws };
   }
 
+  it('forgets where everyone stood on the old map', () => {
+    const { c, ws } = playing();
+    const line = { w: 1200, h: 1900, solids: [], zones: [], spawns: [], npc_spawns: [] };
+    expect(c.frame().me).not.toBeNull();
+    ws.text({ t: 'map', world: 'track', map: line });
+    expect(c.frame().me).toBeNull();
+    expect(c.frame().others.size).toBe(0);
+    ws.binary(snapshot(110, 0, 600, 1760));
+    expect(c.frame().me).toMatchObject({ x: 600, y: 1760 });
+  });
+
   it('keeps the place of the map', () => {
     const events: ServerEvent[] = [];
     const { c, ws } = playing({ onEvent: (e) => events.push(e) });

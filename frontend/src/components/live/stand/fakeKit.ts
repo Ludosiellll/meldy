@@ -90,7 +90,7 @@ export function fakePlayer(): { player: Player; log: string[] } {
   const player = {
     look: null, name: '', pose: 'idle',
     setPose: (pose: string, rate = 1) => void log.push(rate === 1 ? `pose ${pose}` : `pose ${pose} x${rate}`),
-    setSpeed() {}, setBody() {}, playUpper: say('upper'), setGhost: say('ghost'), setAway: say('away'), setIce: say('ice'), setOwn: say('own'), setTeam: say('team'),
+    setSpeed() {}, setBody: (b: { alpha?: number }) => void (b.alpha === 0 && log.push('unseen')), playUpper: say('upper'), setGhost: say('ghost'), setAway: say('away'), setIce: say('ice'), setOwn: say('own'), setTeam: say('team'),
     setFacing: say('facing'), setPosition: say('at'), update() {}, dispose: say('disposed'),
   } as unknown as Player;
   return { player, log };

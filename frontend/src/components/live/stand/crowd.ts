@@ -164,6 +164,14 @@ export class Crowd {
     this.placed.delete(a.id);
   }
 
+  /** A new map: nobody is seen until the room says where they stand on it, and nobody walks there from the old place. */
+  lift(): void {
+    for (const a of this.placed.values()) {
+      a.placed = false;
+      a.player.setBody({ alpha: 0 });
+    }
+  }
+
   /**
    * The database's looks by live_players.id (HostState roster). A player who changed the hero in the lobby gets the
    * new model; everyone else keeps theirs.

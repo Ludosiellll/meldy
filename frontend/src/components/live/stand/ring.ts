@@ -33,7 +33,6 @@ export class Ring {
   form(now: number): void {
     this.since = now;
     for (const a of this.crowd.all()) {
-      a.placed = !!a.player;
       a.upper = null;
       // whatever the round did with its body is over
       a.player?.playUpper(null);

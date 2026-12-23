@@ -304,6 +304,8 @@ export class MoveClient {
         this.map = mapFromJson(m.map);
         this.world = m.world ?? null;
         this.predictor?.setMap(this.map);
+        // the places kept so far are places of the old map: nobody has one until the next snapshot
+        this.buffer.clear();
         break;
       }
       case 'ev':
