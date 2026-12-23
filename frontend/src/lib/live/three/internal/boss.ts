@@ -27,10 +27,11 @@ const RED = '#e2283d';
 const GOLD = '#ffcf3a';
 const DARK = '#2a2235';
 
+/** A box with round edges. It comes in loose triangles; welded, it is a third of the vertices (slow: once a shape). */
+const roundBox = (...size: ConstructorParameters<typeof RoundedBoxGeometry>) => mergeVertices(new RoundedBoxGeometry(...size));
+
 /** A geometry with every attribute the boss mesh needs, bound rigidly to one bone. */
-function rigid(geo: THREE.BufferGeometry, bone: number, color: THREE.ColorRepresentation, matrix?: THREE.Matrix4): THREE.BufferGeometry {
-  // a rounded box comes in loose triangles: welded, it is a third of the vertices
-  const g = geo.index ? geo : mergeVertices(geo);
+function rigid(g: THREE.BufferGeometry, bone: number, color: THREE.ColorRepresentation, matrix?: THREE.Matrix4): THREE.BufferGeometry {
   if (matrix) g.applyMatrix4(matrix);
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
@@ -175,12 +176,13 @@ function buildClock(
   add(new THREE.TorusGeometry(0.3, 0.06, 8, 20, Math.PI), root, DARK, T(0, 0.98, -0.2));
   if (options.face) {
     // an angry face on the dial: eyes, brows, a mouth with teeth
+    const brow = roundBox(0.55, 0.13, 0.08, 2, 0.05);
     for (const sx of [-1, 1]) {
       add(new THREE.SphereGeometry(0.26, 20, 14), root, '#ffffff', T(sx * 0.46, 0.38, 0.4, 0, 0, 0, [1, 0.8, 0.35]));
       add(new THREE.SphereGeometry(0.11, 14, 10), root, '#15151f', T(sx * 0.4, 0.33, 0.49, 0, 0, 0, [1, 1, 0.4]));
-      add(new RoundedBoxGeometry(0.55, 0.13, 0.08, 2, 0.05), root, DARK, T(sx * 0.46, 0.68, 0.46, 0, 0, sx * 0.42));
+      add(brow.clone(), root, DARK, T(sx * 0.46, 0.68, 0.46, 0, 0, sx * 0.42));
     }
-    add(new RoundedBoxGeometry(0.9, 0.3, 0.06, 2, 0.1), root, '#3a0f1a', T(0, -0.52, 0.43));
+    add(roundBox(0.9, 0.3, 0.06, 2, 0.1), root, '#3a0f1a', T(0, -0.52, 0.43));
     for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(0.07, 0.14, 4), root, '#ffffff', T(-0.3 + i * 0.2, -0.43, 0.48, 0, 0, Math.PI));
   }
   return { parts: [toonParts, dialParts], bones: { root, minute, hour, bells: [bellL, bellR], hammer } };
@@ -200,12 +202,10 @@ function glowSprite(color: string, size: number): THREE.Sprite {
   return s;
 }
 
-/** One geometry with a group for each list of parts, in the materials' order. */
-function mergeByMaterial(groups: THREE.BufferGeometry[][]): THREE.BufferGeometry {
-  const lists = groups.map((list) => merged(list));
-  const out = mergeGeometries(lists, true);
+/** One geometry with a group for each part, in the materials' order; the parts are left as they are. */
+function grouped(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const out = mergeGeometries(parts, true);
   if (!out) throw new Error('the boss did not merge');
-  for (const g of lists) g.dispose();
   return out;
 }
 
@@ -317,8 +317,9 @@ export class BossImpl {
       // inverse bind matrices of the new bones: their rest pose
       const inverses = [...boneInverses, ...all.slice(bones.length).map((b) => b.matrixWorld.clone().invert())];
       this.clock = clock.bones;
-      hullGeometry = merged([floatify(outline.geometry), ...clock.parts[0].map((g) => g.clone())]);
-      geometry = mergeByMaterial([[white(floatify(body.geometry))], [white(floatify(part('Glow').geometry))], ...clock.parts]);
+      const brass = merged(clock.parts[0]);
+      geometry = grouped([white(floatify(body.geometry)), white(floatify(part('Glow').geometry)), brass, merged(clock.parts[1])]);
+      hullGeometry = merged([floatify(outline.geometry), brass]);
       skeleton = new THREE.Skeleton(all, inverses);
       materials = [
         own(toon('#ffffff', ramp, { map: map ? own(map) : null })),
@@ -356,11 +357,12 @@ export class BossImpl {
       const legs = [limb('leg.l', -0.75, 1.35), limb('leg.r', 0.75, 1.35)];
       const arms = [limb('arm.l', -1.45, 2.6), limb('arm.r', 1.45, 2.6)];
       holder.updateMatrixWorld(true);
+      const shoe = roundBox(0.62, 0.32, 0.85, 3, 0.14);
       legs.forEach((leg) => {
         const m = leg.matrixWorld;
         const bi = bones.indexOf(leg);
         toonParts.push(rigid(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 10), bi, DARK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.55, 0))));
-        toonParts.push(rigid(new RoundedBoxGeometry(0.62, 0.32, 0.85, 3, 0.14), bi, RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.15, 0.12))));
+        toonParts.push(rigid(shoe.clone(), bi, RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.15, 0.12))));
       });
       arms.forEach((arm, i) => {
         const sx = i ? 1 : -1;
@@ -374,8 +376,8 @@ export class BossImpl {
       this.body = body;
       this.legs = legs;
       this.arms = arms;
-      hullGeometry = merged([...clock.parts[0], ...toonParts].map((g) => g.clone()));
-      geometry = mergeByMaterial([[...clock.parts[0], ...toonParts], clock.parts[1]]);
+      hullGeometry = merged([...clock.parts[0], ...toonParts]);
+      geometry = grouped([hullGeometry, merged(clock.parts[1])]);
       skeleton = new THREE.Skeleton(bones);
       materials = [own(toon('#ffffff', ramp, { vertexColors: true })), own(new THREE.MeshBasicMaterial({ map: dial }))];
       this.modelScale = height / 4.6;

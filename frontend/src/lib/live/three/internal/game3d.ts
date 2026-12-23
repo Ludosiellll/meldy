@@ -440,10 +440,11 @@ export class KitImpl implements Kit {
    */
   warmUpParts(): { roots: THREE.Object3D[]; show(): void; hide(): void }[] {
     const { crowd, fx, arenas } = this;
-    const stage = [...arenas.map((a) => a.impl.group), ...this.bosses.map((b) => b.impl.group)];
-    const people = [crowd.group, fx.group, this.blobs.mesh, this.ice.mesh, this.tags.mesh];
+    const floors = arenas.map((a) => a.impl.group);
+    const bosses = this.bosses.map((b) => b.impl.group);
+    const small = [fx.group, this.blobs.mesh, this.ice.mesh, this.tags.mesh];
     const worlds = this.built.map((w) => w.group);
-    const all = [...stage, ...people, ...worlds];
+    const all = [...floors, ...bosses, crowd.group, ...small, ...worlds];
     const part = (roots: THREE.Object3D[], prepare: (on: boolean) => void = () => undefined) => {
       let seen: boolean[] = [];
       return {
@@ -460,11 +461,10 @@ export class KitImpl implements Kit {
       };
     };
     return [
-      part(stage, (on) => arenas.forEach((a) => a.impl.showForWarmUp(on))),
-      part(people, (on) => {
-        crowd.showAllForWarmUp(on);
-        fx.showForWarmUp(on);
-      }),
+      part(floors, (on) => arenas.forEach((a) => a.impl.showForWarmUp(on))),
+      part(bosses),
+      part([crowd.group], (on) => crowd.showAllForWarmUp(on)),
+      part(small, (on) => fx.showForWarmUp(on)),
       ...worlds.map((w) => part([w])),
     ];
   }
