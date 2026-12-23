@@ -4,6 +4,56 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-23 — Release 61.8: the new test constructor (from the commit of this entry)
+
+- **Why**: the owner, 23.12: «может и конструктор стоит как-то переделать по-удобнее и понятнее?».
+- **What**:
+  - A test is written on one white sheet. The question, its options and the right answer are typed and marked in place:
+    a press on «Б» makes it the right one. Enter goes to the next option and on to the next question. The palette on the
+    left and the settings on the right are gone; what belongs to a question stands under it.
+  - Five questions with one answer take 10 presses of the mouse from an empty test, 11 with the sending. In the old
+    constructor they took 33 from the list of tests.
+  - «Сохранить» is always in view. Everything is also saved by itself, and one line under the name says how it stands:
+    saved at 14:32, no network, not saved and why. Unfinished questions are kept on the server too, so they are there on
+    another computer. Pupils do not see them.
+  - A question pupils have answered: a new right answer waits for «Поменять и пересчитать», and until then everybody has
+    the old one. An option somebody chose is not removed. While pupils are writing, words can be changed; the kind and
+    the number of options cannot, and the page says why. Moving options takes the pupils' answers along.
+  - «Содержание» opens from ten questions on: search by number or words, «Дописать: 8», moving. «Оформление» shows the
+    pupil's page beside the settings and has the screens after the test.
+  - Ready questions go in by Ctrl+V on the sheet or through «Вставить готовые вопросы»; more than 400 at once are cut into
+    pages. «Ещё» holds the check, the whole test as text, examples, questions made by Meldy, the download and the keys.
+  - «Вопросы и ключи» and «Ключ неверный?» ask the same before they change anybody's points. The AI's choice of answers
+    no longer changes points in silence.
+  - A pupil who comes back after an hour gets the questions as they are now, and reads which one to answer again.
+  - The old constructor opens with `?old=1` in the address, for a way back; no screen leads to it. It lists the unfinished
+    questions of the new one.
+- **Known limits**:
+  - The migration `20261223120000_constructor_drafts` has to be on the database first. Without it the new constructor
+    does not open a test: it says «Не получилось. Попробуйте ещё раз». «Вопросы и ключи» opens, but its
+    changes go through a function the migration brings, so they are not taken either.
+  - The start («Быстрая контрольная», «Тест в студии»), the page of the sending and the test's card are as before; they
+    are the next release.
+  - The four-step tour is gone from the constructor on purpose.
+  - Somebody who opened the test and left counts as writing for an hour, or until the time of the attempt is up; until
+    then the kind and the number of options stay closed.
+  - A deleted question can be brought back, the pupils' answers to it cannot; the page says so before.
+  - Two tabs that change the same part of the page (a heading, the look): one takes the other's page, and «Отменить»
+    brings its own back. For a question there are two buttons.
+  - In «Вопросы и ключи» a change of the same question in another tab is still overwritten without a word, as before.
+- **Checks**: on the released code, together with the games and the main page, the full Vitest run (8607: 8604 passed,
+  3 skipped), the type check, the production build, the size check of the
+  Space's files. In Chrome, on the real functions of the database on a local PostgreSQL with every migration: a walk of
+  128 steps (five questions by mouse and by keyboard, nine kinds there and back, answered and being written, the text,
+  pasting, 960 questions, an exam, no network, a phone of 390 × 844 and 390 × 460), and a second one that tries to lose
+  work: a tab closed or reloaded while typing, a refused save (500, 401, 400), an answer of the server that got lost, two
+  tabs, thirty Ctrl+Z, pictures, a pupil opening the link. The second one found that a paste of more than 400 questions
+  put nothing on the sheet; fixed. Pictures at 1366 × 768, 1532 × 734, 1024 × 768 and 390 × 844 in both themes and at
+  1920 × 1080 in the light one, the main ones side by side with the accepted mock. With 240 questions on the page a letter
+  is drawn in 17 ms, 25 at worst; question 700 of 960 is found in 0.1 to 0.2 s. The migration was rehearsed on its own branch
+  (68 checks) and not changed since. Not checked: the live database, a real phone and its keyboard, Safari and Firefox, a
+  screen reader, a real upload to the storage, the making of questions by Meldy and the download (both only opened).
+
 ## 2026-12-23 — Release 61.7: the main page rebuilt, with all five games on it (from the commit of this entry)
 
 - **Why**: the owner, 23.12: «на главном экране тоже это все отразить надо, плюс в целом его переделать можешь покрасивее
