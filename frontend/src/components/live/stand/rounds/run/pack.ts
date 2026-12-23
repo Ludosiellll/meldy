@@ -12,6 +12,8 @@ import type { RoundCtx, RoundFrame } from '../types';
 
 /** The other hunters are this much of the boss's height. */
 const COPY_SCALE = 0.62;
+/** And on a phone, where they stand between its camera and its hero, this much of that. */
+const PHONE_SCALE = 0.8;
 /** The boss runs back to its stage this fast, map units a second. */
 const HOME_SPEED = 700;
 
@@ -24,9 +26,9 @@ export class Pack {
   private away = false;
 
   constructor(private readonly ctx: RoundCtx) {
-    const { boss, bossKind, kit } = ctx;
+    const { boss, bossKind, kit, side } = ctx;
     this.lead = new Hunter(boss, 0, ctx.arena.stage.x, ctx.arena.stage.y);
-    this.copies = new BossCopies(() => kit, bossKind, STAGE_BOSS_HEIGHT[bossKind] * COPY_SCALE);
+    this.copies = new BossCopies(() => kit, bossKind, STAGE_BOSS_HEIGHT[bossKind] * COPY_SCALE * (side === 'phone' ? PHONE_SCALE : 1));
     this.copies.prepare();
   }
 
