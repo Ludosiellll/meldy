@@ -5,10 +5,13 @@ import {
   collapseDownAfter,
   dropHeight,
   dropStart,
+  EDGE_S,
+  edgeGlow,
   impactOf,
   layoutTiles,
   planCollapse,
   riseHeight,
+  rowShake,
   shakeAmount,
   floorRect,
   stageOf,
@@ -119,12 +122,58 @@ describe('the collapse', () => {
     expect(dropHeight(5, Infinity)).toBe(0);
   });
 
-  it('brings a tile back up with a small bump at the end', () => {
-    expect(riseHeight(1, 2, -650)).toBe(-650);
-    expect(riseHeight(2 + COLLAPSE.rise, 2, -650)).toBeCloseTo(0);
-    let over = false;
-    for (let t = 2; t <= 2 + COLLAPSE.rise; t += 0.01) if (riseHeight(t, 2, -650) > 0) over = true;
-    expect(over).toBe(true);
+  it('brings a tile back up without passing the floor, then a bump of 6 units at most', () => {
+    for (const from of [COLLAPSE.gone, -40]) {
+      expect(riseHeight(1, 2, from)).toBe(from);
+      expect(riseHeight(2 + COLLAPSE.rise, 2, from)).toBeCloseTo(0);
+      let top = -Infinity;
+      let before = from;
+      let jump = 0;
+      for (let t = 2; t <= 2.2 + COLLAPSE.rise; t += 1 / 240) {
+        const h = riseHeight(t, 2, from);
+        // above the floor only in the last 0.12 s of the rise
+        if (t < 2 + COLLAPSE.rise - 0.121) expect(h).toBeLessThanOrEqual(0);
+        top = Math.max(top, h);
+        if (t > 2 + COLLAPSE.rise - 0.14) jump = Math.max(jump, Math.abs(h - before));
+        before = h;
+      }
+      expect(top).toBeGreaterThan(0);
+      expect(top).toBeLessThanOrEqual(6);
+      // no jump where the rise hands over to the bump (at 240 steps a second)
+      expect(jump).toBeLessThan(2);
+    }
+  });
+});
+
+describe('the light and the tremble of a round', () => {
+  it('lights the edges of the zones from the middle outwards, and out again', () => {
+    expect(edgeGlow(5, 5, 0)).toBe(0);
+    expect(edgeGlow(5.06, 5, 0)).toBeCloseTo(0.75 * (1 - 0.06 / (EDGE_S.all - EDGE_S.out)));
+    // the farthest edge starts when the light has run out to it
+    expect(edgeGlow(5.06, 5, 1)).toBe(0);
+    expect(edgeGlow(5 + EDGE_S.out + 0.06, 5, 1)).toBeGreaterThan(0.6);
+    expect(edgeGlow(5 + EDGE_S.all, 5, 1)).toBeCloseTo(0);
+    expect(edgeGlow(5, Infinity, 0)).toBe(0);
+    expect(edgeGlow(5, NaN, 0)).toBe(0);
+  });
+
+  it('trembles row after row towards the class, harder to the end, and never before or after', () => {
+    const peak = (row: number, a: number, b: number) => {
+      let best = 0;
+      let at = 0;
+      for (let t = a; t < b; t += 0.01) {
+        const k = rowShake(t, 10, 13, row);
+        if (k > best) [best, at] = [k, t];
+      }
+      return { best, at };
+    };
+    expect(rowShake(9.99, 10, 13, 0)).toBe(0);
+    expect(rowShake(13, 10, 13, 0)).toBe(0);
+    expect(rowShake(5, NaN, NaN, 0)).toBe(0);
+    // the first wave reaches the near row after the far one
+    expect(peak(0, 10, 11).at).toBeLessThan(peak(0.6, 10, 11.4).at);
+    expect(peak(0, 12, 13).best).toBeGreaterThan(peak(0, 10, 11).best * 1.5);
+    expect(peak(0, 10, 13).best).toBeLessThanOrEqual(0.8);
   });
 });
 

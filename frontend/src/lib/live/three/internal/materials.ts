@@ -1,12 +1,13 @@
 /**
  * Materials of the kit: the toon look, the outline hull, the ghost, and the shader code that draws a whole crowd of
- * skinned characters with one draw call per body type (the clips are baked into a texture, see bake.ts).
+ * skinned characters with one draw call per body type (each one's pose is a row of a texture, see crowd.ts).
  */
 import * as THREE from 'three';
 
 /** Uniforms every crowd material shares (one object each, so a change reaches every program). */
 export interface SharedUniforms {
-  kitBones: { value: THREE.Texture | null };
+  /** The poses of this frame: a row a player, three texels a joint. */
+  kitPose: { value: THREE.Texture | null };
   kitTime: { value: number };
   /** 1 while rendering the thumbnails' mask: clothes white, everything else clear. */
   kitMask: { value: number };
@@ -21,7 +22,7 @@ export interface SharedUniforms {
 
 export function sharedUniforms(models: number): SharedUniforms {
   return {
-    kitBones: { value: null },
+    kitPose: { value: null },
     kitTime: { value: 0 },
     kitMask: { value: 0 },
     kitOutline: { value: 0.0042 },
@@ -49,80 +50,83 @@ vec3 kitToLinear(vec3 c) { return mix(pow(c * 0.9478672986 + vec3(0.0521327014),
 vec3 kitToSrgb(vec3 c) { return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 `;
 
+/** kitAnim: the player's row of kitPose, and how solid a ghost is (0…1). */
 const VERT_PARS = /* glsl */ `
-uniform highp sampler2D kitBones;
+uniform highp sampler2D kitPose;
 uniform float kitTime;
 uniform float kitOutline;
 uniform float kitAspect;
-attribute vec4 kitAnim;
+attribute vec2 kitAnim;
 attribute vec4 kitTint;
 varying vec3 vKitTint;
-mat4 kitRow(int b, int row) {
-  int x = b * 3;
-  vec4 r0 = texelFetch(kitBones, ivec2(x, row), 0);
-  vec4 r1 = texelFetch(kitBones, ivec2(x + 1, row), 0);
-  vec4 r2 = texelFetch(kitBones, ivec2(x + 2, row), 0);
-  return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0);
-}
-mat4 kitAt(int b, float f) {
-  int r = int(f);
-  float t = f - float(r);
-  return kitRow(b, r) * (1.0 - t) + kitRow(b, r + 1) * t;
-}
-mat4 kitBone(int b) {
-  mat4 m = kitAt(b, kitAnim.x);
-  if (kitAnim.z > 0.001) m = m * (1.0 - kitAnim.z) + kitAt(b, kitAnim.y) * kitAnim.z;
-  return m;
+varying float vKitAlpha;
+vec4 kitTexel(float joint, int row) {
+  return texelFetch(kitPose, ivec2(int(joint) * 3 + row, int(kitAnim.x)), 0);
 }
 `;
 
+/** kitBones: joint a, joint b, the weight of a (0…255), 1 on the body's own hat. */
 const BODY_VERT_PARS = /* glsl */ `
-attribute vec4 kitJoints;
-attribute vec4 kitWeights;
-attribute float kitHat;
+attribute vec4 kitBones;
 `;
 
 const ACC_VERT_PARS = /* glsl */ `
 uniform vec4 kitPlace[KIT_MODELS];
 uniform int kitHead;
 attribute vec4 kitColor;
-attribute float kitSpin;
+attribute float kitPart;
 varying vec4 vKitColor;
 `;
 
+/** The vertex's matrix as its three rows. */
 const BODY_SKIN = /* glsl */ `
 vKitTint = kitTint.rgb;
-mat4 kitSkin = kitBone(int(kitJoints.x)) * kitWeights.x;
-if (kitWeights.y > 0.0) kitSkin += kitBone(int(kitJoints.y)) * kitWeights.y;
-if (kitWeights.z > 0.0) kitSkin += kitBone(int(kitJoints.z)) * kitWeights.z;
-if (kitWeights.w > 0.0) kitSkin += kitBone(int(kitJoints.w)) * kitWeights.w;
+vKitAlpha = kitAnim.y;
+vec4 kitR0 = kitTexel(kitBones.x, 0);
+vec4 kitR1 = kitTexel(kitBones.x, 1);
+vec4 kitR2 = kitTexel(kitBones.x, 2);
+if (kitBones.z < 254.5) {
+  float kitW = kitBones.z / 255.0;
+  kitR0 = mix(kitTexel(kitBones.y, 0), kitR0, kitW);
+  kitR1 = mix(kitTexel(kitBones.y, 1), kitR1, kitW);
+  kitR2 = mix(kitTexel(kitBones.y, 2), kitR2, kitW);
+}
 `;
 
 const ACC_SKIN = /* glsl */ `
 vKitTint = kitTint.rgb;
+vKitAlpha = kitAnim.y;
 vKitColor = kitColor;
-mat4 kitSkin = kitBone(kitHead);
+vec4 kitR0 = kitTexel(float(kitHead), 0);
+vec4 kitR1 = kitTexel(float(kitHead), 1);
+vec4 kitR2 = kitTexel(float(kitHead), 2);
 `;
 
 const SKIN_NORMAL = /* glsl */ `
-objectNormal = normalize((kitSkin * vec4(objectNormal, 0.0)).xyz);
+objectNormal = normalize(vec3(dot(kitR0.xyz, objectNormal), dot(kitR1.xyz, objectNormal), dot(kitR2.xyz, objectNormal)));
 `;
 
 const BODY_SKIN_POS = /* glsl */ `
-transformed = (kitSkin * vec4(transformed, 1.0)).xyz;
-if (kitHat > 0.5 && kitTint.w > 0.5) transformed = vec3(0.0);
+vec4 kitP = vec4(transformed, 1.0);
+transformed = vec3(dot(kitR0, kitP), dot(kitR1, kitP), dot(kitR2, kitP));
+// its own hat gives way to the player's: into one point far under the floor
+if (kitBones.w > 0.5 && kitTint.w > 0.5) transformed = vec3(0.0, -9999.0, 0.0);
 `;
 
+/** kitTint.w: the body that wears the hat, plus eight times the hat's place in its pair. */
 const ACC_SKIN_POS = /* glsl */ `
-vec3 kitP = transformed;
-if (kitSpin > 0.5) {
+vec4 kitP = vec4(transformed, 1.0);
+int kitWho = int(kitTint.w + 0.5);
+int kitIs = int(kitPart + 0.5);
+if (kitIs % 2 == 1) {
   float kitA = kitTime * 17.0;
   float kitC = cos(kitA), kitS = sin(kitA);
   kitP.xz = vec2(kitC * kitP.x - kitS * kitP.z, kitS * kitP.x + kitC * kitP.z);
 }
-vec4 kitPl = kitPlace[int(kitTint.w + 0.5)];
-kitP = kitPl.xyz + kitPl.w * kitP;
-transformed = (kitSkin * vec4(kitP, 1.0)).xyz;
+vec4 kitPl = kitPlace[kitWho % 8];
+kitP.xyz = kitPl.xyz + kitPl.w * kitP.xyz;
+transformed = vec3(dot(kitR0, kitP), dot(kitR1, kitP), dot(kitR2, kitP));
+if (kitWho / 8 != kitIs / 2) transformed = vec3(0.0, -9999.0, 0.0);
 `;
 
 /** Pushes the hull's vertices out along the normal, a constant width on screen (as three's OutlineEffect does). */
@@ -148,6 +152,7 @@ const FRAG_PARS = /* glsl */ `
 uniform float kitMask;
 uniform vec3 kitOutlineColor;
 varying vec3 vKitTint;
+varying float vKitAlpha;
 `;
 
 const BODY_MAP = /* glsl */ `
@@ -165,13 +170,55 @@ float kitClothes = step(0.5, vKitColor.a);
 diffuseColor.rgb *= mix(vKitColor.rgb, vKitTint, kitClothes);
 `;
 
+/**
+ * A ghost: the character in pale blue with its face and folds still drawn, and an edge in its own clothes' colour. The
+ * edge is what keeps ghosts apart from each other and from the light floor.
+ */
+const GHOST_MAP = /* glsl */ `
+#ifdef USE_MAP
+  vec4 kitTex = texture2D(map, vMapUv);
+  float kitLight = kitTex.a < 0.5 ? kitTex.r * 1.1 : dot(kitTex.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.05, 0.75, kitLight));
+#endif
+`;
+
+const GHOST_OUT = /* glsl */ `
+float kitEdge = 1.0 - abs(dot(normalize(vViewPosition), normal));
+kitEdge = smoothstep(0.35, 0.75, kitEdge);
+gl_FragColor = vec4(mix(outgoingLight, vKitTint, kitEdge * 0.85), mix(diffuseColor.a, 0.96, kitEdge) * vKitAlpha);
+`;
+
 export type CrowdPart = 'body' | 'acc';
-export type CrowdVariant = 'solid' | 'outline' | 'ghost';
+export type CrowdVariant = 'solid' | 'outline' | 'ghost' | 'depth';
+
+function crowdBase(part: CrowdPart, variant: CrowdVariant, ramp: THREE.Texture, map: THREE.Texture | null): THREE.MeshToonMaterial {
+  switch (variant) {
+    case 'solid':
+      return new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: ramp, map: part === 'body' ? map : null });
+    case 'outline':
+      return new THREE.MeshToonMaterial({ color: '#15132a', side: THREE.BackSide });
+    case 'ghost':
+      return new THREE.MeshToonMaterial({
+        color: '#9cc6ff',
+        emissive: '#4f8dff',
+        emissiveIntensity: 0.3,
+        gradientMap: ramp,
+        map: part === 'body' ? map : null,
+        transparent: true,
+        opacity: 0.7,
+        // a body's own depth is already there (`depth`); a hat has no pass of its own and keeps it itself
+        depthWrite: part === 'acc',
+      });
+    case 'depth':
+      // set back a little, so the ghost drawn over it passes the depth test everywhere
+      return new THREE.MeshToonMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  }
+}
 
 /**
  * A material for a crowd batch. `solid` is the toon look (the body's texture or the accessory's colours, the player's
  * colour on the clothes), `outline` the dark hull drawn from the back faces, `ghost` the see-through blue of a player
- * who fell.
+ * who fell, and `depth` the pass before it that lets only a ghost's nearest side show.
  */
 export function crowdMaterial(
   part: CrowdPart,
@@ -181,22 +228,7 @@ export function crowdMaterial(
   map: THREE.Texture | null,
   models: number,
 ): THREE.MeshToonMaterial {
-  let mat: THREE.MeshToonMaterial;
-  if (variant === 'ghost') {
-    mat = new THREE.MeshToonMaterial({
-      color: '#c4e4ff',
-      emissive: '#5f9cff',
-      emissiveIntensity: 0.5,
-      gradientMap: ramp,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-    });
-  } else if (variant === 'outline') {
-    mat = new THREE.MeshToonMaterial({ color: '#15132a', side: THREE.BackSide });
-  } else {
-    mat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: ramp, map: part === 'body' ? map : null });
-  }
+  const mat = crowdBase(part, variant, ramp, map);
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.defines = { ...(shader.defines ?? {}), KIT_MODELS: models };
@@ -215,6 +247,9 @@ export function crowdMaterial(
     } else if (variant === 'outline') {
       f = f.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(kitOutlineColor, 1.0);');
       f = f.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (kitMask > 0.5) gl_FragColor = vec4(0.0);');
+    } else if (variant === 'ghost') {
+      f = f.replace('#include <map_fragment>', GHOST_MAP);
+      f = f.replace('#include <opaque_fragment>', GHOST_OUT);
     }
     shader.fragmentShader = f;
   };

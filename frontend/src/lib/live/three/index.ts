@@ -16,7 +16,12 @@
  */
 import type { Kit, LoadOptions } from './types';
 
-export type { Arena, ArenaLook, Boss, BossKind, BossOptions, BossPhase, CameraSpec, FrameStats, Kit, LoadOptions, Player, View, ViewOptions } from './types';
+export type {
+  Arena, ArenaLook, Boss, BossBody, BossKind, BossOptions, BossPhase, BurstKind, BurstOptions, CameraPlace, CameraSpec, FrameStats, Kit, LightLook, LoadOptions,
+  Motion, MotionKit, Player, PropBatch, PropId, PropSpot, View, ViewOptions, World, WorldId,
+} from './types';
+export type { TrackWorld } from './worlds/track';
+export type { SnowWorld } from './worlds/snow';
 export type { PlayerLook, KitHatId, ExtraHatId, BodyOption, ColourOption, HatOption, ModelId } from './look';
 export {
   ACCESSORIES,

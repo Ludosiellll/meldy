@@ -6,24 +6,28 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { SKELETON_FIT } from '../crew.gen';
+import type { Blobs } from './blobs';
 import { canvasTexture, FONT, hullMaterial, toon, type SharedUniforms } from './materials';
+import { merged, roundBox } from './place';
 import { UNITS } from './crowd';
 
 import type { BossKind, BossPhase } from '../types';
-import { GAITS, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, smooth, strikePose, whirl, type ClockPose } from './clockPose';
+import { GAITS, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, smooth, stagePose, strikePose, whirl, type ClockPose } from './clockPose';
 
 /** Seconds from setPhase('stomp') to the blow on the floor. */
-export const STOMP_IMPACT: Record<BossKind, number> = { skeleton: 0.7, clock: 0.85 };
+export const STOMP_IMPACT: Record<BossKind, number> = { skeleton: 0.7, clock: STOMP_BLOW };
+/** A new phase takes the clock over from the pose it is in, over this long. */
+const TAKE_OVER_S = 0.12;
+/** The shadow's radius against the height, and how it shrinks and fades as the boss leaves the ground by its height. */
+const SHADOW_R = 0.42;
 
 const RED = '#e2283d';
 const GOLD = '#ffcf3a';
 const DARK = '#2a2235';
 
 /** A geometry with every attribute the boss mesh needs, bound rigidly to one bone. */
-function rigid(geo: THREE.BufferGeometry, bone: number, color: THREE.ColorRepresentation, matrix?: THREE.Matrix4): THREE.BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  if (g !== geo) geo.dispose();
+function rigid(g: THREE.BufferGeometry, bone: number, color: THREE.ColorRepresentation, matrix?: THREE.Matrix4): THREE.BufferGeometry {
   if (matrix) g.applyMatrix4(matrix);
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
@@ -65,6 +69,11 @@ function floatify(src: THREE.BufferGeometry): THREE.BufferGeometry {
   }
   if (src.index) g.setIndex(src.index.clone());
   return g;
+}
+
+/** The merged mesh carries colours: white for a part that has a picture. */
+function white(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  return g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
 }
 
 function dialTexture(): THREE.CanvasTexture {
@@ -163,12 +172,13 @@ function buildClock(
   add(new THREE.TorusGeometry(0.3, 0.06, 8, 20, Math.PI), root, DARK, T(0, 0.98, -0.2));
   if (options.face) {
     // an angry face on the dial: eyes, brows, a mouth with teeth
+    const brow = roundBox(0.55, 0.13, 0.08, 2, 0.05);
     for (const sx of [-1, 1]) {
       add(new THREE.SphereGeometry(0.26, 20, 14), root, '#ffffff', T(sx * 0.46, 0.38, 0.4, 0, 0, 0, [1, 0.8, 0.35]));
       add(new THREE.SphereGeometry(0.11, 14, 10), root, '#15151f', T(sx * 0.4, 0.33, 0.49, 0, 0, 0, [1, 1, 0.4]));
-      add(new RoundedBoxGeometry(0.55, 0.13, 0.08, 2, 0.05), root, DARK, T(sx * 0.46, 0.68, 0.46, 0, 0, sx * 0.42));
+      add(brow.clone(), root, DARK, T(sx * 0.46, 0.68, 0.46, 0, 0, sx * 0.42));
     }
-    add(new RoundedBoxGeometry(0.9, 0.3, 0.06, 2, 0.1), root, '#3a0f1a', T(0, -0.52, 0.43));
+    add(roundBox(0.9, 0.3, 0.06, 2, 0.1), root, '#3a0f1a', T(0, -0.52, 0.43));
     for (let i = 0; i < 4; i++) add(new THREE.ConeGeometry(0.07, 0.14, 4), root, '#ffffff', T(-0.3 + i * 0.2, -0.43, 0.48, 0, 0, Math.PI));
   }
   return { parts: [toonParts, dialParts], bones: { root, minute, hour, bells: [bellL, bellR], hammer } };
@@ -188,23 +198,10 @@ function glowSprite(color: string, size: number): THREE.Sprite {
   return s;
 }
 
-function mergeByMaterial(groups: THREE.BufferGeometry[][]): THREE.BufferGeometry {
-  const merged = groups.map((list) => {
-    const m = list.length ? mergeGeometries(list, false) : null;
-    list.forEach((g) => g.dispose());
-    return m;
-  });
-  const present = merged.filter((m): m is THREE.BufferGeometry => !!m);
-  const out = mergeGeometries(present, true);
+/** One geometry with a group for each part, in the materials' order; the parts are left as they are. */
+function grouped(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const out = mergeGeometries(parts, true);
   if (!out) throw new Error('the boss did not merge');
-  // groups follow the materials' order; an empty group keeps its index by a zero-length group
-  let g = 0;
-  out.groups = merged.map((m, i) => {
-    if (!m) return { start: 0, count: 0, materialIndex: i };
-    const grp = out.groups[g++];
-    return { start: grp.start, count: grp.count, materialIndex: i };
-  });
-  present.forEach((m) => m.dispose());
   return out;
 }
 
@@ -228,11 +225,21 @@ export class BossImpl {
   private target = 0;
   private x = 0;
   private y = 0;
+  /** Height over the floor, map units; undefined: what is under it. */
+  private z: number | undefined;
+  private size = 1;
+  private tilt = 0;
+  private roll = 0;
+  /** Metres in a unit of its model, and how far its own move lifts it off its place now, metres (a leap). */
+  private readonly modelScale: number;
+  private lifted = 0;
   // skeleton
   private mixer: THREE.AnimationMixer | null = null;
   private actions = new Map<string, THREE.AnimationAction>();
   private current: THREE.AnimationAction | null = null;
   private headBone: THREE.Bone | null = null;
+  private hips: THREE.Bone | null = null;
+  private restHips = 0;
   private rising = false;
   private pending: BossPhase | null = null;
   // clock
@@ -244,6 +251,10 @@ export class BossImpl {
   private strikeT = -1;
   private strikeKind = 0;
   private strikes = 0;
+  /** The clock's pose as last drawn, and the one a new phase took over from. */
+  private drawn: ClockPose | null = null;
+  private from: ClockPose | null = null;
+  private fromT = 0;
 
   constructor(
     readonly kind: BossKind,
@@ -251,6 +262,8 @@ export class BossImpl {
     shared: SharedUniforms,
     skeletonGltf: GLTF | null,
     readonly height: number,
+    /** Height of what is under a map point, map units. */
+    private readonly groundAt: (x: number, y: number) => number,
   ) {
     this.group.name = `boss ${kind}`;
     this.stompImpactS = STOMP_IMPACT[kind];
@@ -260,93 +273,63 @@ export class BossImpl {
     };
     const dial = own(dialTexture());
     let geometry: THREE.BufferGeometry;
+    let hullGeometry: THREE.BufferGeometry;
     let materials: THREE.Material[];
     let skeleton: THREE.Skeleton;
     const holder = new THREE.Group();
     if (kind === 'skeleton') {
       if (!skeletonGltf) throw new Error('the skeleton model is not loaded');
-      const scene = skeletonGltf.scene;
+      const { scene } = skeletonGltf;
       scene.updateMatrixWorld(true);
-      let skinned: THREE.SkinnedMesh | null = null;
+      const meshes: THREE.SkinnedMesh[] = [];
       scene.traverse((o) => {
-        if (!skinned && (o as THREE.SkinnedMesh).isSkinnedMesh) skinned = o as THREE.SkinnedMesh;
+        if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
       });
-      if (!skinned) throw new Error('no skinned mesh in the skeleton');
-      const sk = (skinned as THREE.SkinnedMesh).skeleton;
-      const bones = [...sk.bones];
-      const inverses = sk.boneInverses.map((m) => m.clone());
-      const boneIdx = new Map<THREE.Object3D, number>();
-      bones.forEach((b, i) => boneIdx.set(b, i));
-      const texParts: THREE.BufferGeometry[] = [];
-      const glowParts: THREE.BufferGeometry[] = [];
-      let map: THREE.Texture | null = null;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      let frontZ = -Infinity;
-      scene.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const src = mesh.material as THREE.MeshStandardMaterial;
-        let g = floatify(mesh.geometry);
-        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-          g.applyMatrix4((mesh as THREE.SkinnedMesh).bindMatrix);
-          g = g.index ? g.toNonIndexed() : g;
-          const col = new Float32Array(g.attributes.position.count * 3).fill(1);
-          g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        } else {
-          let p: THREE.Object3D | null = mesh.parent;
-          while (p && !boneIdx.has(p)) p = p.parent;
-          if (!p) return;
-          const bi = boneIdx.get(p) as number;
-          const m = inverses[bi].clone().invert().multiply(p.matrixWorld.clone().invert()).multiply(mesh.matrixWorld);
-          g = rigid(g, bi, '#ffffff', m);
-        }
-        g.computeBoundingBox();
-        const bb = g.boundingBox as THREE.Box3;
-        minY = Math.min(minY, bb.min.y);
-        maxY = Math.max(maxY, bb.max.y);
-        if (/Body/.test(mesh.name)) frontZ = Math.max(frontZ, bb.max.z);
-        if (src.name === 'Glow') glowParts.push(g);
-        else {
-          texParts.push(g);
-          if (!map && src.map) map = src.map;
-        }
-      });
-      const scale = height / (maxY - minY);
+      const part = (material: string) => {
+        const mesh = meshes.find((m) => m.name !== 'outline' && (m.material as THREE.Material).name === material);
+        if (!mesh) throw new Error(`no ${material} in the skeleton`);
+        return mesh;
+      };
+      const outline = meshes.find((m) => m.name === 'outline');
+      if (!outline) throw new Error('no outline in the skeleton');
+      const body = part('skeleton');
+      const { bones, boneInverses } = body.skeleton;
+      const { map } = body.material as THREE.MeshStandardMaterial;
+      const scale = height / (SKELETON_FIT.maxY - SKELETON_FIT.minY);
+      this.modelScale = scale;
       // the clock on the chest
       const chest = bones.find((b) => b.name === 'chest') as THREE.Bone;
       this.headBone = bones.find((b) => b.name === 'head') ?? null;
+      this.hips = bones.find((b) => b.name === 'hips') ?? null;
+      this.restHips = this.hips?.position.y ?? 0;
       const cp = new THREE.Vector3().setFromMatrixPosition(chest.matrixWorld);
-      const chestInv = chest.matrixWorld.clone().invert();
       const clockWorld = new THREE.Matrix4().compose(
-        new THREE.Vector3(0, cp.y + (height * 0.06) / scale, frontZ + 0.05 / scale),
+        new THREE.Vector3(0, cp.y + (height * 0.06) / scale, SKELETON_FIT.chestZ + 0.05 / scale),
         new THREE.Quaternion(),
         new THREE.Vector3(1, 1, 0.6).multiplyScalar((height * 0.105) / scale),
       );
-      const clock = buildClock(chest, chestInv.multiply(clockWorld), bones, { face: false });
+      const all = [...bones];
+      const clock = buildClock(chest, chest.matrixWorld.clone().invert().multiply(clockWorld), all, { face: false });
       // inverse bind matrices of the new bones: their rest pose
-      for (let i = inverses.length; i < bones.length; i++) inverses.push(bones[i].matrixWorld.clone().invert());
+      const inverses = [...boneInverses, ...all.slice(bones.length).map((b) => b.matrixWorld.clone().invert())];
       this.clock = clock.bones;
-      geometry = mergeByMaterial([texParts, glowParts, clock.parts[0], clock.parts[1]]);
-      skeleton = new THREE.Skeleton(bones, inverses);
+      const brass = merged(clock.parts[0]);
+      geometry = grouped([white(floatify(body.geometry)), white(floatify(part('Glow').geometry)), brass, merged(clock.parts[1])]);
+      hullGeometry = merged([floatify(outline.geometry), brass]);
+      skeleton = new THREE.Skeleton(all, inverses);
       materials = [
-        own(toon('#ffffff', ramp, { map: map ? own(map as THREE.Texture) : null })),
+        own(toon('#ffffff', ramp, { map: map ? own(map) : null })),
         own(new THREE.MeshBasicMaterial({ color: '#ff2236' })),
         own(toon('#ffffff', ramp, { vertexColors: true })),
         own(new THREE.MeshBasicMaterial({ map: dial })),
       ];
       scene.scale.setScalar(scale);
-      scene.position.y = -minY * scale;
-      // keep only the bones: the original meshes are replaced by the merged one
-      const drop: THREE.Object3D[] = [];
-      scene.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) drop.push(o);
-      });
-      drop.forEach((o) => {
-        const mesh = o as THREE.Mesh;
+      scene.position.y = -SKELETON_FIT.minY * scale;
+      // keep only the bones: the merged mesh takes the place of the file's
+      for (const mesh of meshes) {
         mesh.geometry.dispose();
-        o.removeFromParent();
-      });
+        mesh.removeFromParent();
+      }
       holder.add(scene);
       this.mixer = new THREE.AnimationMixer(scene);
       for (const clip of skeletonGltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -370,11 +353,12 @@ export class BossImpl {
       const legs = [limb('leg.l', -0.75, 1.35), limb('leg.r', 0.75, 1.35)];
       const arms = [limb('arm.l', -1.45, 2.6), limb('arm.r', 1.45, 2.6)];
       holder.updateMatrixWorld(true);
+      const shoe = roundBox(0.62, 0.32, 0.85, 3, 0.14);
       legs.forEach((leg) => {
         const m = leg.matrixWorld;
         const bi = bones.indexOf(leg);
         toonParts.push(rigid(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 10), bi, DARK, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -0.55, 0))));
-        toonParts.push(rigid(new RoundedBoxGeometry(0.62, 0.32, 0.85, 3, 0.14), bi, RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.15, 0.12))));
+        toonParts.push(rigid(shoe.clone(), bi, RED, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, -1.15, 0.12))));
       });
       arms.forEach((arm, i) => {
         const sx = i ? 1 : -1;
@@ -388,17 +372,20 @@ export class BossImpl {
       this.body = body;
       this.legs = legs;
       this.arms = arms;
-      geometry = mergeByMaterial([[...clock.parts[0], ...toonParts], clock.parts[1]]);
+      hullGeometry = merged([...clock.parts[0], ...toonParts]);
+      geometry = grouped([hullGeometry, merged(clock.parts[1])]);
       skeleton = new THREE.Skeleton(bones);
       materials = [own(toon('#ffffff', ramp, { vertexColors: true })), own(new THREE.MeshBasicMaterial({ map: dial }))];
-      holder.scale.setScalar(height / 4.6);
+      this.modelScale = height / 4.6;
+      holder.scale.setScalar(this.modelScale);
     }
     own(geometry);
+    own(hullGeometry);
     this.mesh = new THREE.SkinnedMesh(geometry, materials);
     this.mesh.name = `boss ${kind}`;
     this.mesh.frustumCulled = false;
     this.mesh.bind(skeleton, new THREE.Matrix4());
-    this.hull = new THREE.SkinnedMesh(geometry, own(hullMaterial(shared)));
+    this.hull = new THREE.SkinnedMesh(hullGeometry, own(hullMaterial(shared)));
     this.hull.name = `boss ${kind} outline`;
     this.hull.frustumCulled = false;
     this.hull.bind(skeleton, new THREE.Matrix4());
@@ -417,9 +404,16 @@ export class BossImpl {
     this.setPhase('idle');
   }
 
-  setPosition(x: number, y: number): void {
+  setPosition(x: number, y: number, z?: number): void {
     this.x = x;
     this.y = y;
+    this.z = z;
+  }
+
+  setBody(b: { scale?: number; tilt?: number; roll?: number }): void {
+    this.size = Math.max(0, b.scale ?? this.size);
+    this.tilt = b.tilt ?? this.tilt;
+    this.roll = b.roll ?? this.roll;
   }
 
   setFacing(rad: number): void {
@@ -448,6 +442,12 @@ export class BossImpl {
   }
 
   setPhase(phase: BossPhase): void {
+    if (this.kind === 'clock' && phase !== this.phase && this.drawn) {
+      this.from = this.drawn;
+      // whole turns left over from a whirl are not unwound
+      this.from.ry -= Math.round(this.from.ry / (Math.PI * 2)) * Math.PI * 2;
+      this.fromT = 0;
+    }
     if (phase !== 'chase') this.strikeT = -1;
     if (this.kind === 'skeleton') {
       if (phase === this.phase && this.current && phase !== 'stomp') return;
@@ -507,14 +507,17 @@ export class BossImpl {
     let d = this.target - this.facing;
     d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
     this.facing += Math.max(-step * 6, Math.min(step * 6, d));
-    this.group.position.set(this.x / UNITS, this.y < 0 ? 0.3 : 0, this.y / UNITS);
-    this.group.rotation.y = this.facing;
+    this.group.visible = this.size > 0.01;
+    this.group.position.set(this.x / UNITS, (this.z ?? this.groundAt(this.x, this.y)) / UNITS, this.y / UNITS);
+    this.group.rotation.set(this.tilt, this.facing, this.roll, 'YXZ');
+    this.group.scale.setScalar(Math.max(0.01, this.size));
     // the clock: hands tick, bells ring while it threatens
     const c = this.clock;
     c.minute.rotation.z = -t * 6;
     c.hour.rotation.z = -t * 0.5;
     // it rings while it threatens, and in a chase as its run or its blow says (the clock's pose; the skeleton: at a blow)
-    const ring = this.phase === 'warn' || this.phase === 'roar' ? 1 : this.phase === 'chase' ? (this.kind === 'clock' ? this.chasePose().ring : this.striking ? 1 : 0) : 0;
+    const pose = this.kind === 'clock' ? this.updateClock(step) : null;
+    const ring = pose ? pose.ring : this.phase === 'warn' || this.phase === 'roar' || this.striking ? 1 : 0;
     const r = Math.sin(t * 70);
     c.bells[0].rotation.x = Math.sin(t * 70) * 0.16 * ring;
     c.bells[1].rotation.x = Math.sin(t * 70 + 1) * 0.16 * ring;
@@ -524,8 +527,17 @@ export class BossImpl {
     this.alarm =
       this.phase === 'warn' ? 0.55 + 0.45 * pulse : this.phase === 'stomp' ? 1 : this.phase === 'roar' ? 0.6 + 0.3 * pulse : this.phase === 'stunned' ? 0.05 : this.phase === 'chase' ? (this.striking ? 0.9 : 0.5) : 0.25;
     (this.glow.material as THREE.SpriteMaterial).opacity = 0.25 + 0.5 * this.alarm;
-    if (this.kind === 'skeleton') this.updateSkeleton(step);
-    else this.updateClock();
+    if (!pose) this.updateSkeleton(step);
+  }
+
+  /** The soft shadow on what is under it: the higher it is, the smaller and the fainter. */
+  pushShadow(blobs: Blobs): void {
+    if (!this.group.visible) return;
+    const { x, y, z } = this.group.position;
+    const floor = this.groundAt(this.x, this.y) / UNITS;
+    const up = Math.min(1, Math.max(0, y - floor + this.lifted) / this.height);
+    const r = SHADOW_R * this.height * this.size * (1 - 0.35 * up);
+    blobs.push(x, floor + 0.02, z, r, 1 - 0.6 * up, 0, 0, 0, 0);
   }
 
   private updateSkeleton(step: number): void {
@@ -547,6 +559,7 @@ export class BossImpl {
       this.play(SKELETON_CLIPS[this.phase].clip, SKELETON_CLIPS[this.phase].loop);
     }
     mixer.update(step);
+    if (this.hips) this.lifted = Math.max(0, this.hips.position.y - this.restHips) * this.modelScale;
     if (this.headBone) {
       this.group.updateMatrixWorld(true);
       this.headBone.getWorldPosition(_v);
@@ -556,75 +569,32 @@ export class BossImpl {
     }
   }
 
-  private updateClock(): void {
-    const body = this.body as THREE.Bone;
-    const t = this.t;
-    const k = this.phaseT;
-    body.position.set(0, 0, 0);
-    body.scale.set(1, 1, 1);
-    body.rotation.set(0, 0, 0);
-    this.legs.forEach((l) => l.rotation.set(0, 0, 0));
-    this.arms.forEach((a, i) => a.rotation.set(0, 0, (i ? -1 : 1) * 0.1 * Math.sin(t * 3)));
-    switch (this.phase) {
-      case 'idle': {
-        const s = Math.sin(t * 3);
-        body.position.y = Math.abs(s) * 0.08;
-        body.scale.set(1 + 0.02 * s, 1 - 0.02 * s, 1);
-        this.legs.forEach((l, i) => (l.rotation.x = (i ? 1 : -1) * 0.12 * s));
-        break;
-      }
-      case 'warn':
-      case 'roar': {
-        const r = Math.sin(t * 70);
-        body.rotation.z = r * 0.025;
-        body.scale.set(1.04, 1.04 + 0.02 * r, 1.04);
-        this.arms.forEach((a, i) => (a.rotation.z = (i ? -1 : 1) * (this.phase === 'warn' ? 1.5 : 0.9 + 0.1 * r)));
-        break;
-      }
-      case 'stomp': {
-        const dur = 1.3;
-        const u = Math.min(1, k / dur);
-        let y = 0;
-        let sq = 0;
-        if (u < 0.25) sq = -0.12 * smooth(u / 0.25);
-        else if (u < 0.65) {
-          const v = (u - 0.25) / 0.4;
-          y = Math.sin(v * Math.PI) * 2.4;
-          sq = 0.1 * (1 - v);
-        } else if (u < 0.8) {
-          const v = (u - 0.65) / 0.15;
-          sq = -0.25 * Math.sin(v * Math.PI);
-        }
-        body.position.y = y;
-        body.scale.set(1 - sq * 0.6, 1 + sq, 1 - sq * 0.6);
-        this.arms.forEach((a, i) => (a.rotation.z = (i ? -1 : 1) * (u < 0.65 ? 1.6 : 0.4)));
-        this.legs.forEach((l, i) => (l.rotation.x = u > 0.25 && u < 0.65 ? (i ? 0.5 : -0.5) : 0));
-        if (k > dur + 0.3) this.setPhase('idle');
-        break;
-      }
-      case 'stunned': {
-        body.rotation.z = 0.22 + 0.06 * Math.sin(t * 2.4);
-        body.rotation.x = 0.12 * Math.sin(t * 1.7);
-        body.position.y = -0.15;
-        this.arms.forEach((a, i) => (a.rotation.z = (i ? -1 : 1) * -0.5));
-        this.clock.minute.rotation.z = -t * 20;
-        this.clock.hour.rotation.z = t * 14;
-        break;
-      }
-      case 'chase': {
-        const pose = this.chasePose();
-        body.position.set(0, pose.y, pose.z);
-        body.rotation.set(pose.rx, pose.ry, pose.rz);
-        body.scale.set(pose.sx, pose.sy, pose.sx);
-        this.legs.forEach((l, i) => {
-          l.rotation.x = pose.legs[i];
-          l.scale.y = 1 - 0.3 * pose.lift[i];
-        });
-        this.arms.forEach((a, i) => a.rotation.set(pose.ax[i], (i ? -1 : 1) * pose.ay[i], (i ? 1 : -1) * pose.az[i]));
-        break;
-      }
+  /** The clock's bones for this frame; returns the pose it is drawn in. */
+  private updateClock(step: number): ClockPose {
+    if (this.phase === 'stomp' && this.phaseT > STOMP_S) this.setPhase('idle');
+    let pose = this.phase === 'chase' ? this.chasePose() : stagePose(this.phase, this.t, this.phaseT);
+    if (this.from) {
+      this.fromT += step;
+      const k = smooth(this.fromT / TAKE_OVER_S);
+      pose = mixPose(this.from, pose, k);
+      if (k >= 1) this.from = null;
     }
-    if (this.phase !== 'chase') this.legs.forEach((l) => (l.scale.y = 1));
+    this.drawn = pose;
+    this.lifted = pose.y * this.modelScale;
+    const body = this.body as THREE.Bone;
+    body.position.set(0, pose.y, pose.z);
+    body.rotation.set(pose.rx, pose.ry, pose.rz);
+    body.scale.set(pose.sx, pose.sy, pose.sx);
+    this.legs.forEach((l, i) => {
+      l.rotation.x = pose.legs[i];
+      l.scale.y = 1 - 0.3 * pose.lift[i];
+    });
+    this.arms.forEach((a, i) => a.rotation.set(pose.ax[i], (i ? -1 : 1) * pose.ay[i], (i ? 1 : -1) * pose.az[i]));
+    if (this.phase === 'stunned') {
+      this.clock.minute.rotation.z = -this.t * 20;
+      this.clock.hour.rotation.z = this.t * 14;
+    }
+    return pose;
   }
 
   /** The clock's pose in a chase: its run, and over it the blow it is dealing (in softly, out softly into the run). */

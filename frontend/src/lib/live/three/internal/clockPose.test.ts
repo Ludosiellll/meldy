@@ -1,11 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { GAITS, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, strikePose, whirl, type ClockPose } from './clockPose';
+import { GAITS, STOMP_BLOW, STOMP_S, STRIKES, STRIKE_BLOW, STRIKE_S, mixPose, runPose, stagePose, stompPose, strikePose, whirl, type ClockPose } from './clockPose';
 
 /** A pose as a flat list of its numbers. */
 const flat = (p: ClockPose) => [p.y, p.z, p.rx, p.ry, p.rz, p.sx, p.sy, ...p.legs, ...p.lift, ...p.ax, ...p.ay, ...p.az];
 /** The largest change of any number between two poses. */
 const jump = (a: ClockPose, b: ClockPose) => Math.max(...flat(a).map((v, i) => Math.abs(v - flat(b)[i])));
 const FRAME = 1 / 60;
+
+describe('the clock «Дедлайн» on its stage', () => {
+  it('the stomp has no jump in it but the blow itself, which takes three frames', () => {
+    for (let k = 0; k < STOMP_S; k += 1 / 240) {
+      const step = jump(stompPose(k), stompPose(k + 1 / 240));
+      const blow = k > STOMP_BLOW - 0.01 && k < STOMP_BLOW + 0.06;
+      expect(step, `at ${k.toFixed(3)}`).toBeLessThan(blow ? 0.35 : 0.13);
+    }
+  });
+
+  it('it leaves the stage after the crouch, is down at STOMP_BLOW and stands again at the end', () => {
+    expect(stompPose(0.3).y).toBe(0);
+    expect(Math.max(...Array.from({ length: 60 }, (_, i) => stompPose((i / 60) * STOMP_BLOW).y))).toBeGreaterThan(2.3);
+    expect(stompPose(STOMP_BLOW - 1e-6).y).toBeLessThan(0.01);
+    expect(stompPose(STOMP_BLOW).y).toBe(0);
+    // flat under its own weight right after the blow
+    expect(stompPose(STOMP_BLOW + 0.05).sy).toBeLessThan(0.75);
+    const end = stompPose(STOMP_S);
+    expect(Math.max(...flat(end).map((v, i) => Math.abs(v - flat(stompPose(0))[i])))).toBeLessThan(0.01);
+  });
+
+  it('a warning lifts the fists over the head; waiting, it keeps them at its sides', () => {
+    for (let t = 0; t < 2; t += FRAME) {
+      expect(Math.min(...stagePose('warn', t, t).az)).toBeGreaterThan(1.3);
+      expect(Math.max(...stagePose('idle', t, t).az)).toBeLessThan(0.3);
+    }
+    expect([stagePose('warn', 1, 0).ring, stagePose('roar', 1, 0).ring, stagePose('idle', 1, 0).ring]).toEqual([1, 1, 0]);
+  });
+});
 
 describe('the clock «Дедлайн» in a chase: its poses', () => {
   it('each way of running is a smooth loop: no number jumps between two frames, over three seconds', () => {
