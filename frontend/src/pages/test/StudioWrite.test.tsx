@@ -230,6 +230,36 @@ describe('a question just added', () => {
     expect(stem()).toHaveValue('Чем чистят медь?');
   });
 
+  it('Ctrl+Z before anything is typed takes it back, as any other block just added', async () => {
+    const user = userEvent.setup();
+    await openStudio();
+    await user.click(within(screen.getByRole('complementary', { name: STUDIO.palette })).getByRole('button', { name: STUDIO.qtypes.single }));
+    await waitFor(() => expect(stem()).toHaveFocus());
+    // The page takes the key: the browser's own undo has nothing to do in a field nobody typed in.
+    expect(fireEvent.keyDown(stem(), { key: 'я', code: 'KeyZ', ctrlKey: true })).toBe(false);
+    await waitFor(() => expect(document.querySelectorAll('.st-block')).toHaveLength(3));
+  });
+
+  it('once something was typed Ctrl+Z is the field’s own, the words taken back and the question saved included', async () => {
+    const user = userEvent.setup();
+    await openStudio();
+    await user.click(within(screen.getByRole('complementary', { name: STUDIO.palette })).getByRole('button', { name: STUDIO.qtypes.single }));
+    await waitFor(() => expect(stem()).toHaveFocus());
+    const undo = () => fireEvent.keyDown(stem(), { key: 'z', code: 'KeyZ', ctrlKey: true });
+    await user.keyboard('Чем чистят медь?');
+    expect(undo()).toBe(true);
+    fireEvent.change(stem(), { target: { value: DRAFT_WORDS.stem } });
+    expect(undo()).toBe(true);
+    await user.type(stem(), '!');
+    await user.click(within(side()).getByRole('button', { name: 'Сохранить' }));
+    await within(side()).findByText(STUDIO.editorSaved);
+    expect(undo()).toBe(true);
+    // Nor is the page undone from another question's text.
+    await user.click(block('qblock000001'));
+    expect(undo()).toBe(true);
+    expect(document.querySelectorAll('.st-block')).toHaveLength(4);
+  });
+
   it('a text with gaps: the words are marked, its gap stays', async () => {
     const user = userEvent.setup();
     await openStudio();

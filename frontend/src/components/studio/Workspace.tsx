@@ -985,7 +985,7 @@ export default function Workspace({
       revealNew(block.id);
       if (phone) onSideOpen(true);
       // The question is typed next; a touch screen is not given a keyboard it did not ask for.
-      if (canHover()) store.set({ write: block.id });
+      if (canHover()) store.set({ write: block.id, fresh: block.id });
       else focusBlock(block.id);
       return;
     }
