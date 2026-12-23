@@ -65,7 +65,7 @@ class Parts {
   }
 
   box(x: number, y: number, z: number, w: number, h: number, d: number, colour: string, round = 0): void {
-    this.add((round > 0 ? roundBox(w, h, d, 1, round) : new THREE.BoxGeometry(w, h, d)).translate(x, y, z), colour);
+    this.add((round > 0 ? roundBox(w, h, d, 1, round) : new THREE.BoxGeometry(w, h, d, 1, 1, Math.ceil(d / PIECE))).translate(x, y, z), colour);
   }
 
   /** A lying ring; `inner` 0: a disc. */
