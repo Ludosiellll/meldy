@@ -2,7 +2,8 @@
  * /live/new?c=<test> — «Провести игру» (prototype host-01): the game — «Битва с монстром» with or without its
  * «Мини-игра с движением» every 3, 5 or 10 questions, or every question as «Встань на ответ» (the one picker of
  * docs/live/MODE_MIXED.md §1 and §8: `miniGameSettings`; the stand game's boss and 15, 20 or 30 s, the battle's 10, 20 or
- * 30 s, the boss again whenever there is an arena), speed points, who may join, and — only when a Telegram chat is bound
+ * 30 s, the boss again whenever there is an arena), which movement game it is («Какая», once ROUND_KIND_PICK is on), speed
+ * points, who may join, and — only when a Telegram chat is bound
  * to the exam — whether the bot names the top three there; the questions that do not fit are counted, their list
  * folded. «Открыть комнату» stays in view at the bottom of the window: it creates the game (`live_create`, CONTRACT §8),
  * keeps the host token in this tab and opens /live/:id.
@@ -12,7 +13,22 @@ import { ChevronDown } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { liveApi, liveFakeWanted } from '../../lib/live/api';
-import { DEFAULT_STAND_EVERY, LiveError, MINI_GAMES, TEAMS, miniGameSettings, type BossKind, type GameMode, type MiniGame, type Settings, type Teams } from '../../lib/live/types';
+import {
+  DEFAULT_STAND_EVERY,
+  LiveError,
+  MINI_GAMES,
+  ROUND_KIND_PICK,
+  ROUND_PICKS,
+  TEAMS,
+  miniGameSettings,
+  roundPickOf,
+  type BossKind,
+  type GameMode,
+  type MiniGame,
+  type RoundPick,
+  type Settings,
+  type Teams,
+} from '../../lib/live/types';
 import { standRounds } from '../../lib/live/rules';
 import { bossPictureUrl } from '../../lib/live/three/thumbs';
 import { BOSSES, STAND } from '../../components/live/stand/copy';
@@ -20,11 +36,12 @@ import { loginFor } from '../../lib/returnTo';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { Boss } from '../../components/live/art/Boss';
 import { Character } from '../../components/live/art/Character';
-import { MODE, SETUP, nb } from '../../components/live/host/copy';
+import { MODE, ROUND_CARD, SETUP, nb } from '../../components/live/host/copy';
 import { fakeKnobs, saveHostInfo, saveHostToken } from '../../components/live/host/hostSession';
 import { MAX_GAME_QUESTIONS, MIN_GAME_QUESTIONS, amountChoices, fakeSource, loadSource, type SourcePreview, type SourceQuestion } from '../../components/live/host/source';
 import { useBoundChats } from '../../components/live/host/TelegramPost';
 import { hostSound } from '../../components/live/host/sound';
+import PaperSelect from '../../components/ui/PaperSelect';
 import '../../components/live/host/host.css';
 import { Row, Seg } from './setupParts';
 import { CHALLENGE_ENTRY } from '../../components/challenge/copyAuthor';
@@ -62,18 +79,31 @@ export function pickOf(params: URLSearchParams): MiniGame {
   return found ?? (DEFAULT_STAND_EVERY === 0 ? 'none' : DEFAULT_STAND_EVERY);
 }
 
+interface GameChoiceProps {
+  pick: MiniGame;
+  kind: RoundPick;
+  count: number;
+  boss: BossKind;
+  onChange: (p: MiniGame) => void;
+  onKind: (k: RoundPick) => void;
+}
+
 /**
- * The game, told and picked in one place: its picture, name and one line (which questions are the mini-game), and the
- * picker «Мини-игра с движением». «Все вопросы» is «Встань на ответ»; «Нет» the plain battle.
+ * The game, told and picked in one place: its picture, name and one line (which questions are the mini-game), the picker
+ * «Мини-игра с движением» and, where there is one, «Какая». «Все вопросы» is a game of movement rounds only («Встань на
+ * ответ», unless another one is picked); «Нет» the plain battle.
  */
-function GameChoice({ pick, count, boss, onChange }: { pick: MiniGame; count: number; boss: BossKind; onChange: (p: MiniGame) => void }) {
+function GameChoice({ pick, kind, count, boss, onChange, onKind }: GameChoiceProps) {
   const stand = pick === 'all';
-  const about = stand ? STAND.about : pick === 'none' ? MODE.about : SETUP.mixedAbout(pick, standRounds(pick, count));
+  // without the choice the card tells every movement round as «Встань на ответ»
+  const told = ROUND_KIND_PICK ? kind : 'stand';
+  const all = told === 'stand' ? STAND : ROUND_CARD[told];
+  const about = stand ? all.about : pick === 'none' ? MODE.about : SETUP.mixedAbout(pick, standRounds(pick, count), told);
   return (
     <section className="lvs-game" aria-labelledby="lvs-game-name" data-pick={String(pick)}>
       {stand ? <StandPicture boss={boss} /> : <ModePicture arena={pick === 'none' ? null : boss} />}
       <div className="lvs-game-text">
-        <h2 id="lvs-game-name">{stand ? STAND.name : MODE.name}</h2>
+        <h2 id="lvs-game-name">{stand ? all.name : MODE.name}</h2>
         <p>{about}</p>
       </div>
       <div className="lvs-game-pick">
@@ -81,6 +111,14 @@ function GameChoice({ pick, count, boss, onChange }: { pick: MiniGame; count: nu
           {SETUP.mini}
         </span>
         <Seg label={SETUP.mini} value={pick} options={MINI_GAMES.map((g) => ({ value: g, text: SETUP.miniOption[String(g)] }))} onChange={onChange} />
+        {ROUND_KIND_PICK && pick !== 'none' ? (
+          <div className="lvs-game-kind">
+            <span className="lvs-game-label" aria-hidden="true">
+              {SETUP.kind}
+            </span>
+            <PaperSelect value={kind} ariaLabel={SETUP.kindName} options={ROUND_PICKS.map((k) => ({ value: k, label: SETUP.kindOption[k] }))} onChange={onKind} />
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -116,6 +154,8 @@ export default function LiveSetupPage() {
   const [failed, setFailed] = useState(false);
   const [pick, setPickState] = useState<MiniGame>(() => pickOf(params));
   const mode: GameMode = pick === 'all' ? 'stand' : 'boss';
+  // which movement game, kept while the teacher looks at «Нет» (`kind=` in the address: «Ещё раз»)
+  const [kind, setKind] = useState<RoundPick>(() => roundPickOf(params.get('kind')));
   const [boss, setBoss] = useState<BossKind>('clock');
   const [time, setTime] = useState<Settings['time_s']>(() => DEFAULT_TIME[pickOf(params) === 'all' ? 'stand' : 'boss']);
   const setPick = useCallback(
@@ -163,6 +203,7 @@ export default function LiveSetupPage() {
   const skipOf = (q: SourceQuestion) => (q.playSkip === undefined ? q.wideSkip : stand ? (q.standSkip ?? null) : q.playSkip);
   const playable = source ? source.questions.filter((q) => !skipOf(q)).length : 0;
   const skipped = source ? source.questions.filter((q) => skipOf(q)) : [];
+  const skippedWhyArena = ROUND_KIND_PICK && kind !== 'stand' ? SETUP.skippedWhyRounds : SETUP.skippedWhyStand;
   const choices = amountChoices(playable);
   const cap = Math.min(playable, MAX_GAME_QUESTIONS);
   const chosen = amount !== null && choices.includes(amount) ? amount : cap > 10 ? 10 : cap;
@@ -181,6 +222,7 @@ export default function LiveSetupPage() {
     // the arena's boss whenever there is an arena (a stand game, or a battle's mini-games)
     const settings: Settings = {
       ...miniGameSettings(pick),
+      ...(ROUND_KIND_PICK && pick !== 'none' && kind !== 'mix' ? { round_kind: kind } : {}),
       time_s: time,
       speed: speed && !(calm && pick !== 'all'),
       ...(calm && pick !== 'all' ? { calm: true } : {}),
@@ -204,7 +246,7 @@ export default function LiveSetupPage() {
       setError(SETUP.error[code] ?? SETUP.error.other);
       setOpening(false);
     }
-  }, [api, source, opening, tooFew, pick, boss, time, speed, calm, who, names, hasChat, chosen, search, navigate, teams]);
+  }, [api, source, opening, tooFew, pick, kind, boss, time, speed, calm, who, names, hasChat, chosen, search, navigate, teams]);
 
   if (needsSignIn) return <Navigate to={loginFor(pathname, search)} replace />;
 
@@ -239,7 +281,7 @@ export default function LiveSetupPage() {
                 <Link to={`/live/challenge?c=${containerId}`}>{CHALLENGE_ENTRY.setupLink}</Link>
               </p>
             ) : null}
-            <GameChoice pick={pick} count={Math.min(chosen, cap)} boss={boss} onChange={setPick} />
+            <GameChoice pick={pick} kind={kind} count={Math.min(chosen, cap)} boss={boss} onChange={setPick} onKind={setKind} />
             <div className="lvs-rows">
               {pick !== 'none' ? (
                 <Row label={SETUP.boss}>
@@ -319,7 +361,7 @@ export default function LiveSetupPage() {
               <details className="lvs-skipped">
                 <summary>
                   <b>{SETUP.skippedHead(skipped.length)}</b>
-                  <span>{kinds ? (stand ? SETUP.skippedWhyStand : SETUP.skippedWhyKinds) : SETUP.skippedWhyWide}</span>
+                  <span>{kinds ? (stand ? skippedWhyArena : SETUP.skippedWhyKinds) : SETUP.skippedWhyWide}</span>
                   <ChevronDown className="lvs-chev" size={20} strokeWidth={2.4} aria-hidden="true" />
                 </summary>
                 <ul>
