@@ -255,7 +255,8 @@ function ClassicRun({
               }
             }}
             onText={(value) => {
-              const text = value.slice(0, TEXT_MAX);
+              // Whole characters, as the server counts them: an emoji at the end is not cut in half.
+              const text = Array.from(value).slice(0, TEXT_MAX).join('');
               run.update(item.id, text === '' ? null : text);
             }}
             onSubmitText={() => (last ? setFinishOpen(true) : setPos(pos + 1))}

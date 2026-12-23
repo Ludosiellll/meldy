@@ -286,9 +286,13 @@ function QuestionPanel({ studio, canvas, block, number, containerId, group, onDi
       setBusy(false);
     }
   };
+  /** Typed in, or changed: Ctrl+Z here is the field's own from now on (canvasStore `fresh`). */
+  const touched = () => {
+    if (canvas.get().fresh === block.id) canvas.set({ fresh: null });
+  };
   const set = (patch: Partial<typeof block>, field: string) => studio.change((current) => replaceBlock(current, { ...block, ...patch }), typingKey(block.id, field));
   return (
-    <div className="st-panel-body st-question" ref={boxRef}>
+    <div className="st-panel-body st-question" ref={boxRef} onInput={touched}>
       <div className="st-q-extra">
         <PointsField value={block.points} onChange={(points) => set({ points }, 'points')} />
         <label className="st-switch">
@@ -311,6 +315,7 @@ function QuestionPanel({ studio, canvas, block, number, containerId, group, onDi
         trueFalse={type === 'truefalse'}
         noKeyNote={BUILD.noKey}
         onDirty={(next) => {
+          if (next) touched();
           setDirty(next);
           onDirty(next);
         }}

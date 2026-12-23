@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { QuizAnswerInput, QuizAttempt, QuizAttemptItem, QuizResult } from '../../types/quiz';
 import { finishQuiz, quizResult, sendAnswers } from '../../api/quizzes';
+import { survivesReload } from '../../lib/quizzes/guestToken';
 import { clockOffset, clockText, secondsLeft, timeStage } from '../../lib/quizzes/quizModel';
 import { track } from '../../lib/telemetry';
 import { isAnswered, type AnyAnswer } from '../containers/mockModel';
@@ -13,10 +14,12 @@ import { RUN } from './copyTake';
  * second in one call), a copy waits on the device under `quiz:<attempt_id>` until the server says it is saved, and a
  * failed send is tried again (sooner and sooner apart, at once when the network comes back). The server takes a call
  * whole or not at all, so one answer it cannot take (the author changed or deleted the question meanwhile) would hold
- * back all the others: the call is halved until that answer is alone, the rest are saved, and `refused` names it. The
- * clock counts to the server's deadline_at, corrected by the difference of the clocks; at 0:00 the waiting answers go and the attempt is
- * finished. MC012 (the server closed the attempt) shows its result. A reload starts again from quiz_start, which gives
- * the same attempt with the server's answers; the unsent ones of this device are put back over them and sent.
+ * back all the others: the call is halved until that answer is alone, the rest are saved, and `refused` names it. A
+ * server with 20261223120000_constructor_drafts saves the rest itself and names the answers it left out (`skipped`):
+ * they go the same way, without the halving. The clock counts to the server's deadline_at, corrected by the difference
+ * of the clocks; at 0:00 the waiting answers go and the attempt is finished. MC012 (the server closed the attempt) shows
+ * its result. A reload starts again from quiz_start, which gives the same attempt with the server's answers; the unsent
+ * ones of this device are put back over them and sent.
  *
  * A taker without an account passes the device's token, and every call of the attempt goes with it (quiz_guest_answer
  * / _finish / _result). With five minutes left and again with one the attempt says so once each (`lowNote`), only when
@@ -78,8 +81,24 @@ function fromServer(answer: { chosen: number[] | null; text: string | null; text
   return null;
 }
 
+/**
+ * Half of an emoji (a text cut in its middle) and the zero character are not text to PostgreSQL: one of them refuses the
+ * whole call, every time it is sent. They stay out of it.
+ */
+const sendable = (text: string) =>
+  Array.from(text)
+    .filter((char) => char !== '\0' && !/^[\ud800-\udfff]$/.test(char))
+    .join('');
+
 /** One answer as quiz_answer takes it; an empty choice or text takes the answer back. */
 function toInput(itemId: string, answer: QuizAnswer, kind: QuizAttemptItem['kind']): QuizAnswerInput {
+  const input = inputOf(itemId, answer, kind);
+  if (typeof input.text === 'string') return { ...input, text: sendable(input.text) };
+  if (Array.isArray(input.texts)) return { ...input, texts: input.texts.map(sendable) };
+  return input;
+}
+
+function inputOf(itemId: string, answer: QuizAnswer, kind: QuizAttemptItem['kind']): QuizAnswerInput {
   if (!['single', 'multiple', 'short'].includes(kind)) return quizInput(itemId, kind, answer);
   if (kind === 'short') return { item_id: itemId, text: typeof answer === 'string' ? answer.trim() : '' };
   return { item_id: itemId, chosen: Array.isArray(answer) ? [...(answer as number[])].sort((a, b) => a - b) : [] };
@@ -150,6 +169,8 @@ export interface AttemptRun {
   statusText: string;
   /** The questions whose last answer the server did not take, until it takes a new one. */
   refused: Readonly<Record<string, Refusal>>;
+  /** A new page goes on with this attempt (not for a guest whose browser keeps no token: it would start anew). */
+  canReload: boolean;
   /** The end on its way (or waiting for the network); null while the attempt goes on. */
   ending: Ending | null;
   /** «Завершить» (sent), the clock at 0:00 (time), or the strict level's limit (guard, with the count). */
@@ -200,6 +221,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     const resumed = Date.parse(attempt.server_now) - Date.parse(attempt.started_at) > 15_000;
     return { answers, pending, offset: clockOffset(attempt.server_now, Date.now()), resumed };
   });
+  const [canReload] = useState(() => token === null || survivesReload(token));
   const kinds = useRef(new Map(items.map((item) => [item.id, item.kind])));
 
   const [answers, setAnswers] = useState<Record<string, QuizAnswer>>(start.answers);
@@ -220,6 +242,8 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const failures = useRef(0);
   const refusals = useRef<Readonly<Record<string, Refusal>>>({});
   const endingRef = useRef<Ending | null>(null);
+  /** The refusals already told when the end was asked for: only those that came after it give the questions back. */
+  const toldAtEnd = useRef<Readonly<Record<string, Refusal>>>({});
   const done = useRef(false);
   const live = useRef(true);
   const handlers = useRef({ onResult, onLost });
@@ -261,9 +285,12 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
       part.forEach(settle);
       writePending(id, pending.current);
       failures.current = 0;
-      const taken = new Set(part.map(({ itemId }) => itemId));
-      const still = Object.entries(refusals.current).filter(([itemId]) => !taken.has(itemId));
-      if (still.length < Object.keys(refusals.current).length) markRefused(Object.fromEntries(still));
+      const sent = new Set(part.map(({ itemId }) => itemId));
+      const skipped = (saved.skipped ?? []).filter((answer) => sent.has(answer.item_id));
+      const still = Object.entries(refusals.current).filter(([itemId]) => !sent.has(itemId));
+      if (skipped.length > 0 || still.length < Object.keys(refusals.current).length) {
+        markRefused(Object.fromEntries([...still, ...skipped.map(({ item_id, why }) => [item_id, why === 'gone' ? 'gone' : 'changed'] as const)]));
+      }
       // Each answer brings the server's deadline now (the author may have moved the closing) and its clock.
       if (live.current) {
         if (saved.deadline_at === null || (typeof saved.deadline_at === 'string' && saved.deadline_at)) setDeadline(saved.deadline_at);
@@ -273,7 +300,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
           setNow(at);
         }
       }
-      return 'ok';
+      return skipped.length < part.length ? 'ok' : 'none';
     } catch (error) {
       const code = codeOf(error);
       if (code === 'MC012') return 'over';
@@ -350,7 +377,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     const outcome = await enqueue(async (): Promise<Outcome> => {
       // A try that waited behind another one: the attempt may be over already, or the person went back to it.
       if (done.current || endingRef.current !== current) return { kind: 'skip' };
-      const before = refusals.current;
+      const before = toldAtEnd.current;
       const sent = await sendPending();
       if (sent === 'lost') return { kind: 'lost' };
       if (sent === 'offline' || sent === 'failing') return { kind: sent };
@@ -390,6 +417,9 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     clearTimer(sendTimer);
     const next: Ending = count === undefined ? { reason, state: 'sending' } : { reason, state: 'sending', count };
     endingRef.current = next;
+    // An answer still waiting is told of anew if it is refused, the second answer to the same question too. Kept through
+    // the tries after a lost network: what the first of them learnt is news until the pupil has seen it.
+    toldAtEnd.current = Object.fromEntries(Object.entries(refusals.current).filter(([itemId]) => !(itemId in pending.current)));
     failures.current = 0;
     setEnding(next);
     void tryEnd();
@@ -498,6 +528,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     status,
     statusText,
     refused,
+    canReload,
     ending,
     end,
     retryEnd: () => {

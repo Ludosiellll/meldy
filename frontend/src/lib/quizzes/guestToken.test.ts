@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dropGuestToken, ensureGuestToken, guestToken, TOKEN_RE } from './guestToken';
+import { dropGuestToken, ensureGuestToken, guestToken, survivesReload, TOKEN_RE } from './guestToken';
 
 afterEach(() => {
   window.localStorage.clear();
@@ -14,6 +14,7 @@ describe('guestToken', () => {
     expect(ensureGuestToken('abcdefghjkmn')).toBe(token);
     expect(guestToken('abcdefghjkmn')).toBe(token);
     expect(guestToken('zzzzzzzzzzzz')).toBeNull();
+    expect(survivesReload(token)).toBe(true);
     dropGuestToken('abcdefghjkmn');
     expect(guestToken('abcdefghjkmn')).toBeNull();
   });
@@ -33,5 +34,6 @@ describe('guestToken', () => {
     const token = ensureGuestToken('abcd2fghjkmn');
     expect(token).toMatch(TOKEN_RE);
     expect(guestToken('abcd2fghjkmn')).toBe(token);
+    expect(survivesReload(token)).toBe(false);
   });
 });

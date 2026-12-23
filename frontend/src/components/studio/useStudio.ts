@@ -24,9 +24,10 @@ import { amend, canRedo, canUndo, record, redo, startHistory, undo, type DocHist
 import { appendQuestions, pageOfInsert, pageRanges, pagesBySubject, pagesFit, type SubjectsOf } from '../../lib/studio/pages';
 import { templateDoc, type TemplateId } from '../../lib/studio/templates';
 import type { TextResult } from '../../lib/studio/textFormat';
-import { PARTIAL_KINDS, type ItemInput, type ItemPatch, type TestItem, type Uuid } from '../../types/container';
+import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../types/container';
 import { DOC_MAX_BLOCKS, DOC_PAGE_BLOCKS, type DocBlock, type DocBlockType, type TestDoc } from '../../types/testDoc';
 import { errorText } from '../containers/copyImport';
+import { patchedRow } from '../containers/keys/editorModel';
 import { copyInput, itemFromInput, numbered } from '../test/buildModel';
 import type { Build } from '../test/useBuild';
 import { STUDIO, type QuestionType } from './copyStudio';
@@ -108,30 +109,6 @@ function blockOfRule(rule: string, doc: TestDoc): string | null {
 function ordered(items: readonly TestItem[], subjectOrder: readonly string[]): TestItem[] {
   const rank = new Map(subjectOrder.map((id, at) => [id, at]));
   return [...items].sort((a, b) => (rank.get(a.subject_id) ?? 99) - (rank.get(b.subject_id) ?? 99) || a.position - b.position);
-}
-
-/** The fields a patch and a row hold alike: saved as sent, so kept as sent. */
-const KEPT_AS_SENT = [
-  'stem', 'options', 'correct', 'answers', 'kind', 'file_no', 'topic', 'code', 'keep_order', 'images', 'explanation', 'tolerance', 'unit', 'partial', 'material_ids', 'points',
-] as const satisfies ReadonlyArray<keyof ItemPatch & keyof TestItem>;
-
-/**
- * The local copy of a row after container_item_update. It must hold every field the patch sent: the editor calls a
- * question saved when nothing in its draft differs from this row, so a field left out keeps it «не сохранён» for ever.
- * A new kind takes away what only the old one had, and a new key becomes the author's own, as the server does both.
- */
-export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
-  const local: Partial<TestItem> = { rev };
-  if (patch.kind !== undefined) {
-    if (patch.kind !== 'number') Object.assign(local, { tolerance: null, unit: null });
-    if (!PARTIAL_KINDS.includes(patch.kind)) local.partial = false;
-    if (patch.kind !== 'essay') local.material_ids = [];
-  }
-  for (const field of KEPT_AS_SENT) if (patch[field] !== undefined) Object.assign(local, { [field]: patch[field] });
-  const newKey = patch.correct !== undefined || patch.answers !== undefined || patch.tolerance !== undefined || patch.unit !== undefined;
-  if (patch.key_source !== undefined) local.key_source = patch.key_source;
-  else if (newKey) local.key_source = 'manual';
-  return local;
 }
 
 /**

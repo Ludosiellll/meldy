@@ -18,6 +18,7 @@ import QuizRun, { RETRY_MS, SEND_DELAY_MS, storeKey } from './QuizRun';
 import { RUN } from './copyTake';
 import { ANSWERS_PER_SEND } from './useAttempt';
 import { ContainerApiError } from '../../api/containers';
+import { ensureGuestToken } from '../../lib/quizzes/guestToken';
 
 const NB = String.fromCharCode(0xa0);
 const plain = (text: string | null | undefined) => (text ?? '').split(NB).join(' ');
@@ -43,9 +44,16 @@ const note = () => screen.queryByRole('alert');
 const saved = () => plain(document.querySelector('.qt-saved')?.textContent);
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const pick = (option: number) => fireEvent.click(document.querySelectorAll('.ct-opts .ct-opt')[option]);
-const renderRun = (value = attempt()) => render(<QuizRun attempt={value} token={null} onResult={onResult} onLost={vi.fn()} />);
+const renderRun = (value = attempt(), token: string | null = null) => render(<QuizRun attempt={value} token={token} onResult={onResult} onLost={vi.fn()} />);
+type Send = (id: string, answers: QuizAnswerInput[]) => Promise<unknown>;
 /** The answers of an attempt that waited on this device (a phone without a network), as they go after a reload. */
 const waiting = (ids: string[]) => window.localStorage.setItem(storeKey('att-r'), JSON.stringify(Object.fromEntries(ids.map((id) => [id, [0]]))));
+
+const finish = async () => {
+  press(RUN.finish);
+  fireEvent.click(within(screen.getByRole('dialog', { name: RUN.finishTitle })).getByRole('button', { name: RUN.finish }));
+  await advance(0);
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse(SERVER_NOW) });
@@ -134,7 +142,7 @@ describe('one answer the server does not take', () => {
   it('the network gone half-way: what was not sent still waits, and goes later', async () => {
     bad.set('i1', 'chosen');
     waiting(['i1', 'i2', 'i3', 'i4', 'i5']);
-    const server = api.sendAnswers.getMockImplementation() as (id: string, answers: QuizAnswerInput[]) => Promise<unknown>;
+    const server = api.sendAnswers.getMockImplementation() as Send;
     let calls = 0;
     api.sendAnswers.mockImplementation(async (id: string, answers: QuizAnswerInput[]) => {
       calls += 1;
@@ -176,12 +184,6 @@ describe('one answer the server does not take', () => {
 });
 
 describe('«Завершить» with an answer the server does not take', () => {
-  const finish = async () => {
-    press(RUN.finish);
-    fireEvent.click(within(screen.getByRole('dialog', { name: RUN.finishTitle })).getByRole('button', { name: RUN.finish }));
-    await advance(0);
-  };
-
   it('the pupil is given the questions back once, with the words; the second «Завершить» finishes', async () => {
     bad.set('i1', 'chosen');
     renderRun();
@@ -194,6 +196,57 @@ describe('«Завершить» with an answer the server does not take', () =>
     expect(plain(screen.getByRole('dialog', { name: RUN.finishTitle }).textContent)).toContain('Нет ответа на вопросы 1, 2, 3, 4, 5.');
     fireEvent.click(within(screen.getByRole('dialog', { name: RUN.finishTitle })).getByRole('button', { name: RUN.finish }));
     await advance(0);
+    expect(onResult).toHaveBeenCalledWith(RESULT);
+  });
+
+  it('the refusal on its way while «Завершить» is pressed: the pupil is told before the end', async () => {
+    const server = api.sendAnswers.getMockImplementation() as Send;
+    api.sendAnswers.mockImplementation(async (id: string, answers: QuizAnswerInput[]) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return server(id, answers);
+    });
+    bad.set('i1', 'chosen');
+    renderRun();
+    pick(2);
+    await advance(SEND_DELAY_MS);
+    await finish();
+    await advance(5000);
+    expect(api.finishQuiz).not.toHaveBeenCalled();
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 1 не принят');
+  });
+
+  it('the refusal, then no network for the other half: the try after it tells the pupil, and ends nothing', async () => {
+    const server = api.sendAnswers.getMockImplementation() as Send;
+    let calls = 0;
+    api.sendAnswers.mockImplementation(async (id: string, answers: QuizAnswerInput[]) => {
+      calls += 1;
+      if (calls === 3) throw new ContainerApiError('network', 'Нет сети', { status: 0 });
+      return server(id, answers);
+    });
+    bad.set('i1', 'chosen');
+    renderRun();
+    pick(2);
+    press(RUN.next);
+    pick(1);
+    await finish();
+    expect(screen.getByText(RUN.endOffline)).toBeInTheDocument();
+    await advance(RETRY_MS[0]);
+    expect([...kept.keys()]).toEqual(['i2']);
+    expect(api.finishQuiz).not.toHaveBeenCalled();
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 1 не принят');
+  });
+
+  it('answered again and refused again: told again, not ended in silence', async () => {
+    bad.set('i1', 'chosen');
+    renderRun();
+    pick(2);
+    await finish();
+    press(RUN.refusedSeen);
+    pick(0);
+    await finish();
+    expect(api.finishQuiz).not.toHaveBeenCalled();
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 1 не принят');
+    await finish();
     expect(onResult).toHaveBeenCalledWith(RESULT);
   });
 
@@ -218,7 +271,105 @@ describe('«Завершить» with an answer the server does not take', () =>
   });
 });
 
+describe('the server that names the answers it left out (20261223120000: skipped)', () => {
+  const why = { item: 'gone', chosen: 'changed', text: 'changed', texts: 'changed' } as const;
+  beforeEach(() => {
+    api.sendAnswers.mockImplementation(async (_id: string, answers: QuizAnswerInput[]) => {
+      const skipped = answers.filter((answer) => bad.has(answer.item_id));
+      const taken = answers.filter((answer) => !bad.has(answer.item_id));
+      for (const answer of taken) kept.set(answer.item_id, answer);
+      return {
+        saved: taken.length,
+        server_now: new Date().toISOString(),
+        deadline_at: null,
+        ...(skipped.length > 0 ? { skipped: skipped.map(({ item_id }) => ({ item_id, why: why[bad.get(item_id) as keyof typeof why] })) } : {}),
+      };
+    });
+  });
+
+  it('one call: they wait no more, the others are saved, the pupil reads the same words', async () => {
+    bad.set('i2', 'item');
+    bad.set('i5', 'chosen');
+    waiting(['i1', 'i2', 'i3', 'i4', 'i5']);
+    renderRun();
+    await advance(0);
+    expect([...kept.keys()].sort()).toEqual(['i1', 'i3', 'i4']);
+    expect(plain(note()?.textContent)).toContain('Вопрос 2 автор удалил. На результат он не влияет.');
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 5 не принят: автор изменил этот вопрос. Обновите страницу и ответьте на него ещё раз.');
+    expect(stored()).toEqual({});
+    expect(saved()).toBe(RUN.saved);
+    await advance(RETRY_MS[4] * 2);
+    expect(api.sendAnswers).toHaveBeenCalledTimes(1);
+  });
+
+  it('alone in its call: never «Сохранено»; a new answer the server takes clears the words', async () => {
+    bad.set('i1', 'chosen');
+    renderRun();
+    pick(2);
+    await advance(SEND_DELAY_MS);
+    expect(saved()).toBe('');
+    expect(note()).not.toBeNull();
+    bad.clear();
+    pick(1);
+    await advance(SEND_DELAY_MS);
+    expect(kept.get('i1')).toEqual({ item_id: 'i1', chosen: [1] });
+    expect(note()).toBeNull();
+    expect(saved()).toBe(RUN.saved);
+  });
+
+  it('«Завершить»: the pupil is told once, then it ends', async () => {
+    bad.set('i1', 'chosen');
+    renderRun();
+    pick(2);
+    await finish();
+    expect(api.finishQuiz).not.toHaveBeenCalled();
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 1 не принят');
+    await finish();
+    expect(onResult).toHaveBeenCalledWith(RESULT);
+  });
+});
+
+describe('a character the database does not take', () => {
+  it('half of an emoji at the end of a long answer: the answer goes without it, and «Завершить» ends the attempt', async () => {
+    api.sendAnswers.mockImplementation(async (_id: string, answers: QuizAnswerInput[]) => {
+      // PostgreSQL reads the call as jsonb: '"а\\ud83d"' and '"\\u0000"' are refused whole (22P02, 22P05), and api/containers.ts says 22023.
+      const text = JSON.stringify(answers);
+      if (/\\ud[89a-f]|\\u0000/.test(text)) throw new ContainerApiError('22023', 'invalid input syntax for type json', { status: 400, detail: 'Unicode low surrogate must follow a high surrogate.' });
+      for (const answer of answers) kept.set(answer.item_id, answer);
+      return { saved: answers.length, server_now: new Date().toISOString(), deadline_at: null };
+    });
+    const items: QuizAttemptItem[] = [{ ...choice(1), kind: 'short', options: [] }, choice(2), { ...choice(3), kind: 'essay', options: [] }, { ...choice(4), kind: 'cloze', stem: 'Медь — это ___', options: [] }];
+    // Answers kept on this device by the page of before the fix, and texts pasted from a file.
+    window.localStorage.setItem(storeKey('att-r'), JSON.stringify({ i3: 'Реформы\u0000 начались', i4: ['металл\ud83d'] }));
+    renderRun(attempt({ items }));
+    await advance(0);
+    expect(kept.get('i3')).toEqual({ item_id: 'i3', text: 'Реформы начались' });
+    expect(kept.get('i4')).toEqual({ item_id: 'i4', texts: ['металл'] });
+    const field = () => document.querySelector<HTMLInputElement>('.ct-study input[type="text"]') as HTMLInputElement;
+    fireEvent.change(field(), { target: { value: `${'а'.repeat(199)}😀 и ещё` } });
+    expect(field().value).toBe(`${'а'.repeat(199)}😀`);
+    await finish();
+    expect(kept.get('i1')).toEqual({ item_id: 'i1', text: `${'а'.repeat(199)}😀` });
+    expect(onResult).toHaveBeenCalledWith(RESULT);
+  });
+});
+
 describe('the words where the question is', () => {
+  it('a guest whose browser keeps nothing: a new page would lose the attempt, so none is offered', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const token = ensureGuestToken('abcdefghjkmn');
+    bad.set('i1', 'chosen');
+    renderRun(attempt(), token);
+    pick(2);
+    await advance(SEND_DELAY_MS);
+    vi.restoreAllMocks();
+    expect(plain(note()?.querySelector('p')?.textContent)).toBe('Ответ на вопрос 1 не принят: автор изменил этот вопрос.');
+    expect(screen.queryByRole('button', { name: RUN.refresh })).toBeNull();
+    expect(screen.getByRole('button', { name: RUN.refusedSeen })).toBeInTheDocument();
+  });
+
   it('only forward, the question already left: no «ответьте ещё раз», there is no way back to it', async () => {
     bad.set('i1', 'chosen');
     renderRun(attempt({ allow_back: false }));
