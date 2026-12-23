@@ -60,7 +60,7 @@ describe('one call does one thing', () => {
   it('ends when a short answer still has the options and the picture it had as a choice', () => {
     const was = question('truefalse', 'Среда кислая.', { correct: [0], picture: 'data:image/png;base64,AA' });
     const now = typed(turnKind(was, 'short'), 'form:0', 'да');
-    expect(calls(stored(was), now)).toEqual([{ kind: 'short', keep_order: false, answers: ['да'] }]);
+    expect(calls(stored(was), now)).toEqual([{ kind: 'short', keep_order: false, options: [], correct: [], answers: ['да'] }]);
   });
   it('never sends the points: they stand on the page', () => {
     const row = stored(four);

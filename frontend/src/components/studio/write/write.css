@@ -156,7 +156,7 @@
 /* ── under an open block ── */
 .kw-foot { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 4px 6px; margin: 14px -8px -10px 0; padding: 10px 0; border-top: 1px solid var(--sf-line); background: var(--sf-surface-soft); }
 [data-held-open] > .kw-foot { position: static; }
-.kw-foot .sh-words { gap: 2px; padding: 0 9px; }
+.kw-foot .sh-words { gap: 2px; padding: 0 8px; }
 .kw-foot-words { display: flex; align-items: center; gap: 2px; }
 .kw-foot-tools { display: flex; margin-left: auto; }
 .kw-foot-tools .sh-icon { width: 38px; }

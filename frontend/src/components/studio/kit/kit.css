@@ -37,6 +37,9 @@
 .sh-few { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--sf-surface); box-shadow: inset 0 0 0 1px var(--sf-line); }
 .sh-few button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1 1 auto; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--sf-ink); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; transition: background-color .2s ease, color .2s ease; }
 .sh-few button:hover { background: var(--sf-surface-soft); }
+/* A finger has the whole height of the box it stands in. */
+.sh-few button { position: relative; }
+.sh-few button::after { content: ''; position: absolute; inset: -4px 0; }
 .sh-few button[aria-pressed='true'] { background: var(--sf-ink); color: var(--sf-canvas); }
 .sh-few[data-fill] { display: flex; }
 .sh-few[data-fill] button { padding: 0 8px; font-size: 14px; }

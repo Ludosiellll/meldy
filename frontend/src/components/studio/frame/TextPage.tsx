@@ -5,9 +5,9 @@ import type { SheetData, TextPlan } from '../../../types/sheet';
 import type { TestDoc } from '../../../types/testDoc';
 import { looksLikeQuestion, questionLine, replaceParagraphs, studioMarkup } from '../../quick/studioPaste';
 import { ruleWords, sheetWords } from '../copySheet';
-import { UiIcon } from '../icons';
 import { useSheet } from '../kit/useSheet';
 import type { HeldText } from '../leave';
+import { chevron } from '../write/QuestionFoot';
 import { Dialog } from './Dialog';
 
 /** The line of words under the heading is worked out when the hand rests. */
@@ -164,7 +164,7 @@ export function TextPage({ data, onHeld, onDone }: TextPageProps) {
         </ul>
       ) : null}
       <details className="kf-how">
-        <summary>{words.text.how}<UiIcon name="down" /></summary>
+        <summary>{words.text.how}{chevron}</summary>
         <div>
           <dl>{TEXT_SYNTAX.map(({ mark, words: does }) => <div key={mark}><dt>{mark.trim()}</dt><dd>{does}</dd></div>)}</dl>
           <p>{words.text.howText}</p>
@@ -183,6 +183,7 @@ export function TextPage({ data, onHeld, onDone }: TextPageProps) {
 function PlanDialog({ asked: { plan, odd }, exam, onBack, onDrop, onGo }: { asked: Asked; exam: boolean; onBack: () => void; onDrop: () => void; onGo: () => void }) {
   const { text, question } = sheetWords(exam);
   const closed = plan.closed.length > 0;
+  const goes = plan.removed.length ? text.removes(plan.removed, plan.removedAnswered) : '';
   return (
     <Dialog
       title={closed ? text.closed : text.check}
@@ -198,7 +199,7 @@ function PlanDialog({ asked: { plan, odd }, exam, onBack, onDrop, onGo }: { aske
         <ul className="kf-plan">{plan.closed.map(({ n, hold, kind }, at) => <li key={at}><b>{question.no(n)}.</b> {ruleWords(hold, kind, n, exam).text}</li>)}</ul>
       ) : (
         <div className="kf-plan">
-          {plan.removed.length ? <p>{text.removes(plan.removed, plan.removedAnswered)}</p> : null}
+          {goes ? <p><b>{goes.slice(0, goes.indexOf('.') + 1)}</b>{goes.slice(goes.indexOf('.') + 1)}</p> : null}
           {odd.length ? <p>{text.oddNote(odd[0].slice(0, 60), odd.length - 1)}</p> : null}
           {plan.asks.length ? <p>{text.asks(plan.asks)}</p> : null}
         </div>

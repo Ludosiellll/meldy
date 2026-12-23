@@ -55,7 +55,8 @@ export function TopBar({ data, place, size, saved, held, back, nameRef, onTab, o
     <div className="kf-bar" role="group" aria-label={bar.label}>
       <div className="kf-bar-a">
         <Link className="sh-icon" to={back} data-back="" aria-label={bar.back} title={bar.back}><UiIcon name="back" /></Link>
-        <div className="kf-name">
+        {/* The line under the name belongs to it: two rows of 26 and 18 px are one target for a finger. */}
+        <div className="kf-name" onClick={(event) => { if (!(event.target as Element).closest('button, input')) nameRef.current?.focus(); }}>
           <input
             ref={nameRef} data-name="" aria-label={bar.name} placeholder={bar.untitled} maxLength={DOC_TITLE_MAX} autoComplete="off" value={title}
             onChange={(event) => data.setHead({ title: event.target.value }, 'title')}

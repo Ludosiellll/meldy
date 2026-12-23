@@ -16,34 +16,7 @@ import Page from './Page';
  * - a save that came back: only the question it was about;
  * - of a page of 240 questions only what is near the window is drawn.
  */
-const budget = vi.hoisted(() => {
-  type Fiber = { tag: number; elementType: unknown; flags: number; alternate: Fiber | null; child: Fiber | null; sibling: Fiber | null };
-  type Named = { displayName?: string; name?: string; type?: { name?: string }; render?: { name?: string } };
-  const state = { on: false, commits: [] as string[][] };
-  /** Function, class, forwardRef, memo and simple-memo components. */
-  const COMPONENTS = new Set([0, 1, 11, 14, 15]);
-  const nameOf = (type: unknown) => {
-    const named = type as Named | null;
-    return (named?.displayName ?? named?.name ?? named?.type?.name ?? named?.render?.name ?? 'Anonymous').replace(/\d+$/, '');
-  };
-  const walk = (root: Fiber): string[] => {
-    const out: string[] = [];
-    const stack = [root];
-    while (stack.length > 0) {
-      const fiber = stack.pop()!;
-      const before = fiber.alternate;
-      if (COMPONENTS.has(fiber.tag) && (!before || (fiber.flags & 1) === 1)) out.push(nameOf(fiber.elementType));
-      if (before && fiber.child === before.child) continue; // not cloned: nothing below rendered
-      for (let child = fiber.child; child; child = child.sibling) stack.push(child);
-    }
-    return out;
-  };
-  (globalThis as unknown as { __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown }).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
-    supportsFiber: true, isDisabled: false, renderers: new Map(), inject: () => 1, checkDCE() {}, onScheduleFiberRoot() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, setStrictMode() {},
-    onCommitFiberRoot(_id: number, root: { current: Fiber }) { if (state.on) state.commits.push(walk(root.current)); },
-  };
-  return state;
-});
+const budget = await vi.hoisted(async () => (await import('../testkit/commits')).watchCommits());
 
 /** The window: 800 px, every block 200 px high from the top of the sheet. */
 class FakeObserver {
@@ -65,14 +38,6 @@ function stand(from: SheetExample) {
   const field = (name: string) => view.container.querySelector<HTMLTextAreaElement>(`[data-open] [data-f="${name}"]`)!;
   return { ...view, data, place, field };
 }
-const counted = async (what: () => void | Promise<void>) => {
-  budget.commits = [];
-  budget.on = true;
-  await act(async () => { await what(); });
-  budget.on = false;
-  return budget.commits;
-};
-
 beforeEach(() => { FakeObserver.all = []; vi.stubGlobal('IntersectionObserver', FakeObserver); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -81,7 +46,7 @@ describe.each([30, 400])('a test of %i questions', (n) => {
     const s = stand(many(n));
     act(() => s.place.goTo('q2', 'stem'));
     fireEvent.change(s.field('stem'), { target: { value: 'Вопрос 2 а' } });
-    const commits = await counted(() => { fireEvent.change(s.field('stem'), { target: { value: 'Вопрос 2 аб' } }); });
+    const commits = await budget.counted(() => { fireEvent.change(s.field('stem'), { target: { value: 'Вопрос 2 аб' } }); });
     expect(commits).toHaveLength(1);
     expect(commits[0].length, commits[0].join(', ')).toBeLessThanOrEqual(15);
     expect(commits[0].filter((name) => name === 'PageQuestion')).toHaveLength(1);
@@ -91,14 +56,14 @@ describe.each([30, 400])('a test of %i questions', (n) => {
     const s = stand(many(n));
     act(() => s.place.goTo('q2', 'stem'));
     fireEvent.change(s.field('stem'), { target: { value: 'Другой вопрос' } });
-    const commits = await counted(async () => { await s.data.save(); });
+    const commits = await budget.counted(async () => { await s.data.save(); });
     expect(commits.flat().filter((name) => name === 'PageQuestion' || name === 'Printed').length).toBeLessThanOrEqual(1);
     expect(commits.flat()).not.toContain('Slot');
   });
   it('another question opens: only the two of them and their neighbours', async () => {
     const s = stand(many(n));
     act(() => s.place.goTo('q2', 'stem'));
-    const commits = await counted(() => s.place.goTo('q4', 'stem'));
+    const commits = await budget.counted(() => s.place.goTo('q4', 'stem'));
     expect(commits.flat().filter((name) => name === 'PageQuestion').length).toBeLessThanOrEqual(4);
   });
 });

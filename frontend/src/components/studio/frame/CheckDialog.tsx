@@ -3,6 +3,7 @@ import type { SheetData } from '../../../types/sheet';
 import { sheetWords } from '../copySheet';
 import { UiIcon } from '../icons';
 import { useSheet } from '../kit/useSheet';
+import { chevron } from '../write/QuestionFoot';
 import { answerRows, checkList, type CheckRow } from './checkList';
 import { Dialog } from './Dialog';
 
@@ -67,7 +68,7 @@ export function CheckDialog({ data, onClose, onGo }: CheckDialogProps) {
       {list.ready && !list.unseen.length && !list.look.length ? <p className="kf-good"><UiIcon name="check" />{check.good}</p> : null}
       {answers.length ? (
         <details className="kf-answers" open={list.ready <= ANSWERS_OPEN}>
-          <summary>{check.answers}<UiIcon name="down" /></summary>
+          <summary>{check.answers}{chevron}</summary>
           <ol>{answers.map(({ id, n, words }) => <li key={id}><span>{n}</span><b>{words}</b></li>)}</ol>
           {list.ready > ANSWERS_MOST ? <p>{check.answersCut(ANSWERS_MOST, list.ready)}</p> : null}
         </details>
