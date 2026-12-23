@@ -142,9 +142,13 @@ export const LANDING_BATTLE: Footage = {
   backdrop: '#1a1b41',
 };
 
-/** The same question on a player's phone: the four answers, «Ответ принят», «Верно». 68 KB in one part. */
+/**
+ * The same question on a player's phone: the four answers, «Ваш ответ пришёл вторым» with the class's answers counted as
+ * on the projector, «Верно», the monster's health down to 65 %. The phone asks the server on
+ * the projector's beat here, so the two counters change together. 180 KB in 2 parts.
+ */
 export const LANDING_BATTLE_PHONE: Footage = {
-  ...files('landing-battle-phone', '2072089c5b', 1),
+  ...files('landing-battle-phone', '61a2b22d26', 2),
   width: 400,
   height: 866,
   duration: 7.52,
@@ -206,16 +210,17 @@ export const LANDING_LECTURE_PHONE: Footage = {
 };
 
 /**
- * «План по дням»: the plan of a demo exam as the app's planner makes it, then the day it gives («Сегодня 86 вопросов»),
- * then the plan again. One cut for a computer and a phone, so both show the same plan. 780 × 920, 196 KB in 3 parts.
+ * «План по дням»: a demo exam's page as the app makes it. The day («Сегодня 86 вопросов, около 45 минут»), its four
+ * subjects, then the plan up to the exam. One cut for a computer and a phone, so both show the same plan. The sheet with
+ * the plan is recorded without the shade over the page behind it. 780 × 920, 386 KB in 5 parts.
  */
 export const LANDING_PLAN: Footage = {
-  ...files('landing-plan', '5600b01a7d', 3),
+  ...files('landing-plan', 'f2e0443485', 5),
   width: 780,
   height: 920,
-  duration: 9.2,
+  duration: 10.4,
   type: 'video/mp4; codecs="avc1.640032"',
-  backdrop: '#ffffff',
+  backdrop: '#f2f3ee',
 };
 
 /**
