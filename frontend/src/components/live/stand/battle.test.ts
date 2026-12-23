@@ -50,7 +50,7 @@ describe('the battle on the 3D projector (battle.ts)', () => {
       [0, 141, 1859],
       [1, 120, 1739],
     ]);
-    const plan = revealPlan(tr.res, 950);
+    const plan = revealPlan(tr.res, { after: 950, spread: 2400 });
     expect(plan.from).toBe(2000);
     expect(plan.hits.map((h) => [h.id, h.hp])).toEqual([
       [0, 1859],

@@ -517,7 +517,7 @@ async function perf(page) {
     await page.evaluate(() => window.__standBench?.(20));
     const r = await page.evaluate(() => window.__standBench?.(150));
     const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v.toFixed(2)]));
-    console.log(JSON.stringify({ cpu: rate, players: BOTS, total: round(r.total), scene: round(r.scene), kitAndDraw: round(r.kitAndDraw), kitUpdate: round(r.update), drawSubmit: round(r.draw), hudCallsPerFrame: +(r.hudCalls / r.frames).toFixed(2), drawCalls: r.drawCalls }));
+    console.log(JSON.stringify({ cpu: rate, players: BOTS, total: round(r.total), scene: round(r.scene), kitAndDraw: round(r.kitAndDraw), kitUpdate: round(r.update), drawSubmit: round(r.draw), drawCalls: r.drawCalls }));
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 }

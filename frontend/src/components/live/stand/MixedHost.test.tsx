@@ -4,52 +4,24 @@
  * questions with the next mini-game named in the bar, the arena's board for a movement round with the battle's HP bar,
  * the hits on the boss one by one after the stomp, and a round that did not count.
  */
+import { createRef } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeServer } from '../../../lib/live/fake';
+import type { StandState } from '../../../lib/live/move';
 import type { HostState, Settings } from '../../../lib/live/types';
 import { LiveHostView } from '../../../pages/live/LiveHostPage';
 import { saveHostInfo, saveHostToken } from '../host/hostSession';
+import { FakeSocket, say as room, welcomeOf } from './fakeRoom';
 // the lazy screen, loaded before the clock is faked
-import './MixedHost';
+import { MixedBoard, NO_REVEAL } from './MixedHost';
 
 // No WebGL here: the kit does not load, the board still plays.
 vi.mock('../../../lib/live/three', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/live/three')>()),
   loadKit: () => Promise.reject(new Error('no WebGL in the test')),
 }));
-
-class FakeSocket {
-  static all: FakeSocket[] = [];
-  readyState = 0;
-  binaryType = 'blob';
-  sent: string[] = [];
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onclose: ((ev: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor(public url: string) {
-    FakeSocket.all.push(this);
-  }
-  send(data: string) {
-    this.sent.push(data);
-    if (typeof data === 'string' && data.includes('"t":"ping"')) queueMicrotask(() => this.text({ t: 'pong', c: JSON.parse(data).c, tick: 1, ms: 1 }));
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-  text(obj: unknown) {
-    this.onmessage?.({ data: JSON.stringify(obj) });
-  }
-  cmds() {
-    return this.sent.map((d) => JSON.parse(d) as { t: string; op?: string }).filter((m) => m.t === 'cmd');
-  }
-}
 
 const SETTINGS: Settings = { mode: 'boss', time_s: 10, speed: true, who: 'pin', chat_names: false, stand_every: 3, boss: 'clock' };
 const hello = { t: 'stand', k: 'hello', v: 1, boss: 'clock', q_count: 6, time_s: 10, speed: true, stage: [800, 520, 80], floor: { x: 20, y: 160, tile: 60, cols: 26, rows: 12 }, letters: ['А', 'Б', 'В', 'Г'], alarm_ms: 3000, fall_ms: 900, floor_ms: 4000, mixed: { every: 3, rounds: [2, 5] } };
@@ -61,13 +33,7 @@ async function tick(ms: number) {
   });
 }
 const space = () => fireEvent.keyDown(window, { key: ' ' });
-const sock = () => FakeSocket.all[FakeSocket.all.length - 1];
-async function room(msg: unknown) {
-  await act(async () => {
-    sock().text(msg);
-  });
-}
-
+const sock = () => FakeSocket.last;
 async function start() {
   const api = createFakeServer({ bots: 3, latencyMs: 0, demoPin: null, autoHost: false, fastBots: true, seed: 11 });
   const g = await api.create({ container_id: 'c', subject_ids: ['s'], count: 6 }, SETTINGS);
@@ -83,7 +49,7 @@ async function start() {
   const s0 = await server();
   // the room: the host's welcome with everyone's names, the mode's hello and state
   sock().open();
-  await room({ t: 'welcome', v: 1, role: 'host', tick: 100, ms: 5000, hz: 20, snap: 2, q: 10, speed: 260, r: 18, npc_r: 26, map: { w: 1600, h: 900, solids: [], zones: [], spawns: [[800, 520]], npc_spawns: [] }, roster: s0.roster.map((r, i) => [i + 1, 0, r.player_id, r.name, r.look]), frozen: false });
+  await room(welcomeOf(s0.roster));
   await room(hello);
   await room(state({}));
   return { api, g, view, server };
@@ -146,17 +112,17 @@ describe('the projector of a battle with movement rounds', () => {
     const names = s.roster.map((r) => r.name);
     const hp0 = s.boss.hp;
     await room(state({ phase: 'countdown', qi: 2, round: 'stand', q: { text: s.question!.text, options: s.question!.options }, opens: 8000, closes: 18_000 }));
-    // mode B: a chase round says so on the board and counts the catches
+    // mode B: a chase round says so on the board; the catches are seen on the floor, not counted beside it
     await room(state({ phase: 'open', qi: 2, round: 'stand', q: { text: s.question!.text, options: s.question!.options }, opens: 8000, closes: 18_000, chase: true, caught: 2 }));
-    expect(view.container.querySelector('.lvmx .lvst-board')?.textContent).toContain('Убегайте от Дедлайна и встаньте на верный ответ.');
-    expect(view.container.querySelector('.lvst-pill--caught')?.textContent?.replace(/\s/g, ' ')).toBe('Поймал 2');
+    expect(view.container.querySelector('.lvmx .lvst-board')?.textContent).toContain('Мини-игра. Убегайте от Дедлайна и встаньте на верный ответ.');
+    expect(view.container.querySelector('.lvst-pills')?.textContent).not.toContain('Поймал');
     await room(
       state({
         phase: 'reveal', qi: 2, round: 'stand', q: { text: s.question!.text, options: s.question!.options }, opens: 8000, closes: 18_000, floor: 'down',
         res: { qi: 2, key: 1, counts: [1, 2, 0, 0], stood: 2, of: 4, fastest: { id: 1, pts: 141, ms: 2500 }, fell: [2, 4], back: [2, 4], at: 1e12, back_at: 1e12 + 4000, thawed: [3], froze: [2, 4], hp: hp0 - 239, hp_max: s.boss.hp_max, phase: 0, defeated: false, healed: 0, phase_changed: null, void: false, pts: [[1, 141], [3, 98]], hits: [[1, 141, hp0 - 141], [3, 98, hp0 - 239]] },
       }),
     );
-    expect(view.container.querySelector('.lvst-stood')?.textContent?.replace(/\s/g, ' ')).toBe('Попали 2 из 4');
+    expect(view.container.querySelector('.lvst-stood')?.textContent?.replace(/\s/g, ' ')).toBe('Устояли 2 из 4');
     expect(view.container.querySelector('.lvst-fastest')?.textContent).toBe(`Быстрее всех ${names[0]}, −141`);
     await tick(1300);
     expect(view.container.querySelector('.lvmx-hits')?.textContent).toContain(`${names[0]}−141`);
@@ -190,4 +156,21 @@ describe('the projector of a battle with movement rounds', () => {
     expect(view.container.querySelector('.lvmx .lvh-banner')?.textContent).toContain('Мини-игра не засчитана');
     expect(view.container.querySelector('.lvmx-hits')).toBeNull();
   });
+});
+
+it('the database has the result a moment before the room says it: the boss\'s bar does not run ahead', () => {
+  const question = { qi: 2, text: 'Кто?', options: ['a', 'b', 'c', 'd'], opens_at: '', closes_at: '', phase: 0, picture: null, stand: true };
+  const db = (over: Partial<HostState>) => ({ state: 'open', mode: 'boss', qi: 2, q_count: 6, players: 4, question, boss: { hp: 900, hp_max: 1000, phase: 0, defeated: false }, result: null, calm: false, ...over }) as HostState;
+  const open = state({ phase: 'open', qi: 2, q: { text: 'Кто?', options: question.options }, opens: 0, closes: 10_000, round: 'stand' }) as unknown as StandState;
+  const board = (s: HostState, rs: StandState | null) => (
+    <MixedBoard s={s} rs={rs} told reveal={NO_REVEAL} nameOf={() => 'x'} timerRef={createRef()} countRefs={{ current: [] }} frozenRef={createRef()} frozenPillRef={createRef()} loading={false} failed={false} lost={false} />
+  );
+  const view = render(board(db({}), open));
+  const bar = () => view.container.querySelector('.lvh-hp-num')?.textContent?.replace(/\s/g, ' ');
+  const closed = db({ state: 'reveal', boss: { hp: 700, hp_max: 1000, phase: 0, defeated: false } });
+  view.rerender(board(closed, open));
+  expect(bar()).toBe('900 из 1 000');
+  // without the room the database is all there is
+  view.rerender(board(closed, null));
+  expect(bar()).toBe('700 из 1 000');
 });

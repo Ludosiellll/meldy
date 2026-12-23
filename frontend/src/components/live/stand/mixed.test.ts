@@ -49,7 +49,7 @@ describe('the projector\'s reveal', () => {
 
   it('starts from the HP before the hits and lands them one by one, then the news of the phase', () => {
     expect(res.hits?.length).toBeGreaterThan(0);
-    const plan = revealPlan(res);
+    const plan = revealPlan(res, { after: 500, spread: 1500 });
     expect(plan.from).toBe(hpBefore(res));
     expect(plan.from).toBe(res.hits![0][2] + res.hits![0][1]);
     expect(plan.hits.map((h) => h.hp)).toEqual(res.hits!.map((h) => h[2]));
@@ -61,12 +61,14 @@ describe('the projector\'s reveal', () => {
     expect(plan.end).toBeGreaterThan(plan.news!);
   });
 
-  it('thirty hits still land within about two and a half seconds; a void round plays nothing', () => {
+  it('a whole class’s hits land within the spread, unless they must be a gap apart; a void round plays nothing', () => {
     const many: StandResult = { ...res, hits: Array.from({ length: 30 }, (_, i) => [i, 100, 3000 - 100 * (i + 1)] as [number, number, number]), phase_changed: null, healed: 0, defeated: false };
-    const plan = revealPlan(many);
-    expect(plan.hits[29].at - plan.hits[0].at).toBeLessThanOrEqual(2500);
+    const plan = revealPlan(many, { after: 500, spread: 1500 });
+    expect(plan.hits[0].at).toBe(500);
+    expect(plan.hits[29].at).toBeCloseTo(2000);
+    expect(revealPlan(many, { after: 950, spread: 1500, gap: 60 }).hits[29].at).toBe(950 + 29 * 60);
     expect(plan.news).toBeNull();
-    const nothing = revealPlan({ ...res, void: true });
+    const nothing = revealPlan({ ...res, void: true }, { after: 500, spread: 1500 });
     expect(nothing.hits).toEqual([]);
     expect(nothing.blow).toBeNull();
     expect(nothing.news).toBeNull();
@@ -91,7 +93,7 @@ describe('the phone\'s own round', () => {
     expect(mixedOutcome(last({ ok: true, pts: 141 }), false, nb)).toMatchObject({ tone: 'ok', title: 'Верно', big: '−141' });
     expect(mixedOutcome(last({ ok: true, thawed: true }), false, nb)).toMatchObject({ tone: 'thaw', title: 'Лёд растаял', big: null });
     expect(mixedOutcome(last({ froze: true, fell: true }), true, nb)).toMatchObject({ tone: 'frozen', title: 'Мимо', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
-    expect(mixedOutcome(last({ choice: null, froze: true, fell: true }), true, nb)).toMatchObject({ title: 'Вы не встали ни на один ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
+    expect(mixedOutcome(last({ choice: null, froze: true, fell: true }), true, nb)).toMatchObject({ title: 'Вы не встали на ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
     expect(mixedOutcome(last({ choice: 0, fell: true }), true, nb).lines[0]).toBe('Вы всё ещё заморожены.');
     expect(mixedOutcome(last({ late: true }), false, nb)).toMatchObject({ tone: 'seen', title: 'Вы зашли позже', lines: ['Этот вопрос не считаем.'] });
     expect(mixedOutcome(last({ void: true }), false, nb)).toMatchObject({ tone: 'void', title: 'Мини-игра не засчитана' });
@@ -101,7 +103,7 @@ describe('the phone\'s own round', () => {
     const right = messages.me_right as unknown as { last: StandLast; frozen: boolean };
     expect(mixedOutcome(right.last, right.frozen, nb)).toMatchObject({ title: 'Верно', big: '−150' });
     const none = messages.me_none as unknown as { last: StandLast; frozen: boolean };
-    expect(mixedOutcome(none.last, none.frozen, nb)).toMatchObject({ title: 'Вы не встали ни на один ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
+    expect(mixedOutcome(none.last, none.frozen, nb)).toMatchObject({ title: 'Вы не встали на ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
     const r: PlayerResult = { qi: 2, key: 1, counts: [1, 2, 0, 0], right: 2, healed: 0, phase_changed: null, stand: true, void: false, correct: false, none: true, dmg: 0, thawed: false, frozen: true };
     expect(lastOfResult(r, null, false)).toMatchObject({ choice: null, ok: false, froze: true, fell: true, void: false });
     expect(lastOfResult({ ...r, correct: true, none: false, dmg: 141, frozen: false }, 1, false)).toMatchObject({ choice: 1, ok: true, pts: 141, froze: false });
