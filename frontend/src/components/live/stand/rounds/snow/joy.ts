@@ -3,13 +3,15 @@
  * fastest twice as high under a handful of paper. The last hop is always landed.
  */
 import type { ActorDraw } from '../types';
+import { share } from './ease';
 
 /** How high, map units. */
 const HIGH = { right: 20, fastest: 42 };
 /** What pulls them down, map units a second squared: snappier than the real thing. */
 const PULL = 900;
-/** On the ground between two hops, the knees bent. */
-const GROUND_S = 0.11;
+/** On the ground between two hops: the kit bends the knees of the landing, then a crouch for the next one. */
+const GROUND_S = 0.18;
+const CROUCH = 0.12;
 /** One in three jeers at the boss instead: the seeds over this. */
 const JEERS = 2 / 3;
 
@@ -36,12 +38,12 @@ export function joy({ seed, fastest }: Joy, s: number, length: number, calm: boo
   out.facing = (seed - 0.5) * 0.5;
   if (calm || jeers) return true;
   const u = (s % all) * pace;
-  if (u < GROUND_S) out.squash = 0.2 * Math.sin((Math.PI * u) / GROUND_S);
+  if (u < GROUND_S) out.squash = CROUCH * Math.sin(Math.PI * share((u / GROUND_S - 0.4) / 0.6));
   else {
     const k = (u - GROUND_S) / (hopS(high) - GROUND_S);
     out.z = high * 4 * k * (1 - k);
-    // stretched on the way up and down, round at the top
-    out.squash = -0.07 * Math.abs(1 - 2 * k);
+    // stretched as it leaves the ground
+    out.squash = -0.06 * share(1 - 2 * k);
   }
   return true;
 }
