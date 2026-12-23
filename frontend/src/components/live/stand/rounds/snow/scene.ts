@@ -32,9 +32,9 @@ const PUFF_EVERY = 95;
 const PUFF_LEAST_S = 0.16;
 /** Where the wheels throw up snow. */
 const WHEELS = { y: TRACK_Y + 45, z: TRACK_Z };
-/** More answers than this stand in two rows under the board, and the second takes so much of the screen's height. */
+/** More answers than this stand in two rows under the board; the second takes so much of the screen's height, and he jumps under it. */
 const ONE_ROW = 4;
-const SECOND_ROW = 0.055;
+const SECOND_ROW = 0.085;
 const HELD_FLAGS = F_FROZEN | F_CAUGHT;
 
 export class SnowScene implements RoundScene {
