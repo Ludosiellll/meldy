@@ -1,7 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Sheet } from '../containers/ui';
 import { RUN } from './copyTake';
-import type { AttemptRun } from './useAttempt';
+import type { AttemptRun, Refusal } from './useAttempt';
 
 /**
  * What every way of drawing an attempt shares (QuizRun, QuizDocRun): the top line with the place, the clock and
@@ -80,6 +80,36 @@ export function TimeStrip({ run }: { run: AttemptRun }) {
       data-low={run.stage > 0 ? '' : undefined}
     >
       <span className="qt-time-left" style={{ transform: `scaleX(${run.share})` }} />
+    </div>
+  );
+}
+
+/**
+ * An answer the server did not take, under the top line until it is read: which question, why, and what to do. The other
+ * answers are saved. A new page brings the question as it is now; it is offered while that question can still be reached.
+ */
+export function RefusedNote({ run, numbers, reachable = () => true }: { run: AttemptRun; numbers: ReadonlyMap<string, number>; reachable?: (itemId: string) => boolean }) {
+  const [seen, setSeen] = useState<AttemptRun['refused'] | null>(null);
+  const of = (kind: Refusal) => Object.keys(run.refused).filter((itemId) => run.refused[itemId] === kind && numbers.has(itemId));
+  const changed = of('changed');
+  const gone = of('gone');
+  if (changed.length + gone.length === 0 || seen === run.refused) return null;
+  const again = changed.some(reachable);
+  const inOrder = (ids: string[]) => ids.map((itemId) => numbers.get(itemId) as number).sort((a, b) => a - b);
+  return (
+    <div className="qt-refused" role="alert">
+      {changed.length > 0 ? <p>{RUN.refusedChanged(inOrder(changed), again)}</p> : null}
+      {gone.length > 0 ? <p>{RUN.refusedGone(inOrder(gone))}</p> : null}
+      <div className="qt-refused-acts">
+        {again ? (
+          <button type="button" className="sf-link" onClick={() => window.location.reload()}>
+            {RUN.refresh}
+          </button>
+        ) : null}
+        <button type="button" className="sf-link" data-muted="" onClick={() => setSeen(run.refused)}>
+          {RUN.refusedSeen}
+        </button>
+      </div>
     </div>
   );
 }

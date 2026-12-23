@@ -11,8 +11,10 @@ import { RUN } from './copyTake';
  * The machinery of an attempt of «Контрольная», whatever draws it (QuizRun: one question at a time; QuizDocRun: the
  * studio's page, release 47.2). Each change goes to quiz_answer after half a second of quiet (the changes of that half
  * second in one call), a copy waits on the device under `quiz:<attempt_id>` until the server says it is saved, and a
- * failed send is tried again (sooner and sooner apart, at once when the network comes back). The clock counts to the
- * server's deadline_at, corrected by the difference of the clocks; at 0:00 the waiting answers go and the attempt is
+ * failed send is tried again (sooner and sooner apart, at once when the network comes back). The server takes a call
+ * whole or not at all, so one answer it cannot take (the author changed or deleted the question meanwhile) would hold
+ * back all the others: the call is halved until that answer is alone, the rest are saved, and `refused` names it. The
+ * clock counts to the server's deadline_at, corrected by the difference of the clocks; at 0:00 the waiting answers go and the attempt is
  * finished. MC012 (the server closed the attempt) shows its result. A reload starts again from quiz_start, which gives
  * the same attempt with the server's answers; the unsent ones of this device are put back over them and sent.
  *
@@ -27,6 +29,11 @@ export type QuizAnswer = AnyAnswer;
 export const SEND_DELAY_MS = 500;
 /** Waits between tries after a failed send (the last one repeats). */
 export const RETRY_MS = [1000, 2000, 5000, 10000, 30000] as const;
+
+/** quiz_answer takes 1..200 answers a call (a long test filled in without a network waits with more). */
+export const ANSWERS_PER_SEND = 200;
+/** The details of 22023 that are about one answer; any other refusal is about the whole call. */
+const ABOUT_ONE_ANSWER: ReadonlySet<string> = new Set(['item', 'chosen', 'text', 'texts']);
 
 /** Where the unsent answers of an attempt wait on this device. */
 export const storeKey = (attemptId: string) => `quiz:${attemptId}`;
@@ -82,7 +89,10 @@ function codeOf(error: unknown): string {
   return isRecord(error) && typeof error.code === 'string' ? error.code : '';
 }
 
-type SendOutcome = 'ok' | 'over' | 'lost' | 'invalid' | 'offline' | 'failing';
+const detailOf = (error: unknown) => (isRecord(error) && typeof error.detail === 'string' ? error.detail : '');
+
+/** 'none': nothing waits any more, and none of what was sent was taken. */
+type SendOutcome = 'ok' | 'none' | 'over' | 'lost' | 'offline' | 'failing';
 
 /** The result of an attempt the server closed; one it has not closed yet (22023 unfinished) is finished (idempotent). */
 async function resultOf(attemptId: string, token: string | null): Promise<QuizResult> {
@@ -120,6 +130,9 @@ export function resumeIndex(ids: readonly string[], answers: Readonly<Record<str
   return Math.min(ids.length - 1, lastAnswered + 1);
 }
 
+/** Why the server did not take an answer: the question is not what it was, or it is gone from the test. */
+export type Refusal = 'changed' | 'gone';
+
 export type SaveStatus = 'idle' | 'saved' | 'offline' | 'failing';
 /** 'guard': «Защита от списывания» of the strict level ended it at its limit (`count` — the times away, for its words). */
 export type Ending = { reason: 'sent' | 'time' | 'guard'; state: 'sending' | 'offline' | 'failed'; count?: number };
@@ -135,6 +148,8 @@ export interface AttemptRun {
   status: SaveStatus;
   /** «Сохранено», «Нет связи — …», «Ответы пока не сохранились — …», or ''. */
   statusText: string;
+  /** The questions whose last answer the server did not take, until it takes a new one. */
+  refused: Readonly<Record<string, Refusal>>;
   /** The end on its way (or waiting for the network); null while the attempt goes on. */
   ending: Ending | null;
   /** «Завершить» (sent), the clock at 0:00 (time), or the strict level's limit (guard, with the count). */
@@ -153,6 +168,12 @@ export interface AttemptRun {
   lowNote: string;
   /** The attempt was opened again after a while: a line says it goes on (until the first change). */
   resumed: boolean;
+}
+
+/** Nothing more to do on this question: it has an answer the server has not refused, or it is gone from the test. */
+export function isSettled(run: Pick<AttemptRun, 'answers' | 'refused'>, itemId: string): boolean {
+  const refusal = run.refused[itemId];
+  return refusal === 'gone' || (refusal === undefined && isAnswered(run.answers[itemId]));
 }
 
 export interface AttemptHandlers {
@@ -188,6 +209,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [ending, setEnding] = useState<Ending | null>(null);
   const [resumed, setResumed] = useState(start.resumed);
+  const [refused, setRefused] = useState<Readonly<Record<string, Refusal>>>({});
 
   // The sending machine: refs only, so the listeners registered once always see the current state.
   const pending = useRef<Record<string, QuizAnswer>>({ ...start.pending });
@@ -196,6 +218,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const sendTimer = useRef<number | null>(null);
   const retryTimer = useRef<number | null>(null);
   const failures = useRef(0);
+  const refusals = useRef<Readonly<Record<string, Refusal>>>({});
   const endingRef = useRef<Ending | null>(null);
   const done = useRef(false);
   const live = useRef(true);
@@ -217,20 +240,30 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     return next;
   };
 
-  const sendPending = async (): Promise<SendOutcome> => {
-    const entries = Object.entries(pending.current);
-    if (entries.length === 0) return 'ok';
-    const sent = entries.map(([itemId]) => [itemId, versions.current[itemId] ?? 0] as const);
+  type Waiting = { itemId: string; value: QuizAnswer; version: number };
+  /** The server has answered about this answer: it waits no more, unless it changed while the call was on its way. */
+  const settle = ({ itemId, version }: Waiting) => {
+    if ((versions.current[itemId] ?? 0) === version) delete pending.current[itemId];
+  };
+  const markRefused = (next: Readonly<Record<string, Refusal>>) => {
+    refusals.current = next;
+    if (live.current) setRefused(next);
+  };
+
+  /** One call; one answer the server cannot take is found by halves, and the others are saved without it. */
+  const sendPart = async (part: Waiting[]): Promise<SendOutcome> => {
     try {
       const saved = await sendAnswers(
         id,
-        entries.map(([itemId, value]) => toInput(itemId, value, kinds.current.get(itemId) ?? 'single')),
+        part.map(({ itemId, value }) => toInput(itemId, value, kinds.current.get(itemId) ?? 'single')),
         token,
       );
-      // What changed while the call was on its way stays to be sent.
-      for (const [itemId, version] of sent) if ((versions.current[itemId] ?? 0) === version) delete pending.current[itemId];
+      part.forEach(settle);
       writePending(id, pending.current);
       failures.current = 0;
+      const taken = new Set(part.map(({ itemId }) => itemId));
+      const still = Object.entries(refusals.current).filter(([itemId]) => !taken.has(itemId));
+      if (still.length < Object.keys(refusals.current).length) markRefused(Object.fromEntries(still));
       // Each answer brings the server's deadline now (the author may have moved the closing) and its clock.
       if (live.current) {
         if (saved.deadline_at === null || (typeof saved.deadline_at === 'string' && saved.deadline_at)) setDeadline(saved.deadline_at);
@@ -245,10 +278,45 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
       const code = codeOf(error);
       if (code === 'MC012') return 'over';
       if (code === 'P0002') return 'lost';
+      const detail = detailOf(error);
+      if (code === '22023' && ABOUT_ONE_ANSWER.has(detail)) {
+        if (part.length > 1) {
+          const middle = Math.ceil(part.length / 2);
+          return sendParts([part.slice(0, middle), part.slice(middle)]);
+        }
+        // Sending it again would be refused again: it leaves the device's copy, and the pupil is told.
+        settle(part[0]);
+        writePending(id, pending.current);
+        markRefused({ ...refusals.current, [part[0].itemId]: detail === 'item' ? 'gone' : 'changed' });
+        return 'none';
+      }
       failures.current += 1;
-      if (code === '22023') return 'invalid';
       return failureOf(error);
     }
+  };
+
+  /** Several calls in turn, up to the first that did not get through. */
+  const sendParts = async (parts: Waiting[][]): Promise<SendOutcome> => {
+    let taken = false;
+    for (const part of parts) {
+      const outcome = await sendPart(part);
+      if (outcome !== 'ok' && outcome !== 'none') return outcome;
+      if (outcome === 'ok') taken = true;
+    }
+    return taken ? 'ok' : 'none';
+  };
+
+  const sendPending = async (): Promise<SendOutcome> => {
+    const waiting = Object.entries(pending.current).map(([itemId, value]) => ({ itemId, value, version: versions.current[itemId] ?? 0 }));
+    if (waiting.length === 0) return 'ok';
+    const parts: Waiting[][] = [];
+    for (let from = 0; from < waiting.length; from += ANSWERS_PER_SEND) parts.push(waiting.slice(from, from + ANSWERS_PER_SEND));
+    const outcome = await sendParts(parts);
+    if (live.current && Object.keys(pending.current).length === 0) {
+      if (outcome === 'ok') setStatus('saved');
+      else if (outcome === 'none') setStatus('idle');
+    }
+    return outcome;
   };
 
   const finishWith = (result: QuizResult) => {
@@ -278,13 +346,17 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     const current = endingRef.current;
     if (!current || done.current) return;
     if (live.current) setEnding({ ...current, state: 'sending' });
-    type Outcome = { kind: 'result'; result: QuizResult } | { kind: 'lost' } | { kind: 'offline' | 'failing' } | { kind: 'skip' };
+    type Outcome = { kind: 'result'; result: QuizResult } | { kind: 'lost' } | { kind: 'offline' | 'failing' } | { kind: 'skip' } | { kind: 'back' };
     const outcome = await enqueue(async (): Promise<Outcome> => {
       // A try that waited behind another one: the attempt may be over already, or the person went back to it.
       if (done.current || endingRef.current !== current) return { kind: 'skip' };
+      const before = refusals.current;
       const sent = await sendPending();
       if (sent === 'lost') return { kind: 'lost' };
       if (sent === 'offline' || sent === 'failing') return { kind: sent };
+      // «Завершить» with an answer refused just now, unseen: the pupil may still answer that question again.
+      const news = Object.entries(refusals.current).some(([itemId, refusal]) => refusal === 'changed' && before[itemId] !== 'changed');
+      if (current.reason === 'sent' && sent !== 'over' && news) return { kind: 'back' };
       try {
         return { kind: 'result', result: sent === 'over' ? await resultOf(id, token) : await finishQuiz(id, token) };
       } catch (error) {
@@ -305,6 +377,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     if (outcome.kind === 'skip' || done.current || endingRef.current !== current) return;
     if (outcome.kind === 'result') finishWith(outcome.result);
     else if (outcome.kind === 'lost') lose();
+    else if (outcome.kind === 'back') backToQuestions();
     else {
       if (live.current) setEnding({ ...current, state: outcome.kind === 'offline' ? 'offline' : 'failed' });
       clearTimer(retryTimer);
@@ -335,9 +408,8 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
       if (done.current || endingRef.current || Object.keys(pending.current).length === 0) return;
       const outcome = await sendPending();
       if (done.current || endingRef.current || !live.current) return;
-      if (outcome === 'ok') {
+      if (outcome === 'ok' || outcome === 'none') {
         if (Object.keys(pending.current).length > 0) schedule(SEND_DELAY_MS);
-        else setStatus('saved');
       } else if (outcome === 'over') end('time');
       else if (outcome === 'lost') lose();
       else {
@@ -384,9 +456,10 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     return () => window.clearInterval(timer);
   }, [deadline]);
   const left = secondsLeft(deadline, offset, now);
+  // `ending` too: «Завершить» may give the questions back (an answer refused) when the time is already up.
   useEffect(() => {
-    if (left === 0) end('time');
-  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (left === 0 && !ending) end('time');
+  }, [left, ending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The attempt's whole time (from its start to the deadline as the server has it now): the strip's length, and the
   // marks it is longer than.
@@ -424,6 +497,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     update,
     status,
     statusText,
+    refused,
     ending,
     end,
     retryEnd: () => {
