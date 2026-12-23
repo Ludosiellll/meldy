@@ -264,7 +264,9 @@ export class SpriteView implements Backdrop {
     const x = this.flat?.answerX?.(option) ?? null;
     if (x === null || this.canvas.width === 0) return 0;
     const at = ((x * this.s + this.ox) / this.canvas.width - this.across) / (this.wide / 2);
-    return at < -0.94 ? -1 : at > 0.94 ? 1 : 0;
+    // to the right the picture goes on under the pill and the button of a phone on its side
+    const edge = (1 - this.across) / (this.wide / 2);
+    return at < -0.94 ? -1 : at > edge - 0.06 ? 1 : 0;
   }
 
   private get world(): WorldId {
