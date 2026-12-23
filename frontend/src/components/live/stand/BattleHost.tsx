@@ -34,7 +34,7 @@ import { BATTLE_3D, STAND, TEAMS_COPY } from './copy';
 import { TeamBoard, TeamPodium, teamColour, teamOfRows } from './teams';
 import { FpsReadout, fpsWanted } from './FpsReadout';
 import { LEAP_OUT_S } from './formation';
-import { ArenaHp, MixedBoard, NO_REVEAL, useMixedReveal, type RevealView } from './MixedHost';
+import { ArenaHp, BATTLE_MARGINS, MixedBoard, NO_REVEAL, useMixedReveal, type RevealView } from './MixedHost';
 import { BigPicture, OptionPic, StemFigure } from './figure';
 import { NumberLine } from './NumberLine';
 import { numberAnswer, typedText } from '../../../lib/live/numbers';
@@ -42,15 +42,15 @@ import { arenaOn, revealPlan, strongest } from './mixed';
 import type { TimerFace } from './plan';
 import { battleRows, fastestHit, frozenPids, tapRevealOf, tapTimerFace } from './battle';
 import { useStandRoom } from './room';
-import { StandScene, type StandCue, type StandHud } from './scene';
+import type { StandScene } from './scene';
 import { PodiumBlocks, Qr, TopList, dbTop } from './StandScreen';
+import { useStageScene } from './useStageScene';
 import { STAND_WORLD } from './world';
 import '../host/host.css';
 import './stand.css';
 
-/** Stage units: the board starts under the HP bar; the 3D floor is framed from ARENA_TOP to the bottom. */
+/** Stage units: the board starts under the HP bar. */
 const BOARD_TOP = 132;
-const ARENA_TOP = 300;
 /** Everyone answered before the time: «Все ответили» for a beat, then the key (as the flat screen). */
 const ALL_IN_BEAT_MS = 700;
 /** A button question's first hit lands this long after the key is shown. */
@@ -163,7 +163,7 @@ function useTapReveal(s: HostState, scene: RefObject<StandScene | null>, sound: 
         if (plan.blow !== null) {
           sound.hit();
           scene.current?.shake(0.55);
-          scene.current?.bossPhase(res.defeated ? 'stunned' : 'roar');
+          scene.current?.bossBlow(res.defeated === true);
         }
         scene.current?.setIced(ice);
         if (result.frozen_now.length) sound.freeze(result.frozen_now.length);
@@ -448,107 +448,15 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
     };
   }, [sound]);
 
-  // ── what the scene writes into a movement round's board, only on change ──
-  const timerRef = useRef<HTMLDivElement>(null);
-  const countRefs = useRef<Array<HTMLElement | null>>([]);
-  const frozenRef = useRef<HTMLElement>(null);
-  const frozenPillRef = useRef<HTMLElement>(null);
-  const liveCounts = useRef(true);
-  liveCounts.current = rs?.phase !== 'reveal';
-  const hud = useMemo<StandHud>(
-    () => ({
-      timer(face: TimerFace) {
-        const el = timerRef.current;
-        if (!el) return;
-        if (face.hot) el.dataset.hot = '';
-        else delete el.dataset.hot;
-        if (face.ready) el.dataset.ready = '';
-        else delete el.dataset.ready;
-        const b = el.querySelector('b');
-        if (b) b.textContent = face.sec === null ? '' : String(face.sec);
-        el.style.setProperty('--left', String(face.left));
-      },
-      tally(counts, _alive, _ghosts, iced) {
-        if (liveCounts.current) {
-          counts.forEach((c, i) => {
-            const el = countRefs.current[i];
-            if (el) el.textContent = nb(c);
-          });
-        }
-        if (frozenRef.current) frozenRef.current.textContent = nb(iced);
-        if (frozenPillRef.current) frozenPillRef.current.hidden = iced === 0;
-      },
-      cue(c: StandCue) {
-        if (c === 'tick' || c === 'tickLast') sound.tick(c === 'tickLast');
-        else if (c === 'warn') {
-          sound.hurry(true);
-          sound.roll(true);
-        } else if (c === 'stomp') {
-          sound.roll(false);
-          sound.stomp();
-        } else if (c === 'impact') {
-          sound.collapse();
-          sound.hit();
-        } else if (c === 'rise') sound.rise();
-        else if (c === 'cheer') sound.cheer();
-        else if (c === 'back') sound.restore();
-        else if (c === 'freeze') sound.freeze();
-        else if (c === 'thaw') sound.shatter();
-        else if (c === 'hunt') sound.roar();
-        else if (c === 'caught') sound.slam();
-      },
-    }),
-    [sound],
-  );
-
   // ── the 3D arena: the whole game ──
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<StandScene | null>(null);
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const margins = useMemo(() => ({ top: ARENA_TOP / STAGE_H, bottom: 0.012 }), []);
-  // knobs for a slow machine (a recording on a CPU-only browser): ?q=0…5 pins the quality, ?aa=0, ?px=0.6
-  const viewKnobs = useMemo(() => {
-    const p = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-    const q = p.get('q');
-    const px = Number(p.get('px'));
-    return { quality: q !== null && /^[0-5]$/.test(q) ? Number(q) : ('auto' as const), antialias: p.get('aa') !== '0', maxPixelRatio: px > 0.2 && px <= 2 ? px : undefined, preserveDrawingBuffer: p.get('pdb') === '1' };
-  }, []);
-  const onRef = useRef(on);
-  onRef.current = on;
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!room || !canvas) return undefined;
-    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view: viewKnobs, mixed: true, world: STAND_WORLD });
-    sceneRef.current = scene;
-    scene.setFormation(!onRef.current);
-    scene.start().then(
-      () => setReady(true),
-      () => setFailed(true),
-    );
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('bench')) {
-      const w = window as unknown as { __stand?: StandScene; __standStep: (dt: number) => void; __standManual: (on: boolean) => void };
-      w.__stand = scene;
-      w.__standStep = (dt: number) => scene.step(dt);
-      w.__standManual = (manual: boolean) => scene.manual(manual);
-    }
-    return () => {
-      scene.dispose();
-      sceneRef.current = null;
-    };
-  }, [room, hud, bossKind, margins, viewKnobs]);
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, world: STAND_WORLD, prepare: (scene) => scene.setFormation(!on) });
   useEffect(() => {
     sceneRef.current?.setFormation(!on);
-  }, [on, ready]);
+  }, [on, ready, sceneRef]);
   const rows = useMemo(() => battleRows(s.roster), [s.roster]);
   useEffect(() => {
     sceneRef.current?.setRoster(rows);
   }, [rows, ready, room]);
-  // a hero changed in the lobby reaches the projector through the database's roster (the room keeps the first look)
-  const looks = useMemo(() => new Map<string, unknown>(s.roster.map((r) => [r.player_id, r.look])), [s.roster]);
-  useEffect(() => {
-    sceneRef.current?.setLooks(looks);
-  }, [looks, room, ready]);
   // teams (CONTRACT §13): every character in its team's colour
   const teams = teamsOf(s);
   const teamKey = s.roster.map((r) => `${r.player_id}:${r.team ?? 0}`).join(',');
@@ -760,7 +668,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
   const showFps = useMemo(() => fpsWanted(), []);
   const backdrop = (
     <div className="lvmx-backdrop" data-on="" aria-hidden="true">
-      <canvas ref={canvasRef} className="lvst-canvas" />
+      <canvas ref={canvasRef} className="lvst-canvas" data-plain={plain ? '' : undefined} />
       {showFps ? <FpsReadout quality={() => sceneRef.current?.stats()?.quality ?? null} /> : null}
     </div>
   );

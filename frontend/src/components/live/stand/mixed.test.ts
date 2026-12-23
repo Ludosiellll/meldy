@@ -91,7 +91,7 @@ describe('the phone\'s own round', () => {
     expect(mixedOutcome(last({ ok: true, pts: 141 }), false, nb)).toMatchObject({ tone: 'ok', title: 'Верно', big: '−141' });
     expect(mixedOutcome(last({ ok: true, thawed: true }), false, nb)).toMatchObject({ tone: 'thaw', title: 'Лёд растаял', big: null });
     expect(mixedOutcome(last({ froze: true, fell: true }), true, nb)).toMatchObject({ tone: 'frozen', title: 'Мимо', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
-    expect(mixedOutcome(last({ choice: null, froze: true, fell: true }), true, nb)).toMatchObject({ title: 'Вы не встали ни на один ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
+    expect(mixedOutcome(last({ choice: null, froze: true, fell: true }), true, nb)).toMatchObject({ title: 'Вы не встали на ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
     expect(mixedOutcome(last({ choice: 0, fell: true }), true, nb).lines[0]).toBe('Вы всё ещё заморожены.');
     expect(mixedOutcome(last({ late: true }), false, nb)).toMatchObject({ tone: 'seen', title: 'Вы зашли позже', lines: ['Этот вопрос не считаем.'] });
     expect(mixedOutcome(last({ void: true }), false, nb)).toMatchObject({ tone: 'void', title: 'Мини-игра не засчитана' });
@@ -101,7 +101,7 @@ describe('the phone\'s own round', () => {
     const right = messages.me_right as unknown as { last: StandLast; frozen: boolean };
     expect(mixedOutcome(right.last, right.frozen, nb)).toMatchObject({ title: 'Верно', big: '−150' });
     const none = messages.me_none as unknown as { last: StandLast; frozen: boolean };
-    expect(mixedOutcome(none.last, none.frozen, nb)).toMatchObject({ title: 'Вы не встали ни на один ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
+    expect(mixedOutcome(none.last, none.frozen, nb)).toMatchObject({ title: 'Вы не встали на ответ', lines: ['Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] });
     const r: PlayerResult = { qi: 2, key: 1, counts: [1, 2, 0, 0], right: 2, healed: 0, phase_changed: null, stand: true, void: false, correct: false, none: true, dmg: 0, thawed: false, frozen: true };
     expect(lastOfResult(r, null, false)).toMatchObject({ choice: null, ok: false, froze: true, fell: true, void: false });
     expect(lastOfResult({ ...r, correct: true, none: false, dmg: 141, frozen: false }, 1, false)).toMatchObject({ choice: 1, ok: true, pts: 141, froze: false });

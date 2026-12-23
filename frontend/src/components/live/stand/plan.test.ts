@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { F_GHOST, F_ICE, ZONE_SHIFT, type StandState } from '../../../lib/live/move';
-import { FALL_S, FloorShow, RISE_S, changeOf, easeOutBack, fallFrame, fastestName, tally, timerFace, type FallPlan, type FloorStep } from './plan';
-import { COLLAPSE, dropHeight } from '../../../lib/live/three/arenaPlan';
+import { FloorShow, changeOf, easeOutBack, fastestName, tally, timerFace } from './plan';
 
 const base: StandState = {
   t: 'stand',
@@ -49,22 +48,23 @@ describe('the timer', () => {
 
 describe('how a new state plays', () => {
   it('the stomp when the question closes as it happens', () => {
-    expect(changeOf(open, reveal, 25_500)).toBe('stomp');
-    expect(changeOf(countdown, reveal, 25_500)).toBe('stomp');
+    expect(changeOf(open, reveal, 25_500)).toBe('reveal');
+    expect(changeOf(countdown, reveal, 25_500)).toBe('reveal');
   });
 
   it('a reveal seen late (a reconnect or a reload) is drawn as it is: the floor already down', () => {
-    expect(changeOf(open, reveal, 27_000)).toBe('down');
-    expect(changeOf(null, reveal, 25_500)).toBe('down');
+    expect(changeOf(open, reveal, 27_000)).toBe('late');
+    expect(changeOf(null, reveal, 25_500)).toBe('late');
     expect(changeOf(reveal, reveal, 26_000)).toBe('still');
   });
 
   it('the floor comes back once; a new question lights the zones', () => {
-    expect(changeOf(reveal, floorUp, 29_500)).toBe('up');
+    expect(changeOf(reveal, floorUp, 29_500)).toBe('back');
     expect(changeOf(floorUp, floorUp, 30_000)).toBe('still');
     expect(changeOf(base, countdown, 7_000)).toBe('question');
     expect(changeOf({ ...base, phase: 'leaderboard', qi: 0 }, { ...countdown, qi: 1 }, 40_000)).toBe('question');
-    expect(changeOf(countdown, open, 10_000)).toBe('still');
+    expect(changeOf(countdown, open, 10_000)).toBe('open');
+    expect(changeOf(open, open, 12_000)).toBe('still');
   });
 });
 
@@ -78,8 +78,9 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
 
   /**
    * The projector frame by frame on the kit's clock (real time, as the kit runs now): a frame every `gap` seconds from
-   * `phase`; the room's messages land between frames (the reveal at JUMP + 0.4, the `up` at `up`). Per frame: when it
-   * is drawn, whether the floor is down in it, and what FloorShow said.
+   * `phase`; the room's messages land between frames (the reveal at JUMP + 0.4, the `up` at `up`; asked again before
+   * every frame while it waits). Per frame: when it is drawn, whether the floor is down in it, how much earlier it
+   * moved the drop, and whether it brought back a floor the `up` had to wait for.
    */
   function play(gap: number, phase = 0, up = UP, reveal = JUMP + 0.4, downBy = DOWN_BY) {
     const floor = new FloorShow();
@@ -87,20 +88,24 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
     let upSent = false;
     let back = Infinity;
     let early = 0;
-    const frames: { at: number; down: boolean; act: FloorStep['act'] }[] = [];
+    const frames: { at: number; down: boolean; hurried: number; restored: boolean }[] = [];
     for (let at = phase; at < up + 3 * gap + 6; at += gap) {
       if (!dropped && reveal <= at) {
         dropped = true;
         floor.drop(downBy);
       }
+      let restored = false;
+      if (upSent && floor.waits && floor.up()) {
+        back = at;
+        restored = true;
+      }
       if (!upSent && up <= at) {
         upSent = true;
         if (floor.up()) back = up;
       }
-      const step = floor.frame(at);
-      if (step.act === 'hurry') early += step.by;
-      if (step.act === 'restore') back = at;
-      frames.push({ at, down: dropped && at < back && at >= downBy - early, act: step.act });
+      const hurried = floor.frame(at);
+      early += hurried;
+      frames.push({ at, down: dropped && at < back && at >= downBy - early, hurried, restored });
     }
     return frames;
   }
@@ -111,7 +116,7 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
     expect(between.length).toBeGreaterThan(100);
     expect(between.every((f) => f.down)).toBe(true);
     expect(frames.filter((f) => f.at >= UP).some((f) => f.down)).toBe(false);
-    expect(frames.some((f) => f.act !== 'none')).toBe(false);
+    expect(frames.some((f) => f.hurried > 0 || f.restored)).toBe(false);
   });
 
   it('at 1–2 fps (the projector of the live check) the floor is down in the frames of its down time, nothing waits', () => {
@@ -121,7 +126,7 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
         const down = frames.filter((f) => f.down);
         expect(down.length, `${gap} ${phase}`).toBeGreaterThanOrEqual(2);
         expect(frames.filter((f) => f.at >= DOWN_BY && f.at < UP).every((f) => f.down)).toBe(true);
-        expect(frames.some((f) => f.act === 'hurry' || f.act === 'restore')).toBe(false);
+        expect(frames.some((f) => f.hurried > 0 || f.restored)).toBe(false);
       }
     }
   });
@@ -135,10 +140,10 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
         const last = frames.indexOf(down[down.length - 1]);
         expect(frames.slice(last + 1).some((f) => f.down)).toBe(false);
         // a frame that came before the gap while `up` waited moved the drop to itself
-        const hurry = frames.find((f) => f.act === 'hurry');
+        const hurry = frames.find((f) => f.hurried > 0);
         if (hurry) expect(hurry.down).toBe(true);
         // when the `up` had to wait, the frame right after the down one restores
-        if (frames.some((f) => f.act === 'restore')) expect(frames[last + 1].act).toBe('restore');
+        if (frames.some((f) => f.restored)) expect(frames[last + 1].restored).toBe(true);
       }
     }
   });
@@ -146,30 +151,32 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
   it('a hurry moves the drop exactly to the frame: by = downBy − the frame’s time', () => {
     const floor = new FloorShow();
     floor.drop(12);
-    expect(floor.frame(10)).toEqual({ act: 'none' });
+    expect(floor.frame(10)).toBe(0);
     expect(floor.up()).toBe(false);
     expect(floor.waits).toBe(true);
-    expect(floor.frame(10.5)).toEqual({ act: 'hurry', by: 1.5 });
-    expect(floor.frame(11)).toEqual({ act: 'restore' });
+    expect(floor.frame(10.5)).toBe(1.5);
+    // still waiting: the picture is held until the next frame asks
+    expect(floor.waits).toBe(true);
+    expect(floor.up()).toBe(true);
     expect(floor.waits).toBe(false);
-    expect(floor.frame(11.5)).toEqual({ act: 'none' });
+    expect(floor.frame(11)).toBe(0);
   });
 
   it('a floor already drawn down comes back with the `up` at once; with no drop planned the `up` never waits', () => {
     const floor = new FloorShow();
     expect(floor.up()).toBe(true);
     floor.drop(12);
-    expect(floor.frame(12.2)).toEqual({ act: 'none' });
+    expect(floor.frame(12.2)).toBe(0);
     expect(floor.up()).toBe(true);
-    expect(floor.frame(12.4)).toEqual({ act: 'none' });
+    expect(floor.frame(12.4)).toBe(0);
   });
 
   it('a reveal seen late (down long ago) and its `up` before any frame: one frame down, then back', () => {
     const floor = new FloorShow();
     floor.drop(100 - 10 + 1.3);
     expect(floor.up()).toBe(false);
-    expect(floor.frame(100)).toEqual({ act: 'none' });
-    expect(floor.frame(101)).toEqual({ act: 'restore' });
+    expect(floor.frame(100)).toBe(0);
+    expect(floor.up()).toBe(true);
   });
 
   it('a new question clears a waiting `up`', () => {
@@ -178,7 +185,7 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
     expect(floor.up()).toBe(false);
     floor.reset();
     expect(floor.waits).toBe(false);
-    expect(floor.frame(11)).toEqual({ act: 'none' });
+    expect(floor.frame(11)).toBe(0);
   });
 
   it('the old slow-motion clock (at most 0.1 s a frame) never reached the gap before the `up` at 2 fps', () => {
@@ -195,48 +202,6 @@ describe('the floor between the stomp and its return, on any frame rate', () => 
     expect(reachedGap).toBe(false);
     // the real-time clock reaches it with time to spare
     expect(play(0.5).some((f) => f.down)).toBe(true);
-  });
-});
-
-describe('a fallen character, frame by frame', () => {
-  const plan = (start = 10, tile = true): FallPlan => ({ start, rise: start + FALL_S, tile, drawn: false });
-
-  it('waits on its shaking tile, drops with it, then climbs out as a ghost (60 fps)', () => {
-    const f = plan();
-    expect(fallFrame(f, 9.9)).toEqual({ pit: true, z: 0, falling: false });
-    const mid = fallFrame(f, 10.4);
-    expect(mid).toEqual({ pit: true, z: dropHeight(10.4, 10), falling: true });
-    expect(fallFrame(f, 10.74)).toMatchObject({ pit: true, falling: true });
-    expect(fallFrame(f, 10.75 + RISE_S / 2)).toEqual({ pit: false, climb: 0.5 });
-    expect(f.rise).toBe(10 + FALL_S);
-  });
-
-  it('falls by itself when its tile stays (a phone that went away), never below the pit', () => {
-    const f = plan(10, false);
-    const x = fallFrame(f, 10.3);
-    expect(x).toMatchObject({ pit: true, falling: true });
-    expect(x.pit && x.z).toBeCloseTo(-650 * 0.3 * 0.3, 6);
-    expect(fallFrame({ ...plan(10, false), rise: 99 }, 12)).toEqual({ pit: true, z: COLLAPSE.gone, falling: true });
-  });
-
-  it('at any frame rate every fallen character is drawn falling at least once, deep enough to see, then climbs', () => {
-    for (const gap of [1 / 60, 0.5, 0.8, 1, 2, 5]) {
-      for (const phase of [0, 0.21, 0.66]) {
-        const f = plan();
-        const frames = [];
-        for (let at = 9 + phase; at < 16; at += gap) frames.push({ at, ...fallFrame(f, at) });
-        const falling = frames.filter((x) => x.pit && x.falling);
-        expect(falling.length, `${gap} ${phase}`).toBeGreaterThanOrEqual(1);
-        expect(falling.every((x) => x.pit && x.z <= 0)).toBe(true);
-        expect(falling.some((x) => x.pit && x.z < -40)).toBe(true);
-        // a frame that would have skipped the whole fall shows it ~70 units down (the tile, by then, maybe gone)
-        if (!frames.some((x) => x.at >= 10 && x.at < 10 + FALL_S)) expect(falling.some((x) => x.pit && x.z <= -60 && x.z >= -80)).toBe(true);
-        // after the fall: climbing, never back in the pit
-        const last = frames.lastIndexOf(falling[falling.length - 1]);
-        expect(frames.slice(last + 1).every((x) => !x.pit)).toBe(true);
-        expect(frames.slice(last + 1).every((x) => !x.pit && x.climb > 0)).toBe(true);
-      }
-    }
   });
 });
 

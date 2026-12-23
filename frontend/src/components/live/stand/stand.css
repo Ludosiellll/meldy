@@ -10,6 +10,7 @@
   font-family: var(--ph-sans, system-ui);
 }
 .lvst-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lvst-canvas[data-plain] { visibility: hidden; }
 .lvst .lvh-viewport, .lvst .lvh-stage { background: transparent; color: #fff; }
 .lvst .lvh-viewport { pointer-events: none; }
 .lvst .lvh-stage button, .lvst .lvh-stage a, .lvst .lvh-stage .lvh-dim, .lvst .lvh-stage .lvh-tg { pointer-events: auto; }

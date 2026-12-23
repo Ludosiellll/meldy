@@ -148,7 +148,7 @@ describe('the projector of a battle with movement rounds', () => {
     await room(state({ phase: 'countdown', qi: 2, round: 'stand', q: { text: s.question!.text, options: s.question!.options }, opens: 8000, closes: 18_000 }));
     // mode B: a chase round says so on the board and counts the catches
     await room(state({ phase: 'open', qi: 2, round: 'stand', q: { text: s.question!.text, options: s.question!.options }, opens: 8000, closes: 18_000, chase: true, caught: 2 }));
-    expect(view.container.querySelector('.lvmx .lvst-board')?.textContent).toContain('Убегайте от Дедлайна и встаньте на верный ответ.');
+    expect(view.container.querySelector('.lvmx .lvst-board')?.textContent).toContain('Мини-игра. Убегайте от Дедлайна и встаньте на верный ответ.');
     expect(view.container.querySelector('.lvst-pill--caught')?.textContent?.replace(/\s/g, ' ')).toBe('Поймал 2');
     await room(
       state({
@@ -156,7 +156,7 @@ describe('the projector of a battle with movement rounds', () => {
         res: { qi: 2, key: 1, counts: [1, 2, 0, 0], stood: 2, of: 4, fastest: { id: 1, pts: 141, ms: 2500 }, fell: [2, 4], back: [2, 4], at: 1e12, back_at: 1e12 + 4000, thawed: [3], froze: [2, 4], hp: hp0 - 239, hp_max: s.boss.hp_max, phase: 0, defeated: false, healed: 0, phase_changed: null, void: false, pts: [[1, 141], [3, 98]], hits: [[1, 141, hp0 - 141], [3, 98, hp0 - 239]] },
       }),
     );
-    expect(view.container.querySelector('.lvst-stood')?.textContent?.replace(/\s/g, ' ')).toBe('Попали 2 из 4');
+    expect(view.container.querySelector('.lvst-stood')?.textContent?.replace(/\s/g, ' ')).toBe('Устояли 2 из 4');
     expect(view.container.querySelector('.lvst-fastest')?.textContent).toBe(`Быстрее всех ${names[0]}, −141`);
     await tick(1300);
     expect(view.container.querySelector('.lvmx-hits')?.textContent).toContain(`${names[0]}−141`);

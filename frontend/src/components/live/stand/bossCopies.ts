@@ -38,12 +38,6 @@ export class BossCopies {
     );
   }
 
-  /** The main boss took the loaded skeleton (a rebuilt arena): the spare is gone, load another. */
-  taken(): void {
-    this.spare = false;
-    this.prepare();
-  }
-
   /** A copy, or null while no skeleton is loaded for it (the hunter waits a frame or two). */
   make(): Boss | null {
     const kit = this.kit();

@@ -4,6 +4,7 @@
  * phase or the fall), and what a phone says about its own round. Pure, tested in mixed.test.ts.
  */
 import { arenaLive, type StandLast, type StandResult, type StandState } from '../../../lib/live/move/protocol';
+import { WORDS } from './rounds/words';
 import { isStandRound, type GameState, type PlayerResult, type Question } from '../../../lib/live/types';
 
 const ORDER: readonly string[] = ['lobby', 'countdown', 'open', 'reveal', 'leaderboard', 'podium', 'ended'];
@@ -107,15 +108,16 @@ export interface MixedOutcome {
 
 /**
  * The phone's line about its own movement round (MODE_MIXED §8, phone 4), from the room's `me.last` and the battle's
- * freeze after the round (`frozen`): «Верно. −141 Дедлайну», «Лёд растаял», «Мимо. Вы заморожены», «Вы не встали ни на
- * один ответ. Вы заморожены», «Вы зашли позже. Этот вопрос не считаем», «Мини-игра не засчитана».
+ * freeze after the round (`frozen`): «Верно. −141 Дедлайну», «Лёд растаял», «Мимо. Вы заморожены», «Вы не встали на
+ * ответ. Вы заморожены» (`missed`: the round's own words, rounds/words.ts), «Вы зашли позже. Этот вопрос не считаем»,
+ * «Мини-игра не засчитана».
  */
-export function mixedOutcome(last: StandLast, frozen: boolean, nb: (n: number) => string = String): MixedOutcome {
+export function mixedOutcome(last: StandLast, frozen: boolean, nb: (n: number) => string = String, missed: string = WORDS.stand.missed): MixedOutcome {
   if (last.void) return { tone: 'void', title: 'Мини-игра не засчитана', big: null, lines: ['Связь с ареной пропала.', 'Урон и лёд не изменились.'] };
   if (last.late) return { tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] };
   if (last.ok && last.thawed) return { tone: 'thaw', title: 'Лёд растаял', big: null, lines: ['Ответ верный. Урона в этот раз нет.', 'Со следующего вопроса бьёте как все.'] };
   if (last.ok) return { tone: 'ok', title: 'Верно', big: `−${nb(last.pts)}`, lines: ['урона Дедлайну'] };
-  const what = last.choice === null ? 'Вы не встали ни на один ответ' : 'Мимо';
+  const what = last.choice === null ? missed : 'Мимо';
   const still = frozen && !last.froze;
   return { tone: 'frozen', title: what, big: null, lines: [still ? 'Вы всё ещё заморожены.' : 'Вы заморожены.', 'Ответьте верно, чтобы оттаять.'] };
 }

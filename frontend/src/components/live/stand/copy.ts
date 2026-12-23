@@ -3,26 +3,22 @@
  * thought, numbers first (the plain-words rules of 21.10). Shared words come from the battle's copy.
  */
 import { NEXT, count, nb, plural } from '../host/copy';
+import { WORDS } from './rounds/words';
 
 const NBSP = ' ';
 const QUESTIONS = ['вопрос', 'вопроса', 'вопросов'] as const;
 
 export const STAND = {
-  name: 'Встань на ответ',
+  name: WORDS.stand.name,
   about: 'Ученики бегут на верный ответ. Остальной пол проваливается.',
   question: (i: number, n: number) => `Вопрос ${i} из ${n}`,
   pin: (pin: string) => `PIN ${pin.length === 6 ? `${pin.slice(0, 3)}${NBSP}${pin.slice(3)}` : pin}`,
   questions: (n: number) => count(n, QUESTIONS),
-  hint: 'Встаньте на верный ответ. Остальной пол провалится.',
-  /** A chase round (mode B, MODE_RUN.md): «Дедлайн» hunts the class. */
-  chaseHint: 'Убегайте от Дедлайна и встаньте на верный ответ.',
   caught: 'Поймал',
   right: 'Верный ответ',
   alive: 'Живы',
   ghosts: 'Призраки',
   playing: 'Играют',
-  stood: (n: number, of: number) => ({ before: 'Устояли ', n: nb(n), after: ` из ${nb(of)}` }),
-  nobody: 'Никто не устоял',
   fastest: (name: string, pts: number) => `Быстрее всех ${name}, +${nb(pts)}`,
   top: 'Больше всех очков',
   topAfter: (i: number, n: number) => `После ${i} ${plural(i, ['вопроса', 'вопросов', 'вопросов'])} из ${n}`,
@@ -65,6 +61,8 @@ export const BOSSES = {
 
 /** The battle on the 3D projector (BattleHost.tsx): its button questions over the arena, the five best, the end. */
 export const BATTLE_3D = {
+  /** The board's line of a movement round (rounds/words.ts) says it is a mini-game. */
+  mini: (board: string) => `Мини-игра. ${board}`,
   ready: 'Приготовьтесь',
   hint: 'Отвечайте на телефоне',
   right: 'Верный ответ',

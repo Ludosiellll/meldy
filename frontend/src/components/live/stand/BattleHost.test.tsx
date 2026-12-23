@@ -24,7 +24,7 @@ vi.mock('./scene', () => {
     }
     dispose() {}
   }
-  for (const m of ['pause', 'resume', 'shake', 'bossPhase', 'setFormation', 'setRoster', 'setIced', 'hop', 'strike', 'cheer', 'calm', 'setLooks', 'step', 'manual', 'stats']) {
+  for (const m of ['pause', 'resume', 'shake', 'bossPhase', 'bossBlow', 'setFormation', 'setRoster', 'setIced', 'hop', 'strike', 'cheer', 'calm', 'setLooks', 'step', 'manual', 'stats']) {
     (StandScene.prototype as unknown as Record<string, unknown>)[m] = function (...a: unknown[]) {
       rec.calls.push([m, a]);
       return null;
@@ -191,7 +191,7 @@ describe('the battle on the 3D projector', () => {
     await tick(1200);
     expect((await server()).question?.stand).toBe(true);
     expect(last(calls('setFormation'))).toEqual([false]);
-    expect(view.container.querySelector('.lvmx-head .lvst-hint')?.textContent).toBe('Мини-игра. Встаньте на верный ответ.');
+    expect(view.container.querySelector('.lvmx-head .lvst-hint')?.textContent).toBe('Мини-игра. Встаньте на верный ответ. Остальной пол провалится.');
     expect(view.container.querySelector('.lvbt')).toBeNull();
     for (let i = 0; i < 60 && (await server()).question?.stand; i++) {
       const st = (await server()).state;

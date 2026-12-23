@@ -5,7 +5,7 @@
  * and the socket's status.
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { MoveClient, type MoveStatus, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
+import { MoveClient, type MapJson, type MoveStatus, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
 
 export interface RoomView {
   status: MoveStatus;
@@ -18,6 +18,19 @@ export interface RoomView {
   rosterRev: number;
 }
 
+/** What the 3D scene hears straight from the socket. */
+export interface SceneHooks {
+  onWelcome?(w: Welcome): void;
+  onHello?(h: StandHello): void;
+  /** A character came (its roster line) or went (null). */
+  onRoster?(e: RosterEntry | null, id: number): void;
+  onState?(s: StandState, prev: StandState | null): void;
+  /** The room changed its map: another world's round begins, or the arena is back. */
+  onMap?(m: { map: MapJson; world?: string }): void;
+  /** A moment of the round with its own `k` («Дедлайн» caught a character, a snowball is on its way). */
+  onEvent?(e: Readonly<Record<string, unknown>>): void;
+}
+
 type Listener = () => void;
 
 /** The client and what React reads of it, as one external store. */
@@ -26,7 +39,7 @@ export class StandRoom {
   private view: RoomView = { status: 'connecting', code: null, welcome: null, hello: null, state: null, rosterRev: 0 };
   private readonly listeners = new Set<Listener>();
   /** The scene's own hooks: called before React hears (no re-render needed for them). */
-  readonly sceneHooks = new Set<{ onWelcome?: (w: Welcome) => void; onRoster?: (e: RosterEntry | null, id: number) => void; onState?: (s: StandState, prev: StandState | null) => void; onHello?: (h: StandHello) => void; onCaught?: (id: number) => void }>();
+  readonly sceneHooks = new Set<SceneHooks>();
 
   constructor(game: string, token: string, url?: string) {
     this.client = new MoveClient({
@@ -55,9 +68,10 @@ export class StandRoom {
         } else if (e.t === 'del') {
           for (const h of this.sceneHooks) h.onRoster?.(null, e.id);
           this.set({ rosterRev: this.view.rosterRev + 1 });
-        } else if (e.t === 'ev' && e.k === 'caught') {
-          // mode B: «Дедлайн» caught a character
-          for (const h of this.sceneHooks) h.onCaught?.(e.id);
+        } else if (e.t === 'map') {
+          for (const h of this.sceneHooks) h.onMap?.(e);
+        } else if (e.t === 'ev') {
+          for (const h of this.sceneHooks) h.onEvent?.(e);
         }
       },
       onStatus: (status, code) => this.set({ status, code: code ?? null }),
