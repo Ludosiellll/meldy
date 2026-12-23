@@ -105,7 +105,7 @@ describe('the blow', () => {
   const film = async (over: Partial<RoundCtx> = {}, res = revealed({ kind: 'track', seed: 7 })) => {
     const w = await make(over);
     w.scene.enter(race(), false);
-    const a = w.place(2, 160, 400, flagsIn(0, F_GHOST));
+    const a = Object.assign(w.place(2, 160, 400, flagsIn(0, F_GHOST)), { seed: 0 });
     const at = (t: number) => {
       w.scene.frame(w.frame(t, res));
       // the room has taken it out of the pen already
