@@ -81,4 +81,5 @@ Nobody is buried in the last 3.5 s. A tick with 60 throwers: p50 0.10 ms, p99 0.
 `backend/tests/test_live_snow.py` (presses at zero, two in one tick, the cooldown, the burial and the time that comes
 back); a whole round over the socket in `test_live_stand_api.py`, one inside a battle in `test_live_mixed_api.py`;
 `frontend/src/lib/live/move/train.test.ts`, `client.test.ts` (a tap that arrives once). A local game:
-`live_stand_local.py --local --kind snow`.
+`live_stand_local.py --local --kind snow`; with the projector, from `frontend/`:
+`KIND=snow node scripts/stand-local.mjs open`.

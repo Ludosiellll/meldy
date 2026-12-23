@@ -108,6 +108,14 @@ async function startVite(worlds) {
   return { server, base: `http://127.0.0.1:${server.httpServer.address().port}` };
 }
 
+function logErrors(page) {
+  page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  page.on('console', (m) => {
+    // Vite's own client misses the socket a replay takes from it
+    if (m.type() === 'error' && !m.text().startsWith('[vite]')) console.log('[page]', m.text().slice(0, 240));
+  });
+}
+
 async function openPage(browser, base, game, token, viewport, extra = {}) {
   const { query, ...options } = extra;
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'ru-RU', ...options });
@@ -121,10 +129,7 @@ async function openPage(browser, base, game, token, viewport, extra = {}) {
     [game, token, env('SOUND', 'on')],
   );
   const page = await context.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') console.log('[page]', m.text().slice(0, 240));
-  });
+  logErrors(page);
   // the first visit lets Vite bundle the game's dependencies (it reloads the page once when it does)
   await page.goto(`${base}/live/${game}${query ?? ''}`, { waitUntil: 'load' });
   await waitPhase(page, ['lobby', 'countdown', 'open', 'reveal', 'leaderboard', 'podium', 'ended'], 120000);
@@ -237,7 +242,7 @@ function replayScript(rec) {
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.includes('/auth/v1/health')) return json({});
+    if (url.includes('/auth/v1/health') || url.includes('/api/telemetry')) return json({});
     const m = /\/rest\/v1\/rpc\/(\w+)/.exec(url);
     if (!m) return realFetch(input, init);
     const t = goAt === null ? -1 : performance.now() - goAt;
@@ -342,7 +347,7 @@ async function replay(recPath, dir, W, H) {
     );
     await context.addInitScript(replayScript, rec);
     const page = await context.newPage();
-    page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+    logErrors(page);
     await page.clock.install();
     // the first visit lets Vite bundle the dependencies (it may reload the page once)
     const soundLog = env('SOUNDLOG', '');

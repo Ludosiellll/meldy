@@ -75,4 +75,5 @@ of CPU.
 
 `backend/tests/test_live_track.py`; a whole round over the socket in `test_live_stand_api.py`, one inside a battle in
 `test_live_mixed_api.py`; `frontend/src/lib/live/move/course.test.ts`, which also checks that a bar or a ball drawn by
-these formulas is where the room says it hit. A local game: `live_stand_local.py --local --kind track`.
+these formulas is where the room says it hit. A local game: `live_stand_local.py --local --kind track`; with
+the projector, from `frontend/`: `KIND=track node scripts/stand-local.mjs open`.
