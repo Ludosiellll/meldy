@@ -6,6 +6,7 @@ import { clockOffset, clockText, secondsLeft, timeStage } from '../../lib/quizze
 import { track } from '../../lib/telemetry';
 import { isAnswered, type AnyAnswer } from '../containers/mockModel';
 import { fromSaved, isKindAnswer, quizInput } from '../../lib/kinds/answer';
+import { askedOf, carryAnswer, type AskedItem } from './carryAnswer';
 import { RUN } from './copyTake';
 
 /**
@@ -16,8 +17,11 @@ import { RUN } from './copyTake';
  * whole or not at all, so one answer it cannot take (the author changed or deleted the question meanwhile) would hold
  * back all the others: the call is halved until that answer is alone, the rest are saved, and `refused` names it. A
  * server with 20261223120000_constructor_drafts saves the rest itself and names the answers it left out (`skipped`):
- * they go the same way, without the halving. The clock counts to the server's deadline_at, corrected by the difference
- * of the clocks; at 0:00 the waiting answers go and the attempt is finished. MC012 (the server closed the attempt) shows
+ * they go the same way, without the halving. After a refusal, and before an answer of an attempt the server has not
+ * heard of for an hour, the questions are taken again (`again`: quiz_start gives the same attempt): by then the author
+ * may have moved the options, and a press would go to another one. An answer goes with the words it was given to
+ * (carryAnswer.ts); where they are gone the pupil is asked again. The clock counts to the server's deadline_at,
+ * corrected by the difference of the clocks; at 0:00 the waiting answers go and the attempt is finished. MC012 (the server closed the attempt) shows
  * its result. A reload starts again from quiz_start, which gives the same attempt with the server's answers; the unsent
  * ones of this device are put back over them and sent.
  *
@@ -35,6 +39,16 @@ export const RETRY_MS = [1000, 2000, 5000, 10000, 30000] as const;
 
 /** quiz_answer takes 1..200 answers a call (a long test filled in without a network waits with more). */
 export const ANSWERS_PER_SEND = 200;
+/**
+ * The server keeps the options of an open attempt in their places for an hour after its start or its last answer; a
+ * little less here, for the way there and back. With a time limit it keeps them till the time is up, but `deadline_at`
+ * may as well be the closing of the link, which keeps nothing: the hour counts for every attempt.
+ */
+export const SILENCE_MS = 55 * 60_000;
+/** This near the deadline quiz_start could come after it, and begin a new attempt. */
+const LAST_MS = 15_000;
+/** Questions read this recently are what the server has. */
+const JUST_READ_MS = 60_000;
 /** The details of 22023 that are about one answer; any other refusal is about the whole call. */
 const ABOUT_ONE_ANSWER: ReadonlySet<string> = new Set(['item', 'chosen', 'text', 'texts']);
 
@@ -65,10 +79,28 @@ export function readPending(attemptId: string): Record<string, QuizAnswer> {
   }
 }
 
-function writePending(attemptId: string, pending: Record<string, QuizAnswer>): void {
+/** The questions those answers were given to, beside them: after a reload they may be others. */
+const askedKey = (attemptId: string) => `quiz-asked:${attemptId}`;
+
+function readAsked(attemptId: string): Record<string, AskedItem> {
   try {
-    if (Object.keys(pending).length === 0) window.localStorage.removeItem(storeKey(attemptId));
-    else window.localStorage.setItem(storeKey(attemptId), JSON.stringify(pending));
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(askedKey(attemptId)) ?? '{}');
+    if (!isRecord(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter(([, item]) => isRecord(item) && Array.isArray(item.options))) as Record<string, AskedItem>;
+  } catch {
+    return {};
+  }
+}
+
+function writePending(attemptId: string, pending: Record<string, QuizAnswer>, items: readonly QuizAttemptItem[] = []): void {
+  try {
+    if (Object.keys(pending).length === 0) {
+      window.localStorage.removeItem(storeKey(attemptId));
+      window.localStorage.removeItem(askedKey(attemptId));
+      return;
+    }
+    window.localStorage.setItem(storeKey(attemptId), JSON.stringify(pending));
+    window.localStorage.setItem(askedKey(attemptId), JSON.stringify(Object.fromEntries(items.filter((item) => item.id in pending).map((item) => [item.id, askedOf(item)]))));
   } catch {
     // Without storage the answers still go to the server; they just cannot outlive a closed tab unsent.
   }
@@ -79,6 +111,17 @@ function fromServer(answer: { chosen: number[] | null; text: string | null; text
   if (Array.isArray(answer.chosen) && answer.chosen.length > 0) return [...answer.chosen];
   if (typeof answer.text === 'string' && answer.text !== '') return answer.text;
   return null;
+}
+
+/** A moment of the server's by the device's clock; no moment at all is never. */
+const onDevice = (iso: string | null, offset: number) => (iso === null ? Infinity : Date.parse(iso) - offset);
+
+/** The answers an attempt came with. */
+function serverAnswers(attempt: QuizAttempt): Record<string, QuizAnswer> {
+  const kindOf = new Map(attempt.items.map((item) => [item.id, item.kind]));
+  const answers: Record<string, QuizAnswer> = {};
+  for (const answer of attempt.answers ?? []) if (kindOf.has(answer.item_id)) answers[answer.item_id] = fromServer(answer, kindOf.get(answer.item_id));
+  return answers;
 }
 
 /**
@@ -158,6 +201,8 @@ export type Ending = { reason: 'sent' | 'time' | 'guard'; state: 'sending' | 'of
 
 export interface AttemptRun {
   id: string;
+  /** The questions as the server gave them last. One deleted since stays in its place, so the numbers do. */
+  items: QuizAttemptItem[];
   /** The answers of the attempt now (the server's, this device's unsent ones over them, then each change). */
   answers: Record<string, QuizAnswer>;
   /** The answers the attempt started with on this screen: where to go on from. */
@@ -169,6 +214,8 @@ export interface AttemptRun {
   statusText: string;
   /** The questions whose last answer the server did not take, until it takes a new one. */
   refused: Readonly<Record<string, Refusal>>;
+  /** The questions on screen are as the author left them: a refused one can be answered again here, without a reload. */
+  upToDate: boolean;
   /** A new page goes on with this attempt (not for a guest whose browser keeps no token: it would start anew). */
   canReload: boolean;
   /** The end on its way (or waiting for the network); null while the attempt goes on. */
@@ -200,29 +247,36 @@ export function isSettled(run: Pick<AttemptRun, 'answers' | 'refused'>, itemId: 
 export interface AttemptHandlers {
   onResult: (result: QuizResult) => void;
   onLost: (message: string) => void;
+  /** The same attempt from quiz_start, with its questions as they are now. */
+  again?: () => Promise<QuizAttempt>;
 }
 
-export function useAttempt(attempt: QuizAttempt, token: string | null, { onResult, onLost }: AttemptHandlers): AttemptRun {
+export function useAttempt(attempt: QuizAttempt, token: string | null, { onResult, onLost, again }: AttemptHandlers): AttemptRun {
   const id = attempt.attempt_id;
-  const items = attempt.items;
 
   // The start: the server's answers, the unsent ones of this device over them.
   const [start] = useState(() => {
-    const ids = new Set(items.map((item) => item.id));
-    const answers: Record<string, QuizAnswer> = {};
-    const kindOf = new Map(items.map((item) => [item.id, item.kind]));
-    for (const answer of attempt.answers ?? []) if (ids.has(answer.item_id)) answers[answer.item_id] = fromServer(answer, kindOf.get(answer.item_id));
+    const answers = serverAnswers(attempt);
     const pending: Record<string, QuizAnswer> = {};
-    for (const [itemId, value] of Object.entries(readPending(id))) {
-      if (!ids.has(itemId)) continue;
-      pending[itemId] = value;
-      answers[itemId] = value;
+    const refused: Record<string, Refusal> = {};
+    const kept = readPending(id);
+    const asked = readAsked(id);
+    for (const item of attempt.items) {
+      if (!(item.id in kept)) continue;
+      const value = asked[item.id] ? carryAnswer(asked[item.id], item, kept[item.id]) : kept[item.id];
+      if (value === undefined) refused[item.id] = 'changed';
+      else {
+        pending[item.id] = value;
+        answers[item.id] = value;
+      }
     }
     const resumed = Date.parse(attempt.server_now) - Date.parse(attempt.started_at) > 15_000;
-    return { answers, pending, offset: clockOffset(attempt.server_now, Date.now()), resumed };
+    return { answers, pending, refused, offset: clockOffset(attempt.server_now, Date.now()), resumed };
   });
   const [canReload] = useState(() => token === null || survivesReload(token));
-  const kinds = useRef(new Map(items.map((item) => [item.id, item.kind])));
+  const [items, setItems] = useState(attempt.items);
+  /** The same for the sending machine, which lives in refs. */
+  const itemsNow = useRef(attempt.items);
 
   const [answers, setAnswers] = useState<Record<string, QuizAnswer>>(start.answers);
   const [deadline, setDeadline] = useState<string | null>(attempt.deadline_at);
@@ -231,7 +285,8 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [ending, setEnding] = useState<Ending | null>(null);
   const [resumed, setResumed] = useState(start.resumed);
-  const [refused, setRefused] = useState<Readonly<Record<string, Refusal>>>({});
+  const [refused, setRefused] = useState<Readonly<Record<string, Refusal>>>(start.refused);
+  const [upToDate, setUpToDate] = useState(true);
 
   // The sending machine: refs only, so the listeners registered once always see the current state.
   const pending = useRef<Record<string, QuizAnswer>>({ ...start.pending });
@@ -240,14 +295,21 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const sendTimer = useRef<number | null>(null);
   const retryTimer = useRef<number | null>(null);
   const failures = useRef(0);
-  const refusals = useRef<Readonly<Record<string, Refusal>>>({});
+  const refusals = useRef<Readonly<Record<string, Refusal>>>(start.refused);
+  /** When the server last counted this attempt as being written, when its questions were read, and whether an answer to
+   *  them has been refused since: outOfDate(). By the device's clock. */
+  const heardAt = useRef(Date.now() - Math.max(0, Date.parse(attempt.server_now) - Date.parse(attempt.started_at) || 0));
+  const readAt = useRef(Date.now());
+  const refusedSince = useRef(false);
+  /** The deadline by the device's clock. */
+  const endsAt = useRef(onDevice(attempt.deadline_at, start.offset));
   const endingRef = useRef<Ending | null>(null);
   /** The refusals already told when the end was asked for: only those that came after it give the questions back. */
   const toldAtEnd = useRef<Readonly<Record<string, Refusal>>>({});
   const done = useRef(false);
   const live = useRef(true);
-  const handlers = useRef({ onResult, onLost });
-  handlers.current = { onResult, onLost };
+  const handlers = useRef({ onResult, onLost, again });
+  handlers.current = { onResult, onLost, again };
 
   const clearTimer = (ref: { current: number | null }) => {
     if (ref.current !== null) window.clearTimeout(ref.current);
@@ -269,9 +331,97 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   const settle = ({ itemId, version }: Waiting) => {
     if ((versions.current[itemId] ?? 0) === version) delete pending.current[itemId];
   };
-  const markRefused = (next: Readonly<Record<string, Refusal>>) => {
-    refusals.current = next;
-    if (live.current) setRefused(next);
+  const keep = () => writePending(id, pending.current, itemsNow.current);
+  /** What was refused goes to the screen once its question is there as it is now. */
+  const showRefused = () => {
+    if (!live.current) return;
+    setRefused(refusals.current);
+    setUpToDate(!refusedSince.current);
+  };
+  /** The server's deadline (the author may have moved the closing) and its clock. */
+  const setClock = ({ deadline_at, server_now }: { deadline_at: string | null; server_now: string }) => {
+    if (deadline_at === null || (typeof deadline_at === 'string' && deadline_at)) {
+      endsAt.current = onDevice(deadline_at, clockOffset(server_now, Date.now()));
+      if (live.current) setDeadline(deadline_at);
+    }
+    if (live.current && typeof server_now === 'string' && server_now) {
+      const at = Date.now();
+      setOffset(clockOffset(server_now, at));
+      setNow(at);
+    }
+  };
+
+  /**
+   * Whether the questions on screen may not be the author's any more: an answer they do not take, or an hour without
+   * one, after which a press could go to another option.
+   */
+  const outOfDate = (): boolean => {
+    if (!handlers.current.again || Date.now() - readAt.current < JUST_READ_MS) return false;
+    return refusedSince.current || Date.now() - heardAt.current >= SILENCE_MS;
+  };
+  /** The questions as they are now, with the answers that go with them. */
+  const take = (next: QuizAttempt) => {
+    const there = new Map(next.items.map((item) => [item.id, item]));
+    const shown = serverAnswers(next);
+    const lost: Record<string, Refusal> = {};
+    const now = itemsNow.current.map((was) => {
+      const item = there.get(was.id);
+      if (!item) {
+        lost[was.id] = 'gone';
+        delete pending.current[was.id];
+        return was;
+      }
+      if (was.id in pending.current) {
+        const value = carryAnswer(was, item, pending.current[was.id]);
+        if (value === undefined) {
+          lost[was.id] = 'changed';
+          delete pending.current[was.id];
+        } else {
+          pending.current[was.id] = value;
+          shown[was.id] = value;
+        }
+      }
+      return JSON.stringify(was) === JSON.stringify(item) ? was : item;
+    });
+    readAt.current = Date.now();
+    refusedSince.current = false;
+    if (Object.entries(lost).some(([itemId, refusal]) => refusals.current[itemId] !== refusal)) refusals.current = { ...refusals.current, ...lost };
+    if (now.some((item, at) => item !== itemsNow.current[at])) itemsNow.current = now;
+    keep();
+    setClock(next);
+    if (!live.current) return;
+    setItems(itemsNow.current);
+    setAnswers((before) => ({ ...Object.fromEntries(Object.entries(before).filter(([itemId]) => lost[itemId] === 'gone')), ...shown }));
+  };
+  const takeAgain = async (): Promise<SendOutcome> => {
+    const { again: ask } = handlers.current;
+    if (!ask || endsAt.current - Date.now() < LAST_MS) return 'ok';
+    try {
+      // quiz_start begins a new attempt when this one is over, so that is asked first.
+      const over = await quizResult(id, token).then(
+        () => true,
+        (error: unknown) => {
+          if (codeOf(error) === '22023') return false;
+          throw error;
+        },
+      );
+      if (over) return 'over';
+      const next = await ask();
+      if (next.attempt_id !== id) return 'over';
+      failures.current = 0;
+      take(next);
+      return 'ok';
+    } catch (error) {
+      const code = codeOf(error);
+      if (code === 'P0002') return 'lost';
+      if (code.startsWith('MC') || code.startsWith('22')) {
+        // It gives the questions to nobody now (guests turned off): the attempt goes on with those on the screen.
+        readAt.current = Date.now();
+        return 'ok';
+      }
+      failures.current += 1;
+      return failureOf(error);
+    }
   };
 
   /** One call; one answer the server cannot take is found by halves, and the others are saved without it. */
@@ -279,28 +429,20 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     try {
       const saved = await sendAnswers(
         id,
-        part.map(({ itemId, value }) => toInput(itemId, value, kinds.current.get(itemId) ?? 'single')),
+        part.map(({ itemId, value }) => toInput(itemId, value, itemsNow.current.find((item) => item.id === itemId)?.kind ?? 'single')),
         token,
       );
       part.forEach(settle);
-      writePending(id, pending.current);
+      keep();
       failures.current = 0;
       const sent = new Set(part.map(({ itemId }) => itemId));
-      const skipped = (saved.skipped ?? []).filter((answer) => sent.has(answer.item_id));
+      const skipped = new Map((saved.skipped ?? []).filter((answer) => sent.has(answer.item_id)).map(({ item_id, why }) => [item_id, why === 'gone' ? 'gone' : 'changed'] as const));
       const still = Object.entries(refusals.current).filter(([itemId]) => !sent.has(itemId));
-      if (skipped.length > 0 || still.length < Object.keys(refusals.current).length) {
-        markRefused(Object.fromEntries([...still, ...skipped.map(({ item_id, why }) => [item_id, why === 'gone' ? 'gone' : 'changed'] as const)]));
-      }
-      // Each answer brings the server's deadline now (the author may have moved the closing) and its clock.
-      if (live.current) {
-        if (saved.deadline_at === null || (typeof saved.deadline_at === 'string' && saved.deadline_at)) setDeadline(saved.deadline_at);
-        if (typeof saved.server_now === 'string' && saved.server_now) {
-          const at = Date.now();
-          setOffset(clockOffset(saved.server_now, at));
-          setNow(at);
-        }
-      }
-      return skipped.length < part.length ? 'ok' : 'none';
+      if (skipped.size > 0 || still.length < Object.keys(refusals.current).length) refusals.current = Object.fromEntries([...still, ...skipped]);
+      if ([...skipped.values()].includes('changed')) refusedSince.current = true;
+      if (part.some(({ itemId, value }) => !skipped.has(itemId) && isAnswered(value))) heardAt.current = Date.now();
+      setClock(saved);
+      return skipped.size < part.length ? 'ok' : 'none';
     } catch (error) {
       const code = codeOf(error);
       if (code === 'MC012') return 'over';
@@ -313,8 +455,9 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
         }
         // Sending it again would be refused again: it leaves the device's copy, and the pupil is told.
         settle(part[0]);
-        writePending(id, pending.current);
-        markRefused({ ...refusals.current, [part[0].itemId]: detail === 'item' ? 'gone' : 'changed' });
+        keep();
+        refusals.current = { ...refusals.current, [part[0].itemId]: detail === 'item' ? 'gone' : 'changed' };
+        if (detail !== 'item') refusedSince.current = true;
         return 'none';
       }
       failures.current += 1;
@@ -334,11 +477,20 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   };
 
   const sendPending = async (): Promise<SendOutcome> => {
+    if (Object.keys(pending.current).length === 0) return 'ok';
+    if (outOfDate()) {
+      const taken = await takeAgain();
+      if (taken !== 'ok') return taken;
+    }
     const waiting = Object.entries(pending.current).map(([itemId, value]) => ({ itemId, value, version: versions.current[itemId] ?? 0 }));
-    if (waiting.length === 0) return 'ok';
     const parts: Waiting[][] = [];
     for (let from = 0; from < waiting.length; from += ANSWERS_PER_SEND) parts.push(waiting.slice(from, from + ANSWERS_PER_SEND));
     const outcome = await sendParts(parts);
+    if (refusedSince.current && (outcome === 'ok' || outcome === 'none')) {
+      const taken = await takeAgain();
+      if (taken === 'over' || taken === 'lost') return taken;
+    }
+    showRefused();
     if (live.current && Object.keys(pending.current).length === 0) {
       if (outcome === 'ok') setStatus('saved');
       else if (outcome === 'none') setStatus('idle');
@@ -449,6 +601,20 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     });
   };
 
+  /** The pupil is back at the page: the questions first, if the author may have changed them. */
+  const look = () => {
+    if (done.current || endingRef.current || !outOfDate()) return;
+    void enqueue(async () => {
+      if (done.current || endingRef.current || !outOfDate()) return;
+      const outcome = await takeAgain();
+      if (done.current || endingRef.current || !live.current) return;
+      showRefused();
+      if (outcome === 'over') end('time');
+      else if (outcome === 'lost') lose();
+      else if (Object.keys(pending.current).length > 0) schedule(0);
+    });
+  };
+
   const backToQuestions = () => {
     clearTimer(retryTimer);
     endingRef.current = null;
@@ -459,20 +625,27 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
   // Unsent answers of this device go at once; the network coming back or the tab being hidden sends what waits.
   useEffect(() => {
     live.current = true;
+    if (Object.keys(start.refused).length > 0) keep();
     if (Object.keys(pending.current).length > 0) flush();
     const onOnline = () => {
       failures.current = 0;
       if (endingRef.current) void tryEnd();
-      else flush();
+      else {
+        look();
+        flush();
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
+      else look();
     };
     window.addEventListener('online', onOnline);
+    window.addEventListener('focus', look);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       live.current = false;
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', look);
       document.removeEventListener('visibilitychange', onVisibility);
       clearTimer(sendTimer);
       clearTimer(retryTimer);
@@ -510,7 +683,7 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
     setAnswers((previous) => ({ ...previous, [itemId]: value }));
     pending.current = { ...pending.current, [itemId]: value };
     versions.current[itemId] = (versions.current[itemId] ?? 0) + 1;
-    writePending(id, pending.current);
+    keep();
     if (resumed) setResumed(false);
     schedule(SEND_DELAY_MS);
   };
@@ -522,12 +695,14 @@ export function useAttempt(attempt: QuizAttempt, token: string | null, { onResul
 
   return {
     id,
+    items,
     answers,
     startAnswers: start.answers,
     update,
     status,
     statusText,
     refused,
+    upToDate,
     canReload,
     ending,
     end,
