@@ -79,23 +79,25 @@ export class SnowWorld extends Place implements World {
     this.loadLong = props('load', 4);
     this.loadShort = props('load-short', LETTERS);
     this.loco = props('loco', 1, { outline: true, shadow: 2.2 });
-    const still = (id: Parameters<WorldTools['props']['create']>[0], spots: PropSpot[], shadow = 0, outline = true) => {
-      const batch = props(id, spots.length, { outline, shadow });
+    // what the round is played with has an outline, the place round it has none, as in the arena
+    const still = (id: Parameters<WorldTools['props']['create']>[0], spots: PropSpot[], shadow = 0) => {
+      const batch = props(id, spots.length, { shadow });
       spots.forEach((s, i) => batch.set(i, s));
       batch.commit();
     };
-    still('rails', Array.from({ length: RAILS }, (_, i) => ({ x: W / 2 + (i - (RAILS - 1) / 2) * 145, y: TRACK_Y, z: TRACK_Z - 7 })), 0, false);
+    still('rails', Array.from({ length: RAILS }, (_, i) => ({ x: W / 2 + (i - (RAILS - 1) / 2) * 145, y: TRACK_Y, z: TRACK_Z - 7 })));
     still('wall', Array.from({ length: 7 }, (_, i) => ({ x: W / 2 + (i - 3) * 203, y: WALL_Y })), 1.6);
     still('snowman', [{ x: 60, y: 330, turn: 0.5 }, { x: 1540, y: 330, turn: -0.5 }], 1);
     still('lantern', LANTERNS, 0.6);
-    still('bank', [{ x: -170, y: 640, turn: 0.9 }, { x: 1770, y: 640, turn: -0.9 }], 0, false);
+    still('bank', [{ x: -170, y: 640, turn: 0.9 }, { x: 1770, y: 640, turn: -0.9 }]);
     const random = rng(11);
     const fir = (i: number) => ({ x: W / 2 + (i - 6.5) * 210 + random() * 90, y: -560 - random() * 330, turn: random() * 6.28, scale: 0.85 + random() * 0.4 });
     still('fir-a', Array.from({ length: 7 }, (_, i) => fir(i * 2)), 1.4);
     still('fir-b', Array.from({ length: 7 }, (_, i) => fir(i * 2 + 1)), 1.4);
     // after the still things: when the shadows run out, those in the air go without
     this.balls = new Loose(props('snowball', BALLS, { outline: true, shadow: 0.4 }));
-    this.heaps = new Loose(props('heap', HEAPS, { outline: true, shadow: 1.2 }));
+    // no outline here either: forty at once when nobody is right, the dearest moment of the round
+    this.heaps = new Loose(props('heap', HEAPS, { shadow: 1.2 }));
     this.man = new Loose(props('snowman-hat', 1, { outline: true, shadow: 2 }));
   }
 
