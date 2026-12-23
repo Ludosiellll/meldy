@@ -9,7 +9,7 @@
  *   node scripts/game-kit.mjs bosses               the bosses' pictures for the setup → public/game/boss/ + bosses.gen.ts
  *   node scripts/game-kit.mjs props <dir>          every prop from four sides with its size and triangles, and among the heroes
  *   node scripts/game-kit.mjs bodies <dir> <KayKit Adventurers dir>   the author's bodies over the shipped ones, 170 and 84 px tall
- *   node scripts/game-kit.mjs clips <dir> [body]   every player clip as a strip of ten moments (knight, mage, barbarian, rogue, hooded)
+ *   node scripts/game-kit.mjs clips <dir> [body]   every clip as a strip of ten moments (knight, mage, barbarian, rogue, hooded, skeleton)
  *
  * VITE_CACHE=<dir>: the server's own bundle cache, for checkouts that share one node_modules.
  * Playwright: the project's own package if installed, else one on NODE_PATH (e.g. NODE_PATH=/opt/node-tools/node_modules).

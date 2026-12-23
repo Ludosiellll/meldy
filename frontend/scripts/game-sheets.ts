@@ -185,8 +185,10 @@ async function sourceBody(id: BodyId, folder: string, clip: string, t: number, b
   return new THREE.Group().add(g.scene);
 }
 
-async function boss(height: number): Promise<THREE.Group> {
-  const g = (await ship(SKELETON_FILE)).scene;
+/** The skeleton, at rest or `t` seconds into a clip. */
+async function boss(height: number, clip?: string, t = 0): Promise<THREE.Group> {
+  // a fresh load for each figure: a skinned scene cannot stand in two poses
+  const { scene: g, animations } = await loader.loadAsync(`/game/${SKELETON_FILE}`);
   const meshes: THREE.Mesh[] = [];
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
@@ -195,6 +197,13 @@ async function boss(height: number): Promise<THREE.Group> {
     m.frustumCulled = false;
     const src = m.material as THREE.MeshStandardMaterial;
     m.material = m.name === 'outline' ? hull : src.name === 'Glow' ? new THREE.MeshBasicMaterial({ color: '#ff2236' }) : toon('#ffffff', ramp, { map: src.map });
+  }
+  if (clip) {
+    const mixer = new THREE.AnimationMixer(g);
+    const action = mixer.clipAction(animations.find((c) => c.name === clip)!);
+    action.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
+    action.play();
+    mixer.setTime(t);
   }
   g.scale.setScalar(height / (SKELETON_FIT.maxY - SKELETON_FIT.minY));
   return new THREE.Group().add(g);
@@ -366,16 +375,16 @@ async function bodySheet(folder: string, px: number): Promise<void> {
   draw(2 * n * w, 6 * h, cells, labels);
 }
 
-/** Every player clip as a strip of ten moments, seen as the projector sees the class. */
-async function clipSheet(id: BodyId): Promise<void> {
-  const { animations } = await ship(ANIMS_FILE);
+/** Every clip of a body or of the skeleton boss as a strip of ten moments, seen as the projector sees the class. */
+async function clipSheet(id: BodyId | 'skeleton'): Promise<void> {
+  const { animations } = await ship(id === 'skeleton' ? SKELETON_FILE : ANIMS_FILE);
   const [w, h, n] = [150, 170, 10];
   const cells: Cell[] = [];
   const labels: [number, number, string][] = [];
   for (const [row, clip] of animations.entries()) {
     for (let k = 0; k < n; k++) {
       const t = (clip.duration * k) / (n - 1);
-      cells.push({ x: k * w, y: row * h, w: w - 1, h: h - 1, what: await body(id, clip.name, t), camera: lookAt(new THREE.Vector3(0, 1.2, 0), w, h, 50, 40, 25) });
+      cells.push({ x: k * w, y: row * h, w: w - 1, h: h - 1, what: id === 'skeleton' ? await boss(2.6, clip.name, t) : await body(id, clip.name, t), camera: lookAt(new THREE.Vector3(0, 1.2, 0), w, h, 50, 40, 25) });
       labels.push([k * w + 4, row * h + h - 18, t.toFixed(2)]);
     }
     labels.push([4, row * h + 3, `${clip.name} ${clip.duration.toFixed(2)} s`]);
@@ -388,6 +397,6 @@ window.__sheet = async (name, o) => {
   if (name === 'props') await propSheet(o.world as WorldId);
   else if (name === 'style') await styleSheet(o.world as WorldId);
   else if (name === 'bodies') await bodySheet(o.folder, Number(o.px));
-  else if (name === 'clips') await clipSheet(o.body as BodyId);
+  else if (name === 'clips') await clipSheet(o.body as BodyId | 'skeleton');
   else throw new Error(`no sheet ${name}`);
 };
