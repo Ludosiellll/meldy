@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import indexHtml from '../../../index.html?raw';
 import themeInit from '../../../public/theme-init.js?raw';
 import HeroTop from './HeroTop';
-import { LANDING_FILM_END, LANDING_FILM_PHONE, LANDING_FILM_WIDE, LANDING_ORAL, STAND_RUN } from '../../lib/footage';
-import { FILM, HEADLINE, TILES, bind } from './copy3';
+import { LANDING_FILM_END, LANDING_FILM_PHONE, LANDING_FILM_WIDE } from '../../lib/footage';
+import { CTA, DOORS, FILM, HEADLINE, bind } from './copy3';
+import { landingGames } from './games';
 
 interface NodeFs {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -45,25 +46,34 @@ describe('the static first screen (index.html #static-hero)', () => {
     expect(themeInit).toContain("classList.add('sh-off')");
   });
 
-  it('shows the blue tile’s phone as its poster, an <img> of the video’s own size: no video, nothing moves when it comes', () => {
+  it('is light: one picture, no video, and nothing of the recordings below', () => {
     const html = staticHero();
-    expect(html).toContain(`<h3 class="h3-oral-h">${bind(TILES.oral)}</h3>`);
-    const img = html.match(/<img class="h3-oral-poster"[^>]*>/)?.[0] ?? '';
-    expect(img).toContain(`src="${LANDING_ORAL.poster}"`);
-    expect(img).toContain(`width="${LANDING_ORAL.width}"`);
-    expect(img).toContain(`height="${LANDING_ORAL.height}"`);
-    expect(img).toContain('alt=""');
-    expect(img).not.toContain('loading="lazy"');
-    // the phone is decoration (the tile's heading says what it shows), and the 48 s reel is no longer on the page
-    expect(html).toContain(`<div class="h3-oral-phone" aria-hidden="true" style="--oral-ar:${LANDING_ORAL.width} / ${LANDING_ORAL.height}"><img`);
-    // the teacher's door: the game on the projector, a poster of the video's own size too
-    const proj = html.match(/<img class="h3-proj-poster"[^>]*>/)?.[0] ?? '';
-    expect(proj).toContain(`src="${STAND_RUN.poster}"`);
-    expect(proj).toContain(`width="${STAND_RUN.width}"`);
-    expect(proj).toContain(`height="${STAND_RUN.height}"`);
-    expect(proj).not.toContain('loading="lazy"');
-    expect(html).not.toMatch(/<video|h3-reel/);
+    expect(html.match(/<img/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<video|<button/);
+    for (const { wall, phone } of landingGames()) for (const cut of [wall, phone]) expect(html).not.toContain(cut.poster);
     expect(indexHtml).not.toMatch(/reel/i);
+  });
+
+  it('names the games of games.ts in a row of plain links, the first one open, on its recording’s own colour', () => {
+    const html = staticHero();
+    const [first] = landingGames();
+    const row = html.match(/<nav class="h3-names"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    expect([...row.matchAll(/<a href="#games" data-game="([a-z]+)"( aria-current="true")?>([^<]*)<\/a>/g)].map((match) => [match[1], Boolean(match[2]), match[3]])).toEqual(
+      landingGames().map(({ id, name }) => [id, id === first.id, bind(name)]),
+    );
+    expect(html).toContain(`<div id="games" class="h3-games" data-ink="${first.ink}" style="--field:${first.edge[0]}">`);
+  });
+
+  it('has two doors, each with its own sign-up, and no menu', () => {
+    const html = staticHero();
+    for (const door of [DOORS.student, DOORS.teacher]) {
+      expect(html).toContain(`<a class="h3-door" href="${door.to}">${door.who}<svg`);
+      expect(html).toContain(`<a class="h3-link" href="${door.signUpUrl}" aria-label="${door.signUpLabel}">${door.signUp}</a>`);
+    }
+    expect(html.match(/<nav/g)).toHaveLength(1);
+    // the one filled button
+    expect(html.match(/h3-btn/g)).toHaveLength(2);
+    expect(html).toContain(`<a class="h3-btn h3-btn--blue" href="/try">${CTA.example}</a>`);
   });
 
   it('opens on the film’s first drawing at the film’s own size, the last one with reduced motion, the headline in view', async () => {
@@ -85,9 +95,9 @@ describe('the static first screen (index.html #static-hero)', () => {
     expect((await heroCss()).replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/box-shadow:(?!inset 0 0 0 1px)|filter|blur/);
   });
 
-  it('works without the app: real links to the example, the test, sign-in and sign-up', () => {
+  it('works without the app: real links to the example, the game by its code, sign-in and sign-up', () => {
     const html = staticHero();
-    for (const href of ['/try', '/k/kb0dxmwb21fb', '/login', '/register', '/register?role=student', '/register?role=teacher', '#student', '#teacher']) {
+    for (const href of ['/try', '/play', '/login', '/register?role=student', '/register?role=teacher', '#study', '#games']) {
       expect(html).toContain(`href="${href}"`);
     }
   });

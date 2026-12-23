@@ -8,7 +8,7 @@ import { STAGE_H, STAGE_W, clamp, ease, mix, seg } from '../reel/timeline';
 import { Statement, Wordmark, focusIn, slideIn } from '../film/kit';
 
 /** Under the wordmark: what Meldy is, the landing's one face (landing v3, 2026-10-20). */
-export const READY_TAG = 'Подготовка к экзамену и конструктор тестов';
+export const READY_TAG = 'Подготовка к экзамену, тесты и игры для класса';
 
 /** How long the beat is (ms): the loop wraps at its end. */
 export const READY_LENGTH = 4400;

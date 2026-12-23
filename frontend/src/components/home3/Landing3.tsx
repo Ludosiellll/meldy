@@ -1,30 +1,34 @@
 /**
- * The landing, the layout «D — Плитки» (owner, 2026-10-22): the first screen (a drawn film, the headline with its links and
- * two doors, HeroTop), then tiles of what Meldy does, each with the real screen recorded: the lecture,
- * the exam, the game in class beside two facts, then the test constructor with a small studio to touch, the end and the
- * footer. The first screen is also in index.html as plain HTML (#static-hero), so it paints before any script; this page
- * takes its place without a visible change.
+ * The landing (owner, 23.12: «на главном экране тоже это все отразить надо, плюс в целом его переделать можешь покрасивее
+ * как-то»): the first screen with the drawn film (HeroTop), the games on the projector (GamesStage), the student's part
+ * (Study), the test constructor with a small studio to touch (Builder), the end and the footer. The first screen is also
+ * in index.html as plain HTML (#static-hero), so it paints before any script; this page takes its place without a visible
+ * change.
  */
-import { startTransition, useEffect, useLayoutEffect, useState, type MouseEvent, type SyntheticEvent } from 'react';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { LANDING_ORAL, LANDING_ORAL_STEPS, STAND_RUN, footageStep } from '../../lib/footage';
 import { onThinConnection, prefetchLink } from '../../lib/prefetch';
-import Footage from '../film/Footage';
+import { usePrefersReducedMotion } from '../landing/usePrefersReducedMotion';
 import Builder from './Builder';
-import { CTA, FINAL, FOOTER, FOOTER_NOTE, FOOTER_PRIVACY, bind } from './copy3';
+import { CTA, FINAL, FOOTER_NOTE, FOOTER_PRIVACY, NAV, bind } from './copy3';
+import { landingGames, type GameId } from './games';
+import GamesStage from './GamesStage';
 import HeroFilm from './HeroFilm';
-import HeroTop, { ArrowIcon } from './HeroTop';
-import { Tiles } from './Sections';
+import HeroTop from './HeroTop';
+import kneel from './kneel.webp';
+import Study from './Study';
 import './hero3.css';
 import './home3.css';
 
-/** The width at which the page takes the phone's cuts and lays out its phone layout (hero3.css, home3.css). */
+/** The width at which the film's phone cut is taken (hero3.css has the same). */
 export const PHONE_QUERY = '(max-width: 640px)';
+/** The width at which the lecture is shown in the app's phone layout: its wide one would be too small to read. */
+export const NARROW_QUERY = '(max-width: 1180px)';
 
-/** Whether the screen is a phone's when the page opens: read once, so only one of the two cuts is ever fetched. */
-function phoneAtOpen(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
+/** Whether the screen matches when the page opens: read once, so only one of two cuts is ever fetched. */
+function atOpen(query: string): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }
 
 /** True once the window's load event has fired: no part of a video is fetched before the page's own files. */
@@ -43,17 +47,60 @@ function useWindowLoaded(): boolean {
   return loaded;
 }
 
-function FinalSection() {
+/**
+ * The header comes once the first screen has gone, and leaves when it is back: at the top the film, one button and the
+ * two doors are all there is. Out of sight it is out of the keyboard's way too (visibility in home3.css).
+ */
+function Header() {
+  const bar = useRef<HTMLElement>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const top = document.getElementById('top');
+    if (!top || typeof IntersectionObserver === 'undefined') return undefined;
+    // The line the first screen's lower edge has to cross is the header's own, two pixels below it: a press on a game's
+    // name brings the row exactly under the header, and that counts as gone.
+    const height = bar.current?.offsetHeight ?? 64;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        setPast(!entry.isIntersecting && entry.boundingClientRect.bottom <= height + 3);
+      },
+      { rootMargin: `-${height + 2}px 0px 0px 0px` },
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <section className="h3-wrap p3-final" aria-labelledby="final-h">
-      <h2 id="final-h" className="p3-final-h">
+    <header ref={bar} className={`p3-bar${past ? ' is-past' : ''}`}>
+      <a className="h3-logo" href="/" aria-label="Meldy, наверх">
+        Meldy
+      </a>
+      <nav aria-label="Главное меню">
+        {NAV.map((item) => (
+          <a key={item.id} className="h3-quiet" href={`#${item.id}`}>
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      <a className="h3-quiet p3-bar-in" href="/login">
+        {CTA.signIn}
+      </a>
+      <a className="h3-btn h3-btn--blue p3-bar-try" href="/try">
+        {CTA.example}
+      </a>
+    </header>
+  );
+}
+
+function End() {
+  return (
+    <section className="p3-end" aria-labelledby="end-h">
+      <h2 id="end-h" className="p3-h2">
         {bind(FINAL.title)}
       </h2>
-      <a className="h3-pill h3-pill--blue" href="/try">
+      <img src={kneel} alt="" width={360} height={242} loading="lazy" decoding="async" />
+      <a className="h3-btn h3-btn--blue" href="/try">
         {CTA.example}
-        <i>
-          <ArrowIcon />
-        </i>
       </a>
     </section>
   );
@@ -63,17 +110,20 @@ export default function Landing3() {
   const navigate = useNavigate();
   const { user, requestSession } = useAuth();
   const loaded = useWindowLoaded();
-  const [phone] = useState(phoneAtOpen);
+  const reduce = usePrefersReducedMotion();
+  const [phone] = useState(() => atOpen(PHONE_QUERY));
+  const [narrow] = useState(() => atOpen(NARROW_QUERY));
+  const [thin] = useState(onThinConnection);
 
   useEffect(() => {
     if (user) navigate('/dashboard');
   }, [user, navigate]);
 
-  // The first screen renders alone; the tiles below it render next, as a transition React splits into short pieces,
+  // The first screen renders alone; the parts below it render next, as a transition React splits into short pieces,
   // so building the long page never blocks a frame.
   const [rest, setRest] = useState(false);
   useEffect(() => startTransition(() => setRest(true)), []);
-  // An address with a section in it (/#builder) lands on the section once it is there.
+  // An address with a part in it (/#builder) lands on it once it is there.
   useEffect(() => {
     if (!rest || !window.location.hash) return;
     document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
@@ -88,65 +138,69 @@ export default function Landing3() {
     document.documentElement.classList.add('sh-off');
   }, []);
 
-  // The page's links are plain anchors (the static first screen has them too): inner ones go through the router.
+  const games = landingGames();
+  const [game, setGame] = useState<GameId>(games[0].id);
+  const open = games.find(({ id }) => id === game) ?? games[0];
+
+  // The page's links are plain anchors (the static first screen has them too): inner ones go through the router, the ones
+  // to a part of this page glide to it.
   const follow = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest('a');
     const href = link?.getAttribute('href');
-    if (!link || !href || !href.startsWith('/') || href.startsWith('//') || link.target) return;
+    if (!link || !href || link.target) return;
+    const behavior = reduce ? 'auto' : 'smooth';
+    if (href.startsWith('#')) {
+      const part = document.getElementById(href.slice(1));
+      if (!part) return;
+      event.preventDefault();
+      // A game's name pressed with the recording already in view opens the game and moves nothing.
+      const at = part.getBoundingClientRect().top;
+      if (link.dataset.game && at >= 0 && at < window.innerHeight * 0.3) return;
+      part.scrollIntoView({ behavior });
+      window.history.replaceState(window.history.state, '', href);
+      return;
+    }
+    if (!href.startsWith('/') || href.startsWith('//')) return;
     event.preventDefault();
-    if (href === '/') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (href === '/') window.scrollTo({ top: 0, behavior });
     else navigate(href);
   };
 
-  // A screen a link leads to is fetched when the visitor points at, touches or focuses the link (nothing at idle).
+  // What a link leads to is fetched when the visitor points at, touches or focuses it (nothing at idle): a screen's file,
+  // a game's two first frames.
   const intent = (event: SyntheticEvent<HTMLDivElement>) => {
-    const href = (event.target as Element).closest?.('a')?.getAttribute('href');
+    const link = (event.target as Element).closest?.('a');
+    const href = link?.getAttribute('href');
     if (href?.startsWith('/') && !href.startsWith('//')) prefetchLink(href);
+    const next = loaded && games.find(({ id }) => id === link?.dataset.game);
+    if (next && next.id !== game) for (const cut of [next.wall, next.phone]) new Image().src = cut.poster;
   };
 
   // The film goes over its first drawing, once; on a thin connection its last drawing and a button stand instead.
-  const [thin] = useState(onThinConnection);
-  const film = loaded ? <HeroFilm phone={phone} thin={thin} /> : null;
-
-  // The phone's video goes over the static poster after the window's load event (its own poster is the same file,
-  // already there, and the video fades in over it once it plays).
-  // The blue tile's steps follow the phone: the one whose part of the video plays is lit (LANDING_ORAL_STEPS).
-  const [oralVideo, setOralVideo] = useState<HTMLVideoElement | null>(null);
-  const [oralStep, setOralStep] = useState(0);
-  useEffect(() => {
-    if (!oralVideo) return undefined;
-    const tick = () => setOralStep(footageStep(LANDING_ORAL_STEPS, oralVideo.currentTime));
-    oralVideo.addEventListener('timeupdate', tick);
-    tick();
-    return () => oralVideo.removeEventListener('timeupdate', tick);
-  }, [oralVideo]);
-  const oral = loaded ? <Footage ref={setOralVideo} footage={LANDING_ORAL} fit="cover" background="transparent" /> : null;
-  // The teacher's door: the recorded game over its poster, the same way.
-  const game = loaded ? <Footage footage={STAND_RUN} fit="cover" /> : null;
+  const [floor, setFloor] = useState<'start' | 'end' | undefined>(thin ? 'end' : undefined);
+  const onFloor = useCallback((next: 'start' | 'end') => setFloor(next), []);
+  const film = loaded ? <HeroFilm phone={phone} thin={thin} onFloor={onFloor} /> : null;
+  // Before the load event, and on a thin connection, the study's recordings are their first frames; reduced motion is
+  // the player's own rule (undefined).
+  const still = !loaded || thin || undefined;
 
   return (
     <div className="h3" onClick={follow} onPointerOver={intent} onTouchStart={intent} onFocus={intent}>
-      <HeroTop film={film} filmEnd={thin} oral={oral} game={game} step={oralStep}>
+      {rest ? <Header /> : null}
+      <HeroTop film={film} filmEnd={thin} floor={floor} game={open.id} onGame={setGame} stage={rest ? <GamesStage games={games} open={open} still={!loaded} thin={thin} /> : null}>
         {rest ? (
           <>
-            <Tiles phone={phone} still={!loaded} />
+            <Study narrow={narrow} still={still} />
             <Builder />
-            <FinalSection />
+            <End />
           </>
         ) : null}
       </HeroTop>
       {rest ? (
-        <footer className="h3-wrap p3-foot">
-          <a className="h3-logo" href="/" aria-label="Meldy, наверх">
-            Meldy
-          </a>
-          <span>{FOOTER}</span>
-          <p className="p3-foot-note">
-            {FOOTER_NOTE}{' '}
-            <a className="p3-foot-link" href="/privacy">
-              {FOOTER_PRIVACY}
-            </a>
+        <footer className="p3-foot">
+          <p>
+            {bind(FOOTER_NOTE)} <a href="/privacy">{FOOTER_PRIVACY}</a>
           </p>
         </footer>
       ) : null}

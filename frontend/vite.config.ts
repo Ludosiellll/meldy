@@ -50,9 +50,9 @@ export default defineConfig({
       // and come first, so a platform that picks by size takes them; the SVGs stay (manifest icons are
       // precached).
       manifest: {
-        name: 'Meldy — подготовка к экзамену и конструктор тестов',
+        name: 'Meldy — подготовка к экзамену, тесты и игры для класса',
         short_name: 'Meldy',
-        description: 'Meldy сделает из лекции конспект и самопроверку. Вопросы к экзамену разложит по дням. Свой тест вы соберёте сами и отправите по ссылке.',
+        description: 'Meldy сделает из лекции конспект и карточки. Вопросы к экзамену разложит по дням. По своему тесту можно провести игру в классе.',
         lang: 'ru',
         theme_color: '#f3f3f0',
         background_color: '#f3f3f0',

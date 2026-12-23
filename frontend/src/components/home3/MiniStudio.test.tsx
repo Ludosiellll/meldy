@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import MiniStudio, { TestQr } from './MiniStudio';
+import MiniStudio from './MiniStudio';
 import { BUILDER_SECTION, EXAMPLE } from './copy3';
 
 afterEach(() => {
@@ -187,11 +187,9 @@ describe('the small studio on the landing', () => {
     expect(at(8)).toEqual([false, true]);
   });
 
-  it('names its participant’s view as the phone’s lead above it does', () => {
+  it('names its participant’s view with the page’s word for it', () => {
     render(<MiniStudio />);
     expect(screen.getByRole('button', { name: BUILDER_SECTION.takeTab })).toBeInTheDocument();
-    expect(BUILDER_SECTION.tryTextPhone).toContain(`«${BUILDER_SECTION.takeTab}»`);
-    expect(BUILDER_SECTION.tryTextPhone).not.toMatch(/справа/i);
   });
 
   it('on a phone gives the participant’s view the page’s place (its rule outweighs the wider screens’ grid area)', async () => {
@@ -202,10 +200,5 @@ describe('the small studio on the landing', () => {
     expect(css.slice(phone, css.indexOf('}', phone))).toMatch(/grid-row: 2 \/ 4;\s*grid-column: 1;/);
     // the wider screens' rule is plainer (one class) and comes later: the phone's needs the weight of two
     expect(css.indexOf('.ms-take {\n  grid-area: take;')).toBeGreaterThan(phone);
-  });
-
-  it('draws the QR code of the example test’s link', () => {
-    const { container } = render(<TestQr />);
-    expect(container.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
   });
 });

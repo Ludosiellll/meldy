@@ -75,14 +75,85 @@ export const STAND_RUN_PHONE: Footage = {
 };
 
 /*
- * The landing's tiles (components/home3, the layout «D — Плитки», owner 22.10): screen recordings of the app made for
- * the landing (x264 High 4.1, 30 fps, no sound; the posters are frames chosen from them). A wide cut for a computer,
- * a 4:5 cut for a phone (680 × 850); a page fetches one of the two. Each cut is made by
+ * The landing's recordings (components/home3; owner, 23.12: the games on the main page): the app's own screens, 25 fps,
+ * no sound, each starting on a frame that explains it, for that frame is its poster too. Each cut is made by
  * `node scripts/footage-parts.mjs <in.mp4> <poster> <name>`, which prints the definition pasted here.
+ *
+ * A game is two cuts of the same milliseconds of one game: the projector (1280 × 720, `/stand` or the host's screen) and
+ * the phone of one player in it (400 × 866). The page keeps them in step (lib/footageSync).
  */
 
 /**
- * «Ответ вслух, как на экзамене»: the phone of the landing's first screen. 600 × 1298, 16.16 s, 383 KB in 5 parts.
+ * «Встань на ответ» on the projector: 30 players, the ringing alarm clock, «Какая планета ближе всего к Солнцу?», the
+ * floor under the wrong answers falls, «Устояли 18 из 30». 850 KB in 10 parts.
+ */
+export const LANDING_STAND: Footage = {
+  ...files('landing-stand', '4d5d79989d', 10),
+  width: 1280,
+  height: 720,
+  duration: 10.72,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#1a1b41',
+};
+
+/** The same game on the phone of one player: «Вы на ответе Меркурий», then «Верно». 339 KB in 4 parts. */
+export const LANDING_STAND_PHONE: Footage = {
+  ...files('landing-stand-phone', '1b7b77892b', 4),
+  width: 400,
+  height: 866,
+  duration: 10.72,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: '#1a1b41',
+};
+
+/**
+ * «Убеги от Дедлайна» on the projector: 24 players, two hunters, «Какой город столица Австралии?», «Устояли 15 из 24».
+ * 813 KB in 9 parts.
+ */
+export const LANDING_CHASE: Footage = {
+  ...files('landing-chase', '3f22e4adf5', 9),
+  width: 1280,
+  height: 720,
+  duration: 10.88,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#1a1b41',
+};
+
+/** The same chase on the phone of a player who is caught once and still stands on the right answer. 433 KB in 5 parts. */
+export const LANDING_CHASE_PHONE: Footage = {
+  ...files('landing-chase-phone', '84319a051a', 5),
+  width: 400,
+  height: 866,
+  duration: 10.88,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: '#1a1b41',
+};
+
+/**
+ * «Битва с монстром» on the projector: 24 players answer «Кто написал „Капитанскую дочку“?», the hits land, «Верно
+ * 20 из 24». 562 KB in 7 parts.
+ */
+export const LANDING_BATTLE: Footage = {
+  ...files('landing-battle', 'c16be8987b', 7),
+  width: 1280,
+  height: 720,
+  duration: 7.52,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#1a1b41',
+};
+
+/** The same question on a player's phone: the four answers, «Ответ принят», «Верно». 68 KB in one part. */
+export const LANDING_BATTLE_PHONE: Footage = {
+  ...files('landing-battle-phone', '2072089c5b', 1),
+  width: 400,
+  height: 866,
+  duration: 7.52,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: '#f1f2ed',
+};
+
+/**
+ * An answer aloud on a phone, the landing's oral exam. 600 × 1298, 16.16 s, 383 KB in 5 parts.
  * Re-cut 19.11 (the owner: «мне нравится концепция экрана телефона, но что-то тут не так» — the cut that stood here
  * showed one moment of an answer, the lower third of its screen empty): the whole phone screen of the take the deck's
  * slide 10 is cut from, in four steps (deck/cf11/motion/landing-oral.html).
@@ -98,8 +169,8 @@ export const LANDING_ORAL: Footage = {
 
 /**
  * The second at which each step of LANDING_ORAL begins (the answer aloud; the key points heard; the examiner's
- * question; the result): the first screen lights the step that plays (home3/HeroTop, copy3 TILES.oralSteps). Printed
- * by the film's page as window.__film.steps.
+ * question; the result): the page lights the step that plays (home3/Study, copy3 STUDY.oral.steps). Printed by the
+ * film's page as window.__film.steps.
  */
 export const LANDING_ORAL_STEPS: readonly number[] = [0, 2.27, 6.37, 9.63];
 
@@ -111,57 +182,40 @@ export function footageStep(starts: readonly number[], t: number): number {
 }
 
 /**
- * «Лекция → конспект, карточки, самопроверка» on a computer. 1280 × 800, 19.88 s, 804 KB in 9 parts.
- * Re-cut 19.11 (the owner: «там все резко и ничего не понятно» — a whole page shrunk into the tile, seven hard cuts in
- * fifteen seconds): four numbered steps, the camera close enough for the words to read at the tile's size, one step
- * dissolving into the next. Made in deck/cf11/motion (landing-lecture.html, landing-film.js) from the take of today's
- * app the deck's films are cut from.
+ * «Конспект и карточки» on a computer: the finished lecture of the public example (/try/lecture), «Ключевые тезисы», then
+ * the cards, one of them opened. Result only, no upload form (the judge of 23.12); the last second returns to the start.
+ * 1216 × 884, 374 KB in 5 parts.
  */
 export const LANDING_LECTURE_WIDE: Footage = {
-  ...files('landing-lecture-wide', 'f0e4944a17', 9),
-  width: 1280,
-  height: 800,
-  duration: 19.88,
-  type: 'video/mp4; codecs="avc1.640029"',
-  backdrop: '#f1f2ed',
+  ...files('landing-lecture-wide', 'a39fffc62e', 5),
+  width: 1216,
+  height: 884,
+  duration: 10.8,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#f2f2ef',
 };
 
-/**
- * The lecture on a phone. 680 × 850, 13.04 s, 458 KB in 5 parts. Re-cut 19.11 from the phone cut that stood here (nine
- * screens in fourteen seconds): four of its screens, each numbered, named and held long enough to read
- * (deck/cf11/motion/landing-lecture-phone.html).
- */
+/** The same lecture in the app's phone layout, for a narrow screen. 780 × 900, 314 KB in 4 parts. */
 export const LANDING_LECTURE_PHONE: Footage = {
-  ...files('landing-lecture-phone', '6ea92a2940', 5),
-  width: 680,
-  height: 850,
-  duration: 13.04,
-  type: 'video/mp4; codecs="avc1.640029"',
-  backdrop: '#f1f2ed',
+  ...files('landing-lecture-phone', '4a32282ea0', 4),
+  width: 780,
+  height: 900,
+  duration: 11.6,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#f2f2ef',
 };
 
 /**
- * «Вопросы кафедры → план по дням» on a computer. 1000 × 940, 14.2 s, 341 KB in 4 parts. Re-cut 19.11 with the lecture's
- * clip (deck/cf11/motion/landing-exam.html): its tile is the narrow one of the row, so the clip is nearly square and
- * the camera stays closer still.
+ * «План по дням»: the plan of a demo exam as the app's planner makes it, then the day it gives («Сегодня 86 вопросов»),
+ * then the plan again. One cut for a computer and a phone, so both show the same plan. 780 × 920, 196 KB in 3 parts.
  */
-export const LANDING_EXAM_WIDE: Footage = {
-  ...files('landing-exam-wide', '066a502f2c', 4),
-  width: 1000,
-  height: 940,
-  duration: 14.2,
-  type: 'video/mp4; codecs="avc1.640029"',
-  backdrop: '#f1f2ed',
-};
-
-/** The exam on a phone. 680 × 850, 12.36 s, 370 KB in 4 parts. Re-cut 19.11 as the lecture's (landing-exam-phone.html). */
-export const LANDING_EXAM_PHONE: Footage = {
-  ...files('landing-exam-phone', '65ab9ca29c', 4),
-  width: 680,
-  height: 850,
-  duration: 12.36,
-  type: 'video/mp4; codecs="avc1.640029"',
-  backdrop: '#f1f2ed',
+export const LANDING_PLAN: Footage = {
+  ...files('landing-plan', '5600b01a7d', 3),
+  width: 780,
+  height: 920,
+  duration: 9.2,
+  type: 'video/mp4; codecs="avc1.640032"',
+  backdrop: '#ffffff',
 };
 
 /**
@@ -197,11 +251,16 @@ export const LANDING_FILM_END = `${DIR}landing-film-end-99a5fd61da-poster.webp`;
 export const ALL_FOOTAGE: readonly Footage[] = [
   STAND_RUN,
   STAND_RUN_PHONE,
+  LANDING_STAND,
+  LANDING_STAND_PHONE,
+  LANDING_CHASE,
+  LANDING_CHASE_PHONE,
+  LANDING_BATTLE,
+  LANDING_BATTLE_PHONE,
   LANDING_ORAL,
   LANDING_LECTURE_WIDE,
   LANDING_LECTURE_PHONE,
-  LANDING_EXAM_WIDE,
-  LANDING_EXAM_PHONE,
+  LANDING_PLAN,
   LANDING_FILM_WIDE,
   LANDING_FILM_PHONE,
 ];

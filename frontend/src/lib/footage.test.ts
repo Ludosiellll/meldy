@@ -5,11 +5,16 @@ import {
   LANDING_FILM_END,
   LANDING_FILM_PHONE,
   LANDING_FILM_WIDE,
-  LANDING_EXAM_PHONE,
-  LANDING_EXAM_WIDE,
+  LANDING_BATTLE,
+  LANDING_BATTLE_PHONE,
+  LANDING_CHASE,
+  LANDING_CHASE_PHONE,
   LANDING_LECTURE_PHONE,
   LANDING_LECTURE_WIDE,
   LANDING_ORAL,
+  LANDING_PLAN,
+  LANDING_STAND,
+  LANDING_STAND_PHONE,
   STAND_RUN,
   STAND_RUN_PHONE,
   canPlayFootage,
@@ -90,7 +95,7 @@ describe('STAND_RUN, the class running to the answers on the projector', () => {
   it('is on disk: joined, the parts are the video the hash names, each under the Space’s 100 KB', async () => {
     const fs = (await import(/* @vite-ignore */ NODE_FS)) as NodeFs;
     const files = fs.readdirSync(`${PUBLIC}/game/footage`).sort();
-    // Only the cuts in use are shipped: the game's two, the landing's five, the drawn film's two and its last drawing.
+    // Only the cuts in use are shipped (every footage is in ALL_FOOTAGE), and the drawn film's last drawing.
     const used = new Set([...ALL_FOOTAGE.flatMap((cut) => [...cut.parts, cut.poster]), LANDING_FILM_END].map((name) => name.split('/').pop()));
     expect(files).toEqual([...used].sort());
     await expectOnDisk(STAND_RUN, '46f8c5a7ae');
@@ -137,14 +142,19 @@ describe('STAND_RUN_PHONE, the same game on a student’s phone', () => {
   });
 });
 
-describe('the landing’s tiles (layout «D — Плитки», owner 22.10)', () => {
-  const NAMED: Array<[string, Footage]> = [
+describe('the landing’s recordings (owner, 23.12)', () => {
+  const GAMES: Array<[string, Footage, Footage]> = [
+    ['landing-stand', LANDING_STAND, LANDING_STAND_PHONE],
+    ['landing-chase', LANDING_CHASE, LANDING_CHASE_PHONE],
+    ['landing-battle', LANDING_BATTLE, LANDING_BATTLE_PHONE],
+  ];
+  const STUDY: Array<[string, Footage]> = [
     ['landing-oral', LANDING_ORAL],
+    ['landing-plan', LANDING_PLAN],
     ['landing-lecture-wide', LANDING_LECTURE_WIDE],
     ['landing-lecture-phone', LANDING_LECTURE_PHONE],
-    ['landing-exam-wide', LANDING_EXAM_WIDE],
-    ['landing-exam-phone', LANDING_EXAM_PHONE],
   ];
+  const NAMED: Array<[string, Footage]> = [...GAMES.flatMap(([name, wall, phone]): Array<[string, Footage]> => [[name, wall], [`${name}-phone`, phone]]), ...STUDY];
   const hashOf = (cut: Footage) => /-([0-9a-f]{10})-poster\.webp$/.exec(cut.poster)![1];
 
   it('are served by nginx as the game’s footage, every name with its video’s hash', () => {
@@ -163,24 +173,24 @@ describe('the landing’s tiles (layout «D — Плитки», owner 22.10)', (
     const size = new Map<Footage, number>();
     for (const [, cut] of NAMED) size.set(cut, await expectOnDisk(cut, hashOf(cut)));
     const sum = (cuts: Footage[]) => cuts.reduce((total, cut) => total + size.get(cut)!, 0);
-    // The five cuts are 2 434 277 bytes; a visitor fetches three of them, near the window and after the page's load.
-    expect(sum(NAMED.map(([, cut]) => cut))).toBeLessThan(2.4 * 1024 * 1024);
-    expect(sum([LANDING_ORAL, LANDING_LECTURE_WIDE, LANDING_EXAM_WIDE])).toBeLessThan(1.55 * 1024 * 1024);
-    expect(sum([LANDING_ORAL, LANDING_LECTURE_PHONE, LANDING_EXAM_PHONE])).toBeLessThan(1.3 * 1024 * 1024);
+    // Only the open game's two videos exist on the page: a game costs what the visitor asked to see.
+    for (const [name, wall, phone] of GAMES) expect(sum([wall, phone]), name).toBeLessThan(1.4 * 1024 * 1024);
+    // The student's part: three videos, one of the lecture's two cuts.
+    expect(sum([LANDING_ORAL, LANDING_PLAN, LANDING_LECTURE_WIDE])).toBeLessThan(1.4 * 1024 * 1024);
+    expect(sum([LANDING_ORAL, LANDING_PLAN, LANDING_LECTURE_PHONE])).toBeLessThan(1.3 * 1024 * 1024);
   });
 
-  it('give a phone its own 4:5 cut and a computer a wide one; the oral answer is a phone’s screen', () => {
-    for (const [phone, wide] of [
-      [LANDING_LECTURE_PHONE, LANDING_LECTURE_WIDE],
-      [LANDING_EXAM_PHONE, LANDING_EXAM_WIDE],
-    ]) {
-      expect(phone).not.toBe(wide);
-      expect(phone.width / phone.height).toBeCloseTo(4 / 5, 3);
-      // a computer's cut is never the tall one (the phone's): wide for the lecture's broad tile, nearly square for the
-      // exam's narrow one (re-cut 19.11, so the two frames of the row come out the same height)
-      expect(wide.width / wide.height).toBeGreaterThan(1);
+  it('show a game as two recordings of the same milliseconds: the projector 16:9, the phone portrait', () => {
+    for (const [name, wall, phone] of GAMES) {
+      expect(wall.width / wall.height, name).toBeCloseTo(16 / 9, 2);
+      expect(phone.height / phone.width, name).toBeGreaterThan(2);
+      expect(phone.duration, name).toBe(wall.duration);
     }
-    expect(LANDING_LECTURE_WIDE.width / LANDING_LECTURE_WIDE.height).toBeGreaterThan(1.5);
+  });
+
+  it('give a narrow screen the app’s phone layout of the lecture; the oral answer is a phone’s screen', () => {
+    expect(LANDING_LECTURE_WIDE.width).toBeGreaterThan(LANDING_LECTURE_WIDE.height);
+    expect(LANDING_LECTURE_PHONE.height).toBeGreaterThan(LANDING_LECTURE_PHONE.width);
     expect(LANDING_ORAL.height / LANDING_ORAL.width).toBeGreaterThan(2);
   });
 });
@@ -270,7 +280,7 @@ describe('footageStep: the step of a clip that plays at a second', () => {
     expect(footageStep([0, 2, 6], 1.99)).toBe(0);
     expect(footageStep([0, 2, 6], 2)).toBe(1);
     expect(footageStep([0, 2, 6], 99)).toBe(2);
-    // the first screen's phone: four steps, in order, all inside the clip
+    // the student's phone: four steps, in order, all inside the clip
     expect(LANDING_ORAL_STEPS).toHaveLength(4);
     expect([...LANDING_ORAL_STEPS]).toEqual([...LANDING_ORAL_STEPS].sort((a, b) => a - b));
     expect(LANDING_ORAL_STEPS[0]).toBe(0);
