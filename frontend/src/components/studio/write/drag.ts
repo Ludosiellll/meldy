@@ -31,12 +31,17 @@ function follow(event: PointerEvent, hears: { start: () => void; move: (x: numbe
       on = true;
       document.body.classList.add('kw-dragging');
       // The press began on a number: what was chosen on the way is not a choice of text, and the click after it is none.
-      window.addEventListener('click', (click) => { click.stopPropagation(); click.preventDefault(); }, { capture: true, once: true });
+      // That click comes before any timer, or not at all: the next one is a press again.
+      window.addEventListener('click', swallow, true);
+      window.addEventListener('pointerup', () => { window.setTimeout(hear); }, { once: true });
+      window.addEventListener('pointercancel', hear, { once: true });
       hears.start();
     }
     now.preventDefault();
     hears.move(now.clientX, now.clientY);
   };
+  const swallow = (click: MouseEvent) => { click.stopPropagation(); click.preventDefault(); };
+  const hear = () => window.removeEventListener('click', swallow, true);
   const drop = () => stop(true);
   const cancel = () => stop(false);
   const escape = (key: KeyboardEvent) => { if (key.key === 'Escape' && on) { key.stopPropagation(); key.preventDefault(); stop(false); } };

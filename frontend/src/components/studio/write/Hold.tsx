@@ -9,20 +9,21 @@ import { bringIn } from './view';
 
 /**
  * What waits under a question: a yes for a new right answer, the reason why something stays as it was, or another tab's
- * words. It stands in the question itself, so the answer is read beside what it is about.
+ * words. It stands in the question itself, so the answer is read beside what it is about. `rest`: under a question left
+ * already, whose words came back: it is read there when the person looks, and takes neither the sheet nor the caret.
  */
-export const Hold = memo(function Hold({ id, hold, kind, n }: { id: string; hold: SheetHold; kind: QuestionType; n: number }) {
+export const Hold = memo(function Hold({ id, hold, kind, n, rest = false }: { id: string; hold: SheetHold; kind: QuestionType; n: number; rest?: boolean }) {
   const { data, place, words, exam, acts } = useRoom();
   const box = useRef<HTMLDivElement>(null);
   const flash = useSheet(place, (state) => state.flash);
   // In sight with the question it is about, where both fit.
-  useLayoutEffect(() => { const block = box.current?.closest('[data-id]'); if (block) bringIn(block, box.current, false); }, [hold, flash]);
+  useLayoutEffect(() => { const block = box.current?.closest('[data-id]'); if (block && !rest) bringIn(block, box.current, false); }, [hold, flash, rest]);
 
   // Pressed by the keyboard, a button goes away with the focus in it: the focus returns to the question.
   const end = (act: () => void) => () => {
     const inside = box.current?.contains(document.activeElement);
     acts.maybeGone(id, act);
-    if (inside && acts.indexOf(id) >= 0) place.open(id);
+    if (inside && !rest && acts.indexOf(id) >= 0) place.open(id);
   };
   if (hold.status === 'changed') {
     const { theirs } = hold;

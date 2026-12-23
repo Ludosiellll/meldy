@@ -33,7 +33,7 @@ export const PageQuestion = memo(function PageQuestion({ id, n, open, first, las
   return (
     <>
       <NumberBox id={id} n={n} open={open} />
-      {open ? <Written question={question} n={n} first={first} last={last} /> : <Printed question={question} />}
+      {open ? <Written question={question} n={n} first={first} last={last} /> : <Printed question={question} n={n} />}
     </>
   );
 });
@@ -60,7 +60,7 @@ function stemWords(draft: SheetDraft, hint: string): ReactNode {
   ));
 }
 
-function Printed({ question }: { question: SheetQuestion }) {
+function Printed({ question, n }: { question: SheetQuestion; n: number }) {
   const { words, exam } = useRoom();
   const { question: q, foot } = words;
   const { draft, lack, hold, percent } = question;
@@ -78,6 +78,7 @@ function Printed({ question }: { question: SheetQuestion }) {
       <PictureOnWay kind="stem" id={question.id} />
       {printedAnswer(question, words)}
       {draft.explanation.trim() ? <p className="kw-why" data-to="why"><span>{foot.whyLabel} </span><QText text={draft.explanation} /></p> : null}
+      {hold?.status === 'closed' ? <Hold id={question.id} hold={hold} kind={question.kind} n={n} rest /> : null}
     </div>
   );
 }

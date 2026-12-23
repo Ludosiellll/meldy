@@ -46,6 +46,7 @@ export function pressSheet(event: MouseEvent, room: Room): void {
     if (question && !target.closest(`${CONTROLS}, [data-hold]`)) place.open(id, 'stem');
     return;
   }
+  if (target.closest('[data-keep]')) return;
   if (target.closest(`[data-drag], ${CONTROLS}`)) { if (!target.closest('a')) place.open(id); return; }
   if (String(window.getSelection())) return;
   const words = target.closest<HTMLElement>('[data-to]');

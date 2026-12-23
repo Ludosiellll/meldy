@@ -8,6 +8,8 @@ import { createPlace } from '../frame/place';
 import { createFakePictures } from '../testkit/fakePictures';
 import { createFakeSheet, type SheetExample } from '../testkit/fakeSheet';
 import { sheetWords } from '../copySheet';
+import { dragLine } from './drag';
+import type { Room } from './room';
 import { EXAMPLES, example, question } from '../testkit/examples';
 import Page from './Page';
 
@@ -314,6 +316,18 @@ describe('a question people have met', () => {
     fireEvent.click(s.node('q2').querySelector('[data-drop="1"]')!);
     expect(s.draft('q2').options).toHaveLength(3);
   });
+  it('words wiped from such an option come back when the question is left, and it is said there why', () => {
+    const s = stand(EXAMPLES.answered());
+    s.open('q2', 'opt:3');
+    s.type('opt:3', '');
+    act(() => s.place.open(null));
+    expect(s.draft('q2').options[3].text).toBe('(не)доумевать');
+    const why = s.node('q2').querySelector<HTMLElement>('[data-hold="closed"]')!;
+    expect(plain(why)).toContain('выбрали 2 ученика');
+    fireEvent.click(why.querySelector('[data-ok]')!);
+    // It stays at rest: the person is elsewhere already.
+    expect([s.node('q2').querySelector('[data-hold]'), s.place.get().open]).toEqual([null, null]);
+  });
 });
 
 describe('the other parts of the page', () => {
@@ -434,5 +448,36 @@ describe('back from another tab', () => {
     act(() => s.place.tab('write'));
     render(<Page data={s.data} place={s.place} tools={s.tools} pictures={createFakePictures(s.data, 0)} size={sheetSize(1366)} />);
     expect(s.place.get().open).toBe('q2');
+  });
+});
+
+describe('after a drag', () => {
+  const pointer = (type: string, y: number) => window.dispatchEvent(new MouseEvent(type, { clientX: 0, clientY: y }));
+  const press = () => {
+    let heard = false;
+    document.body.addEventListener('click', () => { heard = true; }, { once: true });
+    document.body.click();
+    return heard;
+  };
+  it('its own click is none, and the next press is a press again, even when no click came', () => {
+    vi.useFakeTimers();
+    const acts = { moveItem: vi.fn() };
+    const start = () => dragLine({ clientX: 0, clientY: 0, target: document.body } as never, 'q1', 0, { acts } as unknown as Room);
+    start();
+    pointer('pointermove', 40);
+    pointer('pointerup', 40);
+    expect(press()).toBe(false);
+    vi.runAllTimers();
+    expect(press()).toBe(true);
+    start();
+    pointer('pointermove', 40);
+    pointer('pointerup', 40);
+    vi.runAllTimers();
+    expect(press()).toBe(true);
+    // A press that never moved is no drag at all.
+    start();
+    pointer('pointerup', 0);
+    expect(press()).toBe(true);
+    vi.useRealTimers();
   });
 });
