@@ -4,6 +4,51 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-23 — Release 61.5: the test constructor stops losing work (from the commit of this entry)
+
+- **Why**: the owner, 23.12: «может и конструктор стоит как-то переделать по-удобнее и понятнее?». Before the new
+  constructor, the faults that hurt people today. No new screens, no migration.
+- **What**:
+  - Saving a question in the studio saves all of it: a number's tolerance and unit used to stay «не сохранён» until the
+    page was loaded again. «Вопросы и ключи» shows the saved tolerance, unit and partial points at once, too.
+  - A copy, and a question brought back with «Отменить», is whole for all nine kinds: a number, a matching and a text
+    with gaps used to lose their answers; partial points, pictures, the explanation, the code mark and the kept order
+    go along too.
+  - One answer the server refuses no longer holds back the pupil's others. When the author changes or deletes a question
+    during the test, the rest are saved, and the pupil reads which answer was not taken and what to do; about a changed
+    question they read it before «Завершить» ends the attempt. Before, one such answer held back all the others in
+    silence, and «Завершить» lost them. An emoji cut in half at the end of a long answer did the same; it does no more.
+  - Typing is not lost: on a computer a question just added has the cursor in its text with the sample words selected (a
+    touch screen is not given a keyboard), and Ctrl+Z before anything is typed takes the question back. A letter typed on
+    a chosen question goes into its text. Space and Backspace there do nothing: Backspace used to ask about deleting, and
+    the next Space said yes. Delete asks as before, but the dialog opens on «Оставить», Escape closes it, and on a phone
+    it is seen above the bottom bar.
+  - The sample words of a new question («ответ», «0», «Вариант 1») are not an answer: the check says what to write, the
+    answer's field opens empty, «Отправить по ссылке» stays off while no question has a real one. A «0» the author typed
+    is an answer as any other. Questions made earlier stay as they are.
+  - The tour says where a heading and where a question is written. Its card steps aside from the block being made; on a
+    phone it waits until the block is let go.
+  - The settings start at their top for each question chosen. Saving one question draws one question, not all of them.
+  - The pupil's page already understands the reply of the next migration (`skipped`: the answers left out, by name) and
+    says the same words then. The server of today does not send it.
+- **Known limits**, all older than this release:
+  - The author turns a question with options into a short answer, or back, while a pupil writes: the server takes the
+    next answer to it for an empty one, removes the saved one and says it is saved, so the pupil reads «Сохранено» and no
+    note. 20261223120000_constructor_drafts closes this.
+  - The author moves the options of a question pupils have answered or have open: an answer stays with the place in the
+    list, not with the words, and nobody is told. The same migration closes this.
+  - A question left with its sample answer still goes into a test once another question has a real one, and is graded by
+    the sample; the check names it.
+- **Checks**: each fault has a test that failed before its fix; the phone's dialog under the bottom bar was looked at in
+  Chrome instead. A second reader tried to break the change and found six faults, one of which would have brought the
+  first fault back for a new number, short answer and text with gaps; five are fixed here, the sixth is the first of the
+  known limits. On the released code: the full Vitest run (7738: 7734 passed, 3 skipped, one of the Telegram page failed
+  on the loaded machine because it read the address before the page had moved; it waits now and passes), the type check,
+  the production build, the size check
+  of the Space's files. In Chrome with a made-up server: the studio at 1366 × 768, 1532 × 734, 1920 × 1080 and
+  390 × 844, the tour and the pupil's note in both themes, before the last fixes; after them Ctrl+Z on a new question
+  (1366 and 1532), a number saved for the first time (1366), the pupil's note (1366 and 390). Not checked: a real phone.
+
 ## 2026-12-23 — Release 61.4: the landing film as a solid silhouette (from the commit of this entry)
 
 - **Why**: the owner, 23.12, about the film: «бросок ужасный», «мне в целом лицо это не нравится, сам стиль он видно
