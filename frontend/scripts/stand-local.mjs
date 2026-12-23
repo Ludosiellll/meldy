@@ -21,7 +21,9 @@
  * It starts backend/scripts/live_stand_local.py (the room with the database in memory and the bots; MELDY_PY names
  * the Python with the backend's packages), then Vite with VITE_SUPABASE_URL pointing at it and /api proxied with
  * WebSockets, and opens /live/<game> with the host token in sessionStorage. Options: BOTS=30, QUESTIONS=4, TIME=15,
- * BOSS=clock|skeleton, PORT=8000. Playwright: the project's own package if installed, else one on NODE_PATH.
+ * BOSS=clock|skeleton, PORT=8000, KIND (stand, chase, track, snow, or mix: all four in turn; without it the release's
+ * kinds), RIGHT=some|all|none (who answers right), OPTIONS=4,3,6 (how many answers each question has). Playwright: the
+ * project's own package if installed, else one on NODE_PATH.
  * Headless WebGL runs on SwiftShader (a GPU emulated on the CPU): its frame rate says nothing about a real GPU.
  */
 import { spawn } from 'node:child_process';
@@ -30,6 +32,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { allWorlds, kindArgs, newWorlds, recordedWorlds } from './live-worlds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -63,6 +66,9 @@ function startRoom() {
     '--questions', env('QUESTIONS', '4'),
     '--time', env('TIME', '15'),
     '--boss', env('BOSS', 'clock'),
+    '--right', env('RIGHT', 'some'),
+    '--options', env('OPTIONS', ''),
+    ...kindArgs(),
   ];
   const child = spawn(py, args, { stdio: ['ignore', 'pipe', 'inherit'] });
   return new Promise((ok, fail) => {
@@ -76,7 +82,7 @@ function startRoom() {
   });
 }
 
-async function startVite() {
+async function startVite(worlds) {
   process.env.VITE_SUPABASE_URL = `http://127.0.0.1:${PORT}`;
   const { createServer } = await import('vite');
   const server = await createServer({
@@ -85,6 +91,7 @@ async function startVite() {
     // its own bundle cache: node_modules may be shared with other checkouts' dev servers
     cacheDir: env('VITE_CACHE', join(tmpdir(), 'meldy-stand-vite')),
     logLevel: 'error',
+    plugins: [allWorlds(worlds)],
     server: {
       host: '127.0.0.1',
       port: 3000,
@@ -318,7 +325,7 @@ function keyFrames(rec) {
 async function replay(recPath, dir, W, H) {
   const rec = JSON.parse(readFileSync(recPath, 'utf8'));
   process.env.VITE_SUPABASE_URL = 'http://127.0.0.1:8999';
-  const { server, base } = await startVite();
+  const { server, base } = await startVite(recordedWorlds(rec));
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ args: ARGS, headless: !MESA });
   const fps = Number(env('FPS', 25));
@@ -423,7 +430,7 @@ async function main() {
     return;
   }
   const room = await startRoom();
-  const { server, base } = await startVite();
+  const { server, base } = await startVite(newWorlds());
   console.log(`room ${room.url}\npage ${base}/live/${room.game}\nhost token ${room.host_token}`);
   const stop = async () => {
     room.child.kill('SIGTERM');
