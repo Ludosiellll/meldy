@@ -12,7 +12,7 @@ vi.mock('../../../lib/supabase', () => ({ supabase: { storage: { from: vi.fn() }
 vi.mock('../../../api/materials', () => ({ listLectures: lectures.list }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 
-import QuestionEditor from './QuestionEditor';
+import QuestionEditor, { type EditorHandle } from './QuestionEditor';
 import { EDITOR } from '../copyImport';
 import { draftOf, emptyDraft, type Draft } from './editorModel';
 import type { TestItem } from '../../../types/container';
@@ -216,7 +216,7 @@ describe('QuestionEditor: the draft the page keeps (release 51/52: initialDraft,
   });
 
   it('the page’s «Сохранить» (handle) saves what was typed last, and answers true when nothing is left', async () => {
-    const handle = { current: null as null | { save: () => Promise<boolean> } };
+    const handle = { current: null as EditorHandle | null };
     const onSave = vi.fn(async () => true);
     setup({ item: ITEM, onSave, handle });
     expect(await handle.current!.save()).toBe(true);

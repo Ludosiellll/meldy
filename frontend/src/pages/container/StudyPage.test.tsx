@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   round: 0,
   enqueue: vi.fn(),
   doubtKey: vi.fn(),
-  updateItem: vi.fn(),
+  changeItem: vi.fn(),
   explainAnswer: vi.fn(),
   fetchSheet: vi.fn(),
   recordSelfRating: vi.fn(),
@@ -40,9 +40,9 @@ vi.mock('../../components/telegram/TelegramCard', () => ({ TelegramRemindLink: (
 vi.mock('../../api/containers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/containers')>()),
   doubtKey: mocks.doubtKey,
-  updateItem: mocks.updateItem,
   explainAnswer: mocks.explainAnswer,
 }));
+vi.mock('../../api/itemRule', () => ({ changeItem: mocks.changeItem }));
 vi.mock('../../api/cheatSheet', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/cheatSheet')>()),
   fetchSheet: mocks.fetchSheet,
@@ -180,7 +180,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   mocks.enqueue.mockResolvedValue([]);
   mocks.doubtKey.mockResolvedValue(undefined);
-  mocks.updateItem.mockResolvedValue({ id: 'q-iso', rev: 2, rev_changed: true, doubts_resolved: 0 });
+  mocks.changeItem.mockResolvedValue({ status: 'saved', id: 'q-iso', rev: 2, content_rev: 7, rev_changed: true, doubts_resolved: 0, ai_key: false, points: 1 });
   mocks.recordSelfRating.mockResolvedValue(undefined);
   mocks.recordSheetPeek.mockResolvedValue(undefined);
 });
@@ -259,7 +259,7 @@ describe('one question at a time (Concept 1 §3.7, decisions 41–43)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ключ неверный?' }));
     const panel = screen.getByRole('region', { name: 'Ключ неверный?' });
     fireEvent.click(within(panel).getByRole('button', { name: /Вторая/ }));
-    await waitFor(() => expect(mocks.updateItem).toHaveBeenCalledWith('q-plain', { correct: [1] }));
+    await waitFor(() => expect(mocks.changeItem).toHaveBeenCalledWith('q-plain', { correct: [1] }, { yes: false, seen: null }));
     await waitFor(() => expect(page()).not.toContain('Ответ подобран ИИ'));
     cleanup();
     // a key without the mark: the author's, as any other
@@ -497,7 +497,7 @@ describe('keys in doubt (decisions 14, 37)', () => {
     const panel = screen.getByRole('region', { name: 'Ключ неверный?' });
     expect(plain(panel.textContent)).toContain('Сверьте № 37 в файле. Там другой ответ? Нажмите его.');
     fireEvent.click(within(panel).getByRole('button', { name: /REPEATABLE READ/ }));
-    await waitFor(() => expect(mocks.updateItem).toHaveBeenCalledWith('q-iso', { correct: [2] }));
+    await waitFor(() => expect(mocks.changeItem).toHaveBeenCalledWith('q-iso', { correct: [2] }, { yes: false, seen: null }));
     expect(within(panel).getByRole('status').textContent).toBe('Ключ изменён. Этот вопрос нужно выучить заново.');
     // The panel says the key changed; the answer is not sent, so neither «Нажали не туда?» nor a doubt is offered for it.
     expect(verdict()).toBe('Этот ответ не считаем.');

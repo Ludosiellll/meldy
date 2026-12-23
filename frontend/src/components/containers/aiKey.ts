@@ -13,3 +13,7 @@ export const aiKeyShown = (item: Pick<TestItem, 'flags'>) => (item.flags ?? []).
 
 /** The flags after a key change that is not the AI's: as the database leaves them. */
 export const withoutAiKey = (flags: readonly string[] | null | undefined) => (flags ?? []).filter((flag) => flag !== AI_KEY);
+
+/** The row's flags after a change: the database says whether the key is still the AI's. */
+export const flagsAfter = (flags: readonly string[] | null | undefined, stored: boolean): string[] =>
+  stored ? [...withoutAiKey(flags), AI_KEY] : withoutAiKey(flags);
