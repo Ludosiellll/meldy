@@ -5,6 +5,8 @@
 import type { ArenaShape, MoveMap } from './arenaPlan';
 import type { PlayerLook } from './look';
 import type { Pose } from './pose';
+import type { SnowWorld } from './worlds/snow';
+import type { TrackWorld } from './worlds/track';
 
 export type BossKind = 'skeleton' | 'clock';
 export type BossPhase = 'idle' | 'warn' | 'stomp' | 'roar' | 'stunned' | 'chase';
@@ -74,11 +76,23 @@ export interface Boss {
   strike(landed?: boolean): void;
   /** A blow is being dealt. */
   readonly striking: boolean;
-  /** Map units. Default: its stage (Arena.stage). */
-  setPosition(x: number, y: number): void;
+  /**
+   * Map units. Default: the stage of the world being played (Arena.stage, World.stage). `z` is the height over the
+   * floor (a leap, the top of a wall); left out, it stands on what is under it: the arena's stage or the floor.
+   */
+  setPosition(x: number, y: number, z?: number): void;
   setFacing(rad: number): void;
   update(dt: number): void;
   dispose(): void;
+}
+
+/** What a boss does besides its phases. */
+export interface BossBody {
+  /**
+   * Its whole body about the point between its feet, kept until changed. `scale` 0 is out of sight: a copy grows out of
+   * a puff. `tilt` leans it forward (negative: it falls on its back), `roll` to its right, radians.
+   */
+  setBody(b: { scale?: number; tilt?: number; roll?: number }): void;
 }
 
 export interface Arena {
@@ -97,6 +111,15 @@ export interface Arena {
   collapse(correctZoneId: string | readonly string[], tStart?: number): void;
   /** Brings the fallen tiles back up (a quick ripple). */
   restore(): void;
+  /** The start of a round: the edges of every open zone light up from the middle outwards, from kit second `at` (default now). */
+  lightEdges(at?: number): void;
+  /**
+   * The last seconds: the rows of tiles tremble one after another between two kit seconds, harder towards the end. The
+   * whole floor alike: nothing tells one zone from another. A collapse or a restore ends it.
+   */
+  tremble(from: number, until: number): void;
+  /** The zones' tiles this much brighter (0.12: 12 %), reached in 0.3 s; 0 lets go. */
+  brighten(zoneIds: readonly string[], by: number): void;
   /**
    * Height of the floor at a map point, map units: 0 intact, negative while its tile falls. At kit second `at`
    * (default: now, the last update); a slow frame asks for the time it is drawn at.
@@ -112,7 +135,7 @@ export interface Arena {
 export interface ArenaLook {
   /** Size of the zones' signs (upright and on the floor) against the projector's, 0.3…1 (default 1). */
   signScale?: number;
-  /** Rounding steps of a tile's edges (default 2; 1 draws a third of the triangles, alike at phone size). */
+  /** @deprecated Every floor has the light tile now; the phone still passes it (stand/phone/scene3d.ts). */
   tileSegments?: number;
 }
 
@@ -153,6 +176,9 @@ export interface CameraSpec {
   shift?: { x?: number; y?: number };
 }
 
+/** Where a camera stands, in full: what View.framing answers and setCamera takes as it is. */
+export type CameraPlace = Required<Pick<CameraSpec, 'eye' | 'target' | 'fov'>> & { shift: { x: number; y: number } };
+
 export interface FrameStats {
   frames: number;
   fps: number;
@@ -180,6 +206,11 @@ export interface View {
   start(onFrame?: (dt: number, now: number) => void): void;
   stop(): void;
   setCamera(spec: CameraSpec): void;
+  /**
+   * Where the camera would stand for this spec at the canvas's size now, without moving it: a camera that moves (a
+   * push towards a zone) starts from the arena's still fit and comes back to it.
+   */
+  framing(spec: CameraSpec): CameraPlace;
   /** A short jolt of the camera. collapse() does it at the impact already. */
   shake(strength?: number): void;
   /** Compiles every shader and uploads every texture: call before the round so the first frames do not stall. */
@@ -206,10 +237,106 @@ export interface LoadOptions {
   boss?: BossKind;
 }
 
-export interface Kit {
+/** A model of a world's props (props.gen.ts); its size and origin are the file's: standing on the floor, middle at x, y. */
+export type PropId =
+  | 'arch' | 'arch-wide' | 'swiper' | 'ball' | 'railing' | 'flag' | 'tree-round' | 'tree-tall' | 'tree-pine' | 'rock' | 'bush'
+  | 'loco' | 'wagon' | 'wagon-short' | 'load' | 'load-short' | 'rails' | 'wall' | 'snowball' | 'snowman' | 'snowman-hat' | 'lantern' | 'fir-a' | 'fir-b' | 'heap' | 'bank';
+
+/** Where one prop of a batch stands: map units, radians. */
+export interface PropSpot {
+  x: number;
+  y: number;
+  /** Height of its foot over the floor. */
+  z?: number;
+  /** Map angle, as Player.setFacing: 0 faces +y. */
+  turn?: number;
+  /** Leans its top forward (the way it faces). */
+  tilt?: number;
+  roll?: number;
+  scale?: number;
+  /** 0.2: a fifth lower and a tenth wider. */
+  squash?: number;
+  /** Colours the part of the model that takes a colour (an arch's hoop, a wagon's box); the rest keeps its own. */
+  tint?: string;
+}
+
+/** Many copies of one prop: one instanced draw (and one more for an outline). */
+export interface PropBatch {
+  readonly capacity: number;
+  /** null: not drawn. Kept until it is set again. */
+  set(i: number, at: PropSpot | null): void;
+  /** Draws the first `count` spots from the next frame on (default: all). Call after a frame's `set`s. */
+  commit(count?: number): void;
+  dispose(): void;
+}
+
+export type WorldId = 'arena' | 'track' | 'snow';
+export type LightLook = 'day' | 'arena' | 'dusk';
+
+/** A place a round is played in. The arena is one too; the track and the yard live in worlds/. */
+export interface World {
+  readonly id: WorldId;
+  /** Where the boss stands, map units; z: the height there (the top of the far wall). */
+  readonly stage: { x: number; y: number; z?: number };
+  /** The light and the sky it is seen in (setWorld switches them). */
+  readonly light: LightLook;
+  /** The camera from setWorld until the round sets its own. */
+  readonly camera: CameraSpec;
+  /** Hidden and not updated when off; its programs are compiled by view.warmUp() all the same. */
+  setActive(on: boolean): void;
+  update(dt: number, now: number): void;
+  dispose(): void;
+}
+
+export type BurstKind = 'dust' | 'snow' | 'chips' | 'paper';
+
+export interface BurstOptions {
+  /** How fast the pieces fly out, map units a second. */
+  speed?: number;
+  /** How fast they start upwards, map units a second. */
+  up?: number;
+  /** Paper: this colour and white in turn. The others: their colour instead of the kind's own. */
+  tint?: string;
+  /** They start on a circle this wide (map units, a radius) and fly away from its middle. */
+  ring?: number;
+  /** Size of a piece against the kind's own (default 1). */
+  size?: number;
+}
+
+/** What the rounds of every kind move besides the characters (docs/live/KIT_3D.md §9). */
+export interface MotionKit {
+  /** The files of a world's props; false: not loaded, the round plays without them. */
+  loadProps(set: 'track' | 'snow'): Promise<boolean>;
+  /** Copies of a prop. A prop whose files did not load draws nothing. `shadow`: the radius of its soft shadow, metres. */
+  createProps(id: PropId, capacity: number, options?: { outline?: boolean; shadow?: number }): PropBatch;
+  /**
+   * Builds a world, hidden until setWorld: in the lobby, before view.warmUp(), which compiles it. Loads its props
+   * first (without them it has its ground, plates and letters). The second call returns the first one's world.
+   */
+  createWorld(id: 'track'): Promise<TrackWorld>;
+  createWorld(id: 'snow'): Promise<SnowWorld>;
+  /** The world the camera, the boss and the light belong to now. The others are hidden. */
+  setWorld(id: WorldId): void;
+  setLight(look: LightLook, seconds?: number): void;
+  /** The last seconds of a round, 0…1: the sky's light goes down by a quarter and the light from behind grows. */
+  setTension(k: number): void;
+  /** `n` pieces from a map point. Costs nothing once they are gone. */
+  burst(kind: BurstKind, at: { x: number; y: number; z?: number }, n: number, options?: BurstOptions): void;
+}
+
+/** What a character does besides its pose (crowd.ts). */
+export interface Motion {
+  /** Map units a second, as drawn: the run's rate, lean and dust follow from it. */
+  setSpeed(unitsPerS: number): void;
+  setBody(b: { spin?: number; lean?: number; roll?: number; squash?: number; alpha?: number }): void;
+  /** Plays `pose` with the arms and chest over whatever the legs do; null lets go. */
+  playUpper(pose: string | null, rate?: number): void;
+}
+
+export interface Kit extends MotionKit {
   createPlayer(look: PlayerLook, name: string): Player;
   /** The skeleton needs loadKit({ boss: 'skeleton' }) or kit.loadBoss('skeleton') first. */
-  createBoss(kind: BossKind, options?: BossOptions): Boss;
+  createBoss(kind: BossKind, options?: BossOptions): Boss & BossBody;
   loadBoss(kind: BossKind): Promise<void>;
   /**
    * The server's map; `shape` (mode A: the hello's floor and stage) lays the tiles on its grid and the stage in it;
