@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keepOnSessionLost, rescuedFor, sessionLost, takeRescued } from './draftRescue';
+import { hasSheetCopy, keepOnSessionLost, onLastMoment, rescuedFor, sessionLost, sheetCopies, takeRescued, type SheetCopy } from './draftRescue';
 
 const C = 'c-1';
 const draft = { stem: 'Новый текст', options: [] };
@@ -72,5 +72,77 @@ describe('draftRescue: drafts kept through a login that ran out', () => {
     stopBad();
     stopGood();
     expect(rescuedFor(C).map((kept) => kept.itemId)).toEqual(['i4']);
+  });
+});
+
+describe('the unsent work of the new constructor', () => {
+  const copy = (title: string): Omit<SheetCopy, 'v' | 'at'> => ({ base: { doc: {}, drafts: {} }, sent: null, doc: { title }, drafts: {}, was: {}, off: [] });
+  const titles = (copies: SheetCopy[]) => copies.map(({ doc }) => (doc as { title: string }).title);
+  /** The locks of a browser: held while the tab that took them lives. */
+  function browser() {
+    const held = new Set<string>();
+    vi.stubGlobal('navigator', Object.create(navigator, { locks: { value: {
+      request: async (name: string, work: () => Promise<void>) => { held.add(name); await work(); held.delete(name); },
+      query: async () => ({ held: [...held].map((name) => ({ name })) }),
+    } } }));
+  }
+  afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+
+  it('is taken over by the next tab once the first is closed, and forgotten when it is written down', async () => {
+    browser();
+    const first = sheetCopies('user', 'test');
+    first.write(copy('Кислоты'));
+    const second = sheetCopies('user', 'test');
+    expect((await second.left()).copies).toEqual([]);
+    first.close();
+    await Promise.resolve();
+    const { copies, forget } = await second.left();
+    expect(titles(copies)).toEqual(['Кислоты']);
+    expect(hasSheetCopy('test')).toBe(true);
+    forget();
+    expect([hasSheetCopy('test'), localStorage.length]).toEqual([false, 0]);
+  });
+  it('two tabs keep two records, the older one first; another person and another test see neither', async () => {
+    vi.useFakeTimers();
+    const [first, second] = [sheetCopies('user', 'test'), sheetCopies('user', 'test')];
+    second.write(copy('Вторая'));
+    vi.advanceTimersByTime(1000);
+    first.write(copy('Первая'));
+    expect(titles((await sheetCopies('user', 'test').left()).copies)).toEqual(['Вторая', 'Первая']);
+    expect((await sheetCopies('other', 'test').left()).copies).toEqual([]);
+    expect((await sheetCopies('user', 'test2').left()).copies).toEqual([]);
+    first.write(null);
+    expect(titles((await sheetCopies('user', 'test').left()).copies)).toEqual(['Вторая']);
+  });
+  it('drops what is older than a month or is no copy', async () => {
+    vi.useFakeTimers();
+    sheetCopies('user', 'test').write(copy('Старая'));
+    localStorage.setItem('meldy_sheet:user:test:broken', '{');
+    localStorage.setItem('meldy_sheet:user:test:other', '{"v":1,"at":1}');
+    vi.advanceTimersByTime(31 * 24 * 60 * 60 * 1000);
+    const { copies, forget } = await sheetCopies('user', 'test').left();
+    expect(copies).toEqual([]);
+    forget();
+    expect(localStorage.length).toBe(0);
+  });
+  it('says so when the browser is full, and keeps what was there', async () => {
+    const tab = sheetCopies('user', 'test');
+    expect(tab.write(copy('Кислоты'))).toBe(true);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    expect(tab.write(copy('Кислоты и соли'))).toBe(false);
+    full.mockRestore();
+    expect(titles((await sheetCopies('user', 'test').left()).copies)).toEqual(['Кислоты']);
+  });
+  it('is written at the last moment: the tab goes, or the session ended', () => {
+    const write = vi.fn();
+    const forget = onLastMoment(write);
+    window.dispatchEvent(new Event('pagehide'));
+    sessionLost();
+    expect(write).toHaveBeenCalledTimes(2);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(write).toHaveBeenCalledTimes(2);
+    forget();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(write).toHaveBeenCalledTimes(2);
   });
 });
