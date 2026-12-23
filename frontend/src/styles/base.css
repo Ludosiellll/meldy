@@ -37,7 +37,7 @@
   --ph-sh-soft: rgba(16, 41, 90, .22);
   --ph-sh-lift: rgba(16, 41, 90, .32);
   --ph-paper-hi: transparent;
-  --ph-ok: #2c8a4f;
+  --ph-ok: var(--sf-ok);
   --ph-wrong: #b8572f;
   --ph-focus: var(--sf-accent);
   --ph-body-w: 420;
@@ -59,7 +59,7 @@
   --ph-sh-soft: rgba(0, 0, 0, .55);
   --ph-sh-lift: rgba(0, 0, 0, .7);
   --ph-paper-hi: transparent;
-  --ph-ok: #8acb97;
+  --ph-ok: var(--sf-ok);
   --ph-wrong: #e39a74;
   --ph-focus: #8db2f5;
 }

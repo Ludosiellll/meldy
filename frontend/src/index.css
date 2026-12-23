@@ -30,6 +30,13 @@
   --m-green: #8acb97;
   --m-green-soft: #e2f2e5;
   --m-green-ink: #2c6b3a;
+  /* A right answer as a filled mark and as a line, and the letter on it: 5.18:1 and 10.1:1, where #2c8a4f gave 4.33:1. */
+  --sf-ok: #257c46;
+  --sf-ok-on: #ffffff;
+  /* The line of a thing one presses or writes in, stronger than the line of a card. */
+  --sf-edge: #c9c9c1;
+  /* «Удалить», «Нет связи». */
+  --sf-bad: #b3261e;
   --m-yellow-soft: #fcefc9;
   --m-yellow-ink: #7a5a12;
   --m-pink: #f3a9c4;
@@ -65,6 +72,10 @@
   --sf-workbench: #11161f;
   --m-green-soft: rgba(138, 203, 151, .16);
   --m-green-ink: #a8dcb2;
+  --sf-ok: #8acb97;
+  --sf-ok-on: #0b0f16;
+  --sf-edge: #414b5c;
+  --sf-bad: #f2b8b5;
   --m-yellow-soft: rgba(244, 196, 91, .16);
   --m-yellow-ink: #f4cf7c;
   --m-card-shadow: 0 0 0 1px #262e3b, 0 30px 60px -40px rgba(0, 0, 0, .7);
