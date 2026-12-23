@@ -20,7 +20,7 @@ import { toPlayerLook, type PlayerLook } from '../../../../lib/live/three/look';
 import { bossPictureUrl, paintThumb, thumbUrl } from '../../../../lib/live/three/thumbs';
 import { STALE_MS } from '../plan';
 import { roundOf } from '../rounds/registry';
-import type { FlatRound, RoundId } from '../rounds/types';
+import type { FlatActor, FlatRound, RoundId } from '../rounds/types';
 import { roundRect } from './map';
 import type { StandSession } from './session';
 import { LETTERS, ZONE_COLOURS } from './words';
@@ -111,6 +111,8 @@ export class SpriteView implements Backdrop {
   private time = 0;
   private readonly order: number[] = [];
   private readonly fallen: Fallen = { ...WHOLE };
+  /** Where the own character is drawn in this frame. */
+  private readonly ownAt = { x: 0, y: 0, z: 0 };
   private readonly ro: ResizeObserver | null;
   /** Where the band between the cards is centred, a share of the canvas's height (setBand). */
   private middle = 0.52;
@@ -218,8 +220,15 @@ export class SpriteView implements Backdrop {
       this.paintFloor(input.map, st?.q?.options ?? [], res && this.world === 'arena' ? resKeys(res) : null);
       if (this.floor) g.drawImage(this.floor, ox, oy);
     }
-    const own = input.me;
-    const mine = own && this.fall(own.id, own.flags, t).down;
+    const me = input.me;
+    const mine = me && this.fall(me.id, me.flags, t).down;
+    const own = me && this.ownAt;
+    if (me) {
+      const at = (flat && st ? flat.actor?.(me.id, me, st, t) : null) ?? me;
+      this.ownAt.x = at.x;
+      this.ownAt.y = at.y;
+      this.ownAt.z = 'z' in at ? at.z : 0;
+    }
     if (own && mine !== null) this.ring(g, own, mine, Math.PI, 2 * Math.PI);
     // everyone, back to front (nearly sorted from frame to frame)
     const { order } = this;
@@ -231,7 +240,11 @@ export class SpriteView implements Backdrop {
       const p = poses.get(id)!;
       const kind = kindOf(p.flags);
       if (kind === KIND_NPC) this.drawHunter(g, ox + p.x * s, oy + p.y * s);
-      else if (kind === KIND_PLAYER) this.drawOne(g, id, p, this.fall(id, p.flags, t), input.roster);
+      else if (kind === KIND_PLAYER) {
+        const moved = flat && st ? flat.actor?.(id, p, st, t) : null;
+        if (moved) this.drawMoved(g, id, moved, input.roster);
+        else this.drawOne(g, id, p, this.fall(id, p.flags, t), input.roster);
+      }
     }
     if (flat && st) this.onMap(g, () => flat.over(g, st, t, input.poses));
     // over everybody: a hunter or a neighbour in front of the own character does not hide where it is
@@ -355,8 +368,27 @@ export class SpriteView implements Backdrop {
     }
   }
 
+  /** A character the round itself moves: over its shadow by its height, turned about its hips. */
+  private drawMoved(g: CanvasRenderingContext2D, id: number, m: FlatActor, roster: ReadonlyMap<number, RosterEntry>): void {
+    const { s } = this;
+    const size = SPRITE * s * (1 + m.z / 500);
+    const x = this.ox + m.x * s;
+    const foot = this.oy + m.y * s;
+    g.globalAlpha = m.ghost ? 0.5 : 1;
+    this.shadow(g, x, foot, 1 / (1 + m.z / 150));
+    const pic = this.pictureOf(id, roster);
+    if (pic) {
+      g.save();
+      g.translate(x, foot - m.z * s - size * 0.36 * Math.abs(Math.cos(m.turn)) - size * 0.12);
+      g.rotate(m.turn);
+      g.drawImage(pic, -size / 2, -size / 2, size, size);
+      g.restore();
+    }
+    g.globalAlpha = 1;
+  }
+
   /** A part of the ring round the own character's feet: its far half goes under everybody, its near half over them. */
-  private ring(g: CanvasRenderingContext2D, p: Sample, down: number, from: number, to: number): void {
+  private ring(g: CanvasRenderingContext2D, p: { x: number; y: number }, down: number, from: number, to: number): void {
     g.globalAlpha = 1 - down;
     g.lineWidth = 3 * this.dpr;
     g.strokeStyle = '#ffffff';
@@ -366,10 +398,10 @@ export class SpriteView implements Backdrop {
     g.globalAlpha = 1;
   }
 
-  private nameOwn(g: CanvasRenderingContext2D, p: Sample, down: number): void {
+  private nameOwn(g: CanvasRenderingContext2D, p: { x: number; y: number; z: number }, down: number): void {
     const { s, dpr } = this;
     const x = this.ox + p.x * s;
-    const ty = this.oy + (p.y - SPRITE * 0.86) * s - 6 * dpr;
+    const ty = this.oy + (p.y - p.z - SPRITE * 0.86) * s - 6 * dpr;
     g.globalAlpha = 1 - down;
     g.font = `700 ${Math.round(13 * dpr)}px Onest, system-ui, sans-serif`;
     g.textAlign = 'center';
