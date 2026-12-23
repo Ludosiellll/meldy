@@ -1,5 +1,5 @@
 /** A kit for the scene's tests: no WebGL, every call that matters is written down. */
-import { ZONE_COLOURS, type Arena, type Boss, type BossBody, type BossPhase, type Kit, type MoveMap, type Player, type View } from '../../../lib/live/three';
+import { ZONE_COLOURS, type Arena, type Boss, type BossBody, type BossPhase, type Kit, type MoveMap, type Player, type View, type WorldId } from '../../../lib/live/three';
 import { KIND_PLAYER, STAND_ARENA, STAND_LETTERS, ZONE_SHIFT, type Pose, type StandHello, type StandState } from '../../../lib/live/move';
 import { newDraw, newWalk } from './actors';
 import type { ActorView, RoundCtx, RoundFrame } from './rounds/types';
@@ -96,6 +96,18 @@ export function fakePlayer(): { player: Player; log: string[] } {
   return { player, log };
 }
 
+/** The track or the yard: what it was told last, by the setter and its first argument when that is a slot (`bar 0`). */
+export function fakeWorld(id: WorldId, stage = { x: 800, y: 120, z: 200 }) {
+  const told = new Map<string, unknown[]>();
+  const own: Record<string, unknown> = { id, stage, camera: { fov: 38 } };
+  const world = new Proxy(own, {
+    get: (_o, name: string) =>
+      // a promise that resolves with it asks whether it is one itself
+      name === 'then' ? undefined : (own[name] ?? ((...args: unknown[]) => void told.set(typeof args[0] === 'number' && args.length > 1 ? `${name} ${args[0]}` : name, args))),
+  });
+  return { world, told };
+}
+
 /** A round's context with a clock moved by hand, and the frames for it. */
 export function fakeCtx(over: Partial<RoundCtx> = {}) {
   const clock = { now: 0 };
@@ -104,6 +116,7 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
   const { boss, log: bossLog } = fakeBoss();
   const { arena, log: arenaLog, dropAt } = fakeArena();
   const made: ReturnType<typeof fakeBoss>[] = [];
+  const worlds = new Map<WorldId, Map<string, unknown[]>>();
   const kit = {
     now: () => clock.now,
     createBoss: () => {
@@ -112,6 +125,11 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
       return b.boss;
     },
     loadBoss: () => Promise.resolve(),
+    createWorld(id: WorldId) {
+      const { world, told } = fakeWorld(id);
+      worlds.set(id, told);
+      return Promise.resolve(world);
+    },
   } as unknown as Kit;
   const ctx: RoundCtx = {
     side: 'projector', kit, view: {} as View, arena, boss, bossKind: 'clock', mixed: false, calm: false, hello: HELLO, actors, you: null,
@@ -129,5 +147,5 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
     clock.now = at;
     return { dt, now: at - dt, at, t: at * 1000, state: st, poses };
   };
-  return { ctx, clock, cues, bossLog, arenaLog, dropAt, made, actors, place, frame, draw: newDraw };
+  return { ctx, clock, cues, bossLog, arenaLog, dropAt, made, worlds, actors, place, frame, draw: newDraw };
 }

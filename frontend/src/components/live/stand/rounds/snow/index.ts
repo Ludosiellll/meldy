@@ -1,6 +1,5 @@
-/** «Снежки»: not drawn yet, so its rounds play on the board alone (registry.ts: a kind whose load rejects). */
+/** «Снежки»: the class loads the wagon of its answer with snowballs (docs/live/MODE_SNOW.md). */
 import type { RoundPlay } from '../types';
+import { SnowScene } from './scene';
 
-export function load(): Promise<RoundPlay> {
-  return Promise.reject(new Error('live: the snow round has no picture'));
-}
+export const snow: RoundPlay = { scene: (ctx) => new SnowScene(ctx), flat: null };

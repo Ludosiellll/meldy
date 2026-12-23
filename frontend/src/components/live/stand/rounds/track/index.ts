@@ -1,6 +1,5 @@
-/** «Полоса препятствий»: not drawn yet, so its rounds play on the board alone (registry.ts: a kind whose load rejects). */
+/** «Полоса препятствий»: a race over a course to the gates of the answers (docs/live/MODE_TRACK.md). */
 import type { RoundPlay } from '../types';
+import { TrackScene } from './scene';
 
-export function load(): Promise<RoundPlay> {
-  return Promise.reject(new Error('live: the track round has no picture'));
-}
+export const track: RoundPlay = { scene: (ctx) => new TrackScene(ctx), flat: null };

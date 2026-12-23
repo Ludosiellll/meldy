@@ -29,7 +29,7 @@ export const ROUNDS: Record<RoundId, RoundKind> = {
     words: WORDS.track,
     control: 'stick',
     hitsAfterMs: 1200,
-    load: () => import('./track').then((m) => m.load()),
+    load: () => import('./track').then((m) => m.track),
   },
   snow: {
     id: 'snow',
@@ -37,7 +37,7 @@ export const ROUNDS: Record<RoundId, RoundKind> = {
     words: WORDS.snow,
     control: 'throw',
     hitsAfterMs: 550,
-    load: () => import('./snow').then((m) => m.load()),
+    load: () => import('./snow').then((m) => m.snow),
   },
 };
 

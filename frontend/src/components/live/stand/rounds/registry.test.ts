@@ -33,9 +33,6 @@ describe('the kind of a round', () => {
   });
 });
 
-it('the run round’s files are here; a round not drawn yet rejects, so its board plays alone', async () => {
-  await expect(ROUNDS.stand.load()).resolves.toMatchObject({ flat: null });
-  await expect(ROUNDS.chase.load()).resolves.toMatchObject({ flat: null });
-  await expect(ROUNDS.track.load()).rejects.toThrow('no picture');
-  await expect(ROUNDS.snow.load()).rejects.toThrow('no picture');
+it('every kind’s files are here', async () => {
+  for (const kind of Object.values(ROUNDS)) await expect(kind.load(), kind.id).resolves.toHaveProperty('scene');
 });
