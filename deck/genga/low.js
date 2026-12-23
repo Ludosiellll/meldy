@@ -14,8 +14,8 @@ function inkLoop(s,P,o={}){const n=P.length;if(n<8)return;const ang=i=>{const k=
   cs.forEach((a,i)=>{const b=i+1<cs.length?cs[i+1]:cs[0]+n,Q=[];for(let j=a;j<=b;j+=2)Q.push(P[j%n]);if((b-a)%2)Q.push(P[b%n]);if(Q.length>2)s.ln(Q,{raw:1,w:2,i:.08,o:.08,ov:2,...o,id:(o.id||0)+i})})}
 function rnd(P){let Q=resamp([...P,P[0]].map(p=>[p[0],p[1]]),7);const n=Q.length-1,o=[];for(let i=0;i<n;i++){let a=0,b=0,w=0;for(let j=-3;j<=3;j++){const p=Q[(i+j+n)%n],k=4-Math.abs(j);a+=p[0]*k;b+=p[1]*k;w+=k}o.push([a/w,b/w])}return resamp([...o,o[0]],3.2).slice(0,-1)}
 // кед в объёме: сечения вдоль стопы
-const SEC=[[-34,13,42,14],[-27,18,49,17],[-8,20,51,19],[10,22,43,20],[28,25,33,22],[46,26,28,23],[61,22,28,20],[71,14,24,12]];
-const SECS=(()=>{const o=[];for(let i=0;i<SEC.length-1;i++)for(let j=0;j<3;j++){const g=k=>SEC[Math.max(0,Math.min(SEC.length-1,k))],t=j/3,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2);o.push(b.map((_,q)=>.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t*t+(3*b[q]-a[q]-3*c[q]+d[q])*t*t*t)))}o.push(SEC[SEC.length-1],[77,8,20,6]);return o})(); // x, полуширина подошвы, высота верха, полуширина верха низом
+const SEC=[[-34,13,42,14],[-27,18,49,17],[-8,20,51,19],[10,22,43,20],[28,25,33,22],[46,26,28,23],[61,22,28,20],[71,19,25,15]];
+const SECS=(()=>{const o=[];for(let i=0;i<SEC.length-1;i++)for(let j=0;j<3;j++){const g=k=>SEC[Math.max(0,Math.min(SEC.length-1,k))],t=j/3,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2);o.push(b.map((_,q)=>.5*(2*b[q]+(c[q]-a[q])*t+(2*a[q]-5*b[q]+4*c[q]-d[q])*t*t+(3*b[q]-a[q]-3*c[q]+d[q])*t*t*t)))}o.push(SEC[SEC.length-1],[77.5,13,21,10]);return o})(); // x, полуширина подошвы, высота верха, полуширина верха низом
 function shoe3(s,A,F,U,Z,k,pr,id,far,anH){ // A щиколотка; F вперёд по стопе; U вверх; Z вбок; k размер
   const sp=x=>x>36?Math.pow((x-36)/38,2)*7:x<-20?Math.pow((-20-x)/14,2)*4:0;const g=(x,y,z)=>pr(V3.a(A,V3.a(V3.m(F,x*k),V3.a(V3.m(U,(y+sp(x)-46)*k),V3.m(Z,z*k)))));
   const loop=y=>{const o=[];for(const q of SECS)o.push([q[0],q[1]*(y>1?.96:1.03)]);const P=[];o.forEach(([x,w])=>P.push(g(x,y,w)));o.slice().reverse().forEach(([x,w])=>P.push(g(x,y,-w)));return P};
@@ -37,27 +37,29 @@ function shoe3(s,A,F,U,Z,k,pr,id,far,anH){ // A щиколотка; F вперё
       for(let i=0;i<6;i++){const x=lerp(-22,58,i/5),w=lerp(12,18,Math.sin(i/5*3.1));s.ln([g(x,0,w),g(x+4,0,0),g(x,0,-w)],{w:1.4,dk:.8,id:id+31+i})}}else s.hatch(sole,'c',{gap:15,w:9,a:.6,id:id+2});
     for(const z of[1,-1])if(fc(w3(10,6,z*24),V3.m(Z,z)))s.ln(SECS.map(q=>g(q[0],7.6,q[1]*1.02*z)),{w:1.3,dk:.85,i:.1,o:.15,id:id+38});
     inkLoop(s,sole,{w:2.4,id:id+40})};
+  if(MAN=='S'){shoeSil(s,{g,up,sole,bot,under,RG,fc,w3,Z,F,U,z:pr(A)[2],id});return}
   if(under){drawUp();drawSole()}else{drawSole();drawUp();}
 }
 function low(s,f,C,o={}){ // f фаза, C камера
   const pr=cam(C);pr.pos=C.pos;const P=runPose(f),L1=(a,l)=>[Math.sin(a*D2)*l,-Math.cos(a*D2)*l,0];
   const hip=[0,300+P.by*1.1,0],tw=Math.sin((f+.06)*2*Math.PI);
-  const leg=(q,z)=>{const h=V3.a(hip,[z>0?-6*tw:6*tw,0,z]),k=V3.a(h,L1(q.t,SZ.th)),a=V3.a(k,L1(q.t-q.k,SZ.sh)),r=q.f*D2,F=[Math.cos(r),-Math.sin(r),z>0?.10:-.10],U=[Math.sin(r),Math.cos(r),0];return{h,k,a,F:V3.n(F),U}};
+  const leg=(q,z)=>{const h=V3.a(hip,[z>0?-6*tw:6*tw,0,z]),k=V3.a(h,L1(q.t,SZ.th)),a=V3.a(k,L1(q.t-q.k,SZ.sh)),r=q.f*D2,F=[Math.cos(r),-Math.sin(r),z>0?.30:.06],U=[Math.sin(r),Math.cos(r),0];return{h,k,a,F:V3.n(F),U}};
   const up=[Math.sin(P.lean*D2*1.3),Math.cos(P.lean*D2*1.3),0],ch=V3.a(hip,V3.m(up,SZ.to));
-  const arm=(q,z)=>{const sh=V3.a(ch,[z>0?16*tw:-16*tw,-14,z]),a1=(q.u>0?q.u*.62:q.u*.9)-6,e=V3.a(sh,V3.a(L1(a1,SZ.ua),[0,0,z*.35])),w=V3.a(e,V3.a(L1(a1+q.e*.86,SZ.fa),[0,0,-z*.45]));return{s:sh,e,w}};
+  const arm=(q,z)=>{const sh=V3.a(ch,[z>0?16*tw:-16*tw,-14,z]),a1=(q.u>0?q.u*.46:q.u*.9)-6,ef=lerp(.52,.76,ss(q.u,-60,10)),e=V3.a(sh,V3.a(L1(a1,SZ.ua),[0,0,z*.35])),w=V3.a(e,V3.a(L1(a1+q.e*ef,SZ.fa),[0,0,-z*.45]));return{s:sh,e,w}};
   const R=leg(P.R,17),L=leg(P.L,-17),aR=arm(P.aR,38),aL=arm(P.aL,-38);
   const J2=q=>{const o={};for(const k in q)if(Array.isArray(q[k])&&k!='F'&&k!='U')o[k]=pr(q[k]);return o};
-  const dl=(q,id,far)=>{const j=J2(q),kk=1.12;const sh=()=>shoe3(s,V3.a(q.a,V3.m(V3.n(V3.s(q.a,q.k)),13)),q.F,q.U,[0,0,1],kk*1.05,pr,id+60,far);const rs=[37*j.h[2],27*j.k[2],33*j.a[2]];
+  const dl=(q,id,far)=>{const j=J2(q),kk=1.12;const sh=()=>shoe3(s,V3.a(q.a,V3.m(V3.n(V3.s(q.a,q.k)),13)),q.F,q.U,V3.n(V3.s([0,0,1],V3.m(q.F,q.F[2]))),kk*1.05,pr,id+60,far);const rs=[37*j.h[2],27*j.k[2],33*j.a[2]];
     const S=(j.k[2]+j.a[2])/2;sh();sock(s,q,pr,id+50,far);legTube(s,j,S,id,far,rs,q,pr)};
   const t=pr(ch),h2=pr(hip),St=(t[2]+h2[2])/2;
   const Jt={hip:h2,ch:t,up:V.n(V.s(t,h2)),ha:P.head+P.lean*.2+(o.ha||0)};Jt.fw=[-Jt.up[1],Jt.up[0]];Jt.neck=V.a(t,V.m(V.n(V.a(Jt.up,V.m(Jt.fw,.35))),SZ.nk*t[2]));
   const da=(q,id,far)=>{const j=J2(q);drawArm(s,j,j.e[2],id,far,[24*j.s[2],20*j.e[2],18*j.w[2]])};
   const lw=s.lw;const dR=pr(R.a)[2],dL=pr(L.a)[2];
   s.lw=.8;da(aL,500,1);s.lw=1;dl(L,100,1);const fl=.5+.5*Math.sin(f*4*Math.PI-1);
-  const upper=()=>{s.lw=.8;drawTorso(s,Jt,St*.98,300,fl);drawHood(s,Jt,t[2],340,fl,1);drawHead2(s,Jt,t[2]*.98,360,{w:[-.6,-.1-.2*fl],h:f,...o});collar(s,Jt,t[2]*.98,460,Math.sin(f*4*Math.PI));da(aR,560,0);s.lw=1};
+  const upper=()=>{s.lw=.8;drawTorso(s,Jt,St*.98,300,fl);drawHood(s,Jt,t[2],340,fl,1);drawHead2(s,Jt,t[2]*.98,360,{w:[-.6,-.1-.2*fl],h:f,...o});collar(s,Jt,t[2]*.98,460,Math.sin(f*4*Math.PI));if(MAN!='S')da(aR,560,0);s.lw=1};
+  if(MAN=='S'){upper();dl(R,200,0);hemOver(s,Jt,St*.98,P.R.t);s.lw=.8;da(aR,560,0);s.lw=lw;return{pr,R,L,hip}}
   const front=dR>St*1.05;if(front){upper();dl(R,200,0)}else{dl(R,200,0);upper()}s.lw=lw;return{pr,R,L,hip}}
 function sock(s,q3,pr,id,far){const d=V3.n(V3.s(q3.a,q3.k)),e=V3.n(V3.x(d,[0,0,1])),R=(o,r)=>{const P=[];for(let i=0;i<14;i++){const t=i/14*6.2832;P.push(pr(V3.a(V3.a(q3.a,V3.m(d,o)),V3.a(V3.m([0,0,1],r*Math.cos(t)),V3.m(e,r*Math.sin(t))))))}return P};const a=R(-14,17),b=R(20,16),h=hull([...a,...b]);s.wipe(h);if(far)s.hatch(h,'c',{gap:12,w:8,a:.6,id});inkLoop(s,resamp([...h,h[0]].map(p=>[p[0],p[1]]),4),{w:1.9,id:id+1})}
-function shA(){}
+let hemOver;
 function legTube(s,L,S,id,far,r,q3,pr){const q=limb(L.h,L.k,L.a,r,.08),{ip,N1,N2,d1,d2,bend}=q;s.wipe(q.poly);
   // раструб штанины — эллипс в пространстве
   const ax=V3.n(V3.s(q3.a,q3.k)),z=[0,0,1],e=V3.n(V3.x(ax,z)),el=[];for(let i=0;i<20;i++){const t=i/20*6.2832;el.push(pr(V3.a(q3.a,V3.a(V3.m(z,33*Math.cos(t)),V3.m(e,33*Math.sin(t))))))}

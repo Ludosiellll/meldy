@@ -165,32 +165,33 @@ export const LANDING_EXAM_PHONE: Footage = {
 };
 
 /**
- * The film at the top of the landing (owner, 22.12: «Поставить ролик на сайт»): a drawn film in the manner of an
- * animator's key drawings, 554 drawings at 24 fps, no sound. A student falls asleep over a pile of notes, runs after a
- * yellow dot across the days up to the exam, catches it, and it becomes the dot of «Meldy.». Drawn by code in
- * deck/genga (README there). It plays once and stays on its last drawing. 1804 KB in 20 parts.
+ * The film at the top of the landing (owner, 22.12: «Поставить ролик на сайт»): a drawn film on an animator's paper,
+ * solid black figures and one yellow dot (23.12: «Делай силуэтом»), 567 drawings at 24 fps, no sound. A student falls
+ * asleep over a pile of notes, runs after a yellow dot across the days up to the exam, catches it, and it becomes the
+ * dot of «Meldy.». Drawn by code in deck/genga (README there). It plays once and stays on its last drawing.
+ * 1511 KB in 17 parts.
  */
 export const LANDING_FILM_WIDE: Footage = {
-  ...files('landing-film-wide', 'c0cb9e4576', 20),
+  ...files('landing-film-wide', '53fe6be0ac', 17),
   width: 1280,
   height: 720,
-  duration: 23.08,
+  duration: 23.63,
   type: 'video/mp4; codecs="avc1.640029"',
   backdrop: '#fdfdfd',
 };
 
-/** The same film for a phone, 978 KB in 11 parts. */
+/** The same film for a phone, 927 KB in 10 parts. */
 export const LANDING_FILM_PHONE: Footage = {
-  ...files('landing-film-phone', 'b2f37afddf', 11),
+  ...files('landing-film-phone', 'ca1b8a3b00', 10),
   width: 960,
   height: 540,
-  duration: 23.08,
+  duration: 23.63,
   type: 'video/mp4; codecs="avc1.640028"',
   backdrop: '#fdfdfd',
 };
 
 /** The film's last drawing, the figure beside «Meldy.»: shown instead of the film where it does not start by itself. */
-export const LANDING_FILM_END = `${DIR}landing-film-end-46a1d42150-poster.webp`;
+export const LANDING_FILM_END = `${DIR}landing-film-end-99a5fd61da-poster.webp`;
 
 /** Every cut a page uses (public/game/footage/ holds exactly these and LANDING_FILM_END; lib/footage.test.ts). */
 export const ALL_FOOTAGE: readonly Footage[] = [

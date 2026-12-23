@@ -4,6 +4,24 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-23 — Release 61.4: the landing film as a solid silhouette (from the commit of this entry)
+
+- **Why**: the owner, 23.12, about the film: «бросок ужасный», «мне в целом лицо это не нравится, сам стиль он видно
+  иишный»; of the two manners shown the owner chose: «Делай силуэтом».
+- **What**:
+  - The whole film is redrawn: the figure and the things are black, the folds, the fingers and the face are cut in
+    white, the only colour is the yellow ball. 567 drawings, 23.6 s; the story is the same.
+  - The throw is new: a wind-up with the knee, a step, the body leads the arm, the ball leaves at full speed, and each
+    letter of «Meldy.» appears where the ball hits.
+  - The climb over the desk, the jump and the catch are drawn anew; the camera follows the jump, the pile bursts bundle
+    by bundle, and «ЭКЗАМЕН» gets its tick.
+  - The film covers its window to the last pixel: a dark dot of the first drawing showed at the right edge.
+  - 1.5 MB for a computer (was 1.8), 0.93 MB for a phone.
+- **Checks**: every scene looked through on sheets of drawings, twice by viewers who had not seen it before; what they
+  found is fixed (a sheet of paper at the mouth like a cigarette, a black sheet through the neck, the tick on «СБ» that
+  vanished and came back, the missing hand of the last drawing). The full Vitest run (7608), the type check, the build;
+  the built page in Chrome to the film's end, both themes, five widths.
+
 ## 2026-12-23 — Release 61.3: the hands in the landing film are redrawn (from the commit of this entry)
 
 - **Why**: the owner, 23.12, about the film: «кривые пальцы очень в анимации».

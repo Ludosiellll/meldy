@@ -30,7 +30,7 @@
 .h3-film,.h3-top-row{width:min(100%,max(520px,calc((100vh - 216px)*16/9)));margin:0 auto}
 .h3-film{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--h3-line);border-radius:32px;background:#fdfdfd}
 .h3-film-poster{display:block;width:100%;height:100%;object-fit:cover}
-.h3-film>.fo{position:absolute;inset:0}
+.h3-film>.fo{position:absolute;inset:-1px;width:auto;height:auto}
 .h3-top-row{display:flex;align-items:center;justify-content:space-between;gap:16px 32px;margin-top:18px}
 .h3-top .h3-acts{flex:none;flex-wrap:nowrap;gap:12px}
 .h3-h1{margin:0;font-size:28px;font-weight:500;letter-spacing:-.04em;line-height:1.1;text-wrap:balance}

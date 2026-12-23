@@ -1,6 +1,6 @@
 // node zoom.cjs <файл> <сцена:кадр> … — вырезает кисти крупно
-const go=require('./shot.cjs'),fs=require('fs');(async()=>{const[,,out,...sel]=process.argv;const{b,p}=await go(['pen.js','fig.js','low.js','props.js','hands.js','logo.js','logo2.js','close.js','cuts.js'],1920,1080);
-const u=await p.evaluate(sel=>{const k0=kist;let W=[];window.kist=function(s,w,d,N,S,...a){W.push([w[0]+d[0]*30*S,w[1]+d[1]*30*S,S,a[1]]);return k0(s,w,d,N,S,...a)};
+const go=require('./shot.cjs'),fs=require('fs');(async()=>{const[,,out,...sel]=process.argv;const{b,p}=await go(['pen.js','fig.js','low.js','props.js','hands.js','head.js','ink.js','logo.js','logo2.js','close.js','cuts.js','throw.js','sil.js'],1920,1080);await p.evaluate(()=>{MAN='S'});
+const u=await p.evaluate(sel=>{const k0=kist;let W=[];kist=function(s,w,d,N,S,...a){W.push([w[0]+d[0]*30*S,w[1]+d[1]*30*S,S,a[1]]);return k0(s,w,d,N,S,...a)};
 const o=document.createElement('canvas'),Z=300,C=8;const R=[];for(const e of sel){const[c,k]=e.split(':').map(Number);W=[];const cv=document.getElementById('c'),s=new Pen(cv.getContext('2d'),1920,1080);s.d=k;CN=c-1;CUTS[c-1][0](s,k/FPS+(CUTS[c-1][2]||0));for(const w of W){const t=document.createElement('canvas');t.width=t.height=Z;const r=w[2]>4?230:62*w[2];t.getContext('2d').drawImage(cv,w[0]-r,w[1]-r,2*r,2*r,0,0,Z,Z);R.push([t,e+(w[3]?' даль':' близь')])}}
 o.width=C*(Z+4);o.height=Math.ceil(R.length/C)*(Z+4);const g=o.getContext('2d');g.fillStyle='#888';g.fillRect(0,0,o.width,o.height);g.font='16px sans-serif';R.forEach(([t,n],i)=>{const x=(i%C)*(Z+4),y=Math.floor(i/C)*(Z+4);g.drawImage(t,x,y);g.fillStyle='red';g.fillText(n,x+5,y+16)});return o.toDataURL('image/png')},sel);
 fs.writeFileSync(out,Buffer.from(u.split(',')[1],'base64'));await b.close()})();

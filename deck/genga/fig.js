@@ -10,7 +10,7 @@ function joints(P,o,S){ // o — таз на экране
   const ch=[hip[0]+Math.sin(P.lean*D2)*SZ.to*S,hip[1]-Math.cos(P.lean*D2)*SZ.to*S];
   const leg=(q,dx)=>{const h=V.a(hip,[dx*S,0]),k=pt(h,q.t,SZ.th),a=pt(k,q.t-q.k,SZ.sh);return{h,k,a,f:q.f}};
   const up=V.n(V.s(ch,hip)),fw=[-up[1],up[0]];
-  const arm=(q,dx)=>{const s=V.a(ch,V.a(V.m(up,-14*S),V.m(fw,dx*S))),e=pt(s,q.u+P.lean*.2,SZ.ua),w=pt(e,q.u+q.e+P.lean*.2,SZ.fa);return{s,e,w}};
+  const arm=(q,dx)=>{const ra=(1-Math.cos((q.u+P.lean*.2)*D2))/2,s=V.a(ch,V.a(V.m(up,(-14+15*ra)*S),V.m(fw,(dx-6*ra)*S))),e=pt(s,q.u+P.lean*.2,SZ.ua*(q.us||1)),w=pt(e,q.u+q.e+P.lean*.2,SZ.fa*(q.fs||1));return{s,e,w}};
   return{hip,ch,up,fw,R:leg(P.R,-4),L:leg(P.L,5),aR:arm(P.aR,-4),aL:arm(P.aL,8),neck:V.a(ch,V.m(V.n(V.a(V.m(up,1),V.m(fw,.35))),SZ.nk*S)),ha:P.head+P.lean*.6}}
 // труба ткани с изломом в суставе; r — полуширины в трёх точках; возвращает контуры
 function limb(A,B,D,r,bulge=.12){const d1=V.n(V.s(B,A)),d2=V.n(V.s(D,B)),x=d1[0]*d2[1]-d1[1]*d2[0],sd=x>0?1:-1; // sd: сторона внутреннего угла = +нормаль*sd
@@ -52,12 +52,12 @@ function shoe(s,a,f,S,id,far){const c=Math.cos(f*D2),n=Math.sin(f*D2),q=(x,y)=>[
   s.ln(m([[5,-36],[-3,-44],[-9,-37],[4,-35],[14,-45],[17,-36],[6,-34]]),{w:1.3,i:.2,o:.2,id:id+12})}
 function drawArm(s,A,S,id,far,rs){const r=rs||[24*S,20*S,17*S],q=limb(A.s,A.e,A.w,r,.1),{ip,N1,N2,d1,d2,bend}=q;const hn=handOf(A,far);kist(s,A.w,hn.d,hn.N,S,id+30,far,hn.h.k,hn.h.ball);s.wipe(q.poly);
   if(far)s.hatch(q.poly,'c',{gap:9*S,w:6*S,a:.6,id});else{const m=[V.a(A.s,V.m(N1,r[0]*.2)),V.a(V.mix(A.s,A.e,.6),V.m(N1,r[1]*.05)),V.a(A.e,V.m(N1,-r[1]*.15)),V.a(V.mix(A.e,A.w,.4),V.m(N2,r[1]*.3)),V.a(A.w,V.m(N2,r[2]*.25))];s.hatch(crv(m).concat(crv(q.in2).reverse(),crv(q.in1).reverse()),'c',{gap:9*S,w:6*S,a:.5,id});s.ln(m,{k:'b',w:1.4,id:id+1})}
-  s.ln(q.out,{w:2.1,i:.1,o:.05,id:id+2});const f1=V.a(ip,V.a(V.m(d1,10*S),V.m(N1,-9*S)));s.ln([...q.in1,f1],{w:2,i:.1,o:.4,m1:0,id:id+3});s.ln(q.in2,{w:2,i:.05,o:.05,id:id+4});
+  if(A.seam>.1){const r0=r[0],Q=[V.a(A.s,V.m(N1,r0*.98)),V.a(A.s,V.a(V.m(N1,r0*.5),V.m(d1,-9*S))),V.a(A.s,V.a(V.m(N1,-r0*.4),V.m(d1,-10*S))),V.a(A.s,V.m(N1,-r0*.98))];s.wipe(crv(Q));s.ln(Q,{w:1.7*A.seam,i:.25,o:.25,m0:.2,m1:.2,brk:0,id:id+20})}s.ln(q.out,{w:2.1,i:.1,o:.05,id:id+2});const f1=V.a(ip,V.a(V.m(d1,10*S),V.m(N1,-9*S)));s.ln([...q.in1,f1],{w:2,i:.1,o:.4,m1:0,id:id+3});s.ln(q.in2,{w:2,i:.05,o:.05,id:id+4});
   const a=V.a(ip,V.m(d2,8*S)),b=V.a(a,V.a(V.m(N2,-13*S),V.m(d2,-4*S)));s.ln([a,V.a(V.mix(a,b,.5),V.m(d2,3*S)),b],{w:1.5,o:.5,m1:0,id:id+5});const c=V.a(ip,V.m(d1,-11*S)),e=V.a(c,V.a(V.m(N1,-15*S),V.m(d1,7*S)));s.ln([c,V.a(V.mix(c,e,.5),V.m(d1,-3*S)),e],{w:1.5,o:.5,m1:0,id:id+6});
   const w0=V.a(A.w,V.m(N2,-r[2])),w1=V.a(A.w,V.m(N2,r[2]));s.ln([w0,V.a(A.w,V.m(d2,5*S)),w1],{w:1.9,ov:1,id:id+7});const y0=V.a(w0,V.m(d2,-13*S)),y1=V.a(w1,V.m(d2,-13*S));s.ln([y0,V.a(V.mix(y0,y1,.5),V.m(d2,3*S)),y1],{w:1.5,id:id+8});for(let i=1;i<4;i++)s.ln([V.mix(w0,w1,i/4),V.mix(y0,y1,i/4)],{w:1,dk:.7,id:id+9+i})}
 // кисть (hands.js): без указаний ближняя рука — кулак тылом, дальняя — кулак ладонью; dir и dw доворачивают запястье
 function handOf(A,far){const h=A.hd||{k:far?'B':'A'},d2=V.n(V.s(A.w,A.e)),d=h.dir?V.n(V.mix(d2,h.dir,h.dw==null?1:h.dw)):d2;return{h,d,N:V.r(d)}}
-function drawTorso(s,J,S,id,fl=0){const{hip,ch,up,fw}=J,q=(x,y)=>V.a(hip,V.a(V.m(fw,x*S),V.m(up,y*S))); // x вперёд, y вверх
+function drawTorso(s,J,S,id,fl=0){const{hip,ch,up,fw}=J,q=(x,y)=>V.a(hip,V.a(V.m(fw,(x+(J.bow||0)*Math.sin(Math.PI*cl(y/165)))*S),V.m(up,y*S))); // x вперёд, y вверх
   const back=[q(-26,168),q(-44,146),q(-50,104),q(-46,58),q(-50,16+fl*6),q(-55-fl*10,-14+fl*8)],front=[q(24,160),q(36,136),q(40,96),q(37,50),q(42,12),q(40,-20)],hem=[back[5],q(-30,-22+fl*4),q(4,-26),q(40,-20)];
   const poly=crv(back).concat(crv(hem),crv(front).reverse());s.wipe(poly);const sb=[q(-14,150),q(-18,110),q(-6,70),q(-20,40),q(-12,6),q(-18,-24)];s.hatch(crv(sb).concat(crv(back).reverse()),'c',{gap:11*S,w:8*S,a:.5,id});s.ln(sb,{k:'b',w:1.5,id:id+1});
   s.ln(back,{w:2.3,i:.08,o:.06,id:id+2});s.ln(front,{w:2.2,i:.1,o:.06,id:id+3});s.ln(hem,{w:2.1,ov:2,id:id+4});s.ln([V.a(back[5],V.m(up,15*S)),q(-28,-7+fl*4),q(6,-11),q(41,-5)],{w:1.7,id:id+5});for(let i=0;i<9;i++){const x=lerp(-46-fl*7,36,i/8);s.ln([q(x,-7+(i<3?fl*5:0)),q(x-1,-20+(i<3?fl*5:0))],{w:1,dk:.7,id:id+6+i})}
