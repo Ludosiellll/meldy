@@ -11,7 +11,7 @@
  *
  * Env: ID=1 (the entity of the player to be), START_MS / END_MS (a stretch of the recording), FPS=30, VIEW=3d|light|2d
  * (the device's pin, phone/arena.ts), DSF=2 (pixels a point), SCHEME=light|dark, MOTION=reduce, SHOT=x,y,w,h (a part of
- * the screen), OPTS=<n> (that many options on every question), ROOT (another checkout's frontend: before and after
+ * the screen), OPTS=<n> (that many options on every question), WARM_MS=1000 (played before the stretch), ROOT (another checkout's frontend: before and after
  * with one script), PORT, VITE_CACHE.
  *
  * DRIVE=1: the own character is moved by the page's own commands, as the room would move it (the class stays as
@@ -367,9 +367,10 @@ async function run(what, recPath, dir, W, H) {
   const drop = Number(env('DROP', Infinity));
   const act = acting(page, cdp);
   try {
-    // a second at the page's own frames first, so that what follows is a running game
-    if (start > 1500) await page.clock.fastForward(start - 1000);
-    await page.clock.runFor(Math.min(start, 1000));
+    // some time at the page's own frames first, so that what follows is a running game with its clock settled
+    const warm = Math.min(start, Number(env('WARM_MS', 1000)));
+    if (start - warm > 500) await page.clock.fastForward(start - warm);
+    await page.clock.runFor(start - warm > 500 ? warm : start);
     const before = what === 'perf' ? await spent(cdp) : null;
     if (before !== null) await page.evaluate(() => window.__lab.start());
     else mkdirSync(dir, { recursive: true });

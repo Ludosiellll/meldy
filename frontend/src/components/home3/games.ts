@@ -3,18 +3,21 @@
  * in the order of the row under the film. The heading's number, the row, the stage and the static first screen
  * (index.html) all come from `landingGames()`.
  *
- * To add a game: record it twice from one replay (the projector 1280 × 720 and a player's phone 400 × 866, the same
- * milliseconds, 25 fps), cut both with `node scripts/footage-parts.mjs`, paste the printed definitions into
- * lib/footage.ts, and give them here as `wall` and `phone` with the colours of the projector's left edge as `edge`. A game
- * without its recording never shows, so the page is whole with three games and with five.
+ * `node scripts/landing-clips.mjs` records all of them, each twice from one replay (the projector and a player's phone,
+ * the same milliseconds), cuts the films and prints the definitions for lib/footage.ts with the colours of the projector's
+ * left edge. A game without its recording never shows, so the page is whole with three games and with five.
  */
 import {
   LANDING_BATTLE,
   LANDING_BATTLE_PHONE,
   LANDING_CHASE,
   LANDING_CHASE_PHONE,
+  LANDING_SNOW,
+  LANDING_SNOW_PHONE,
   LANDING_STAND,
   LANDING_STAND_PHONE,
+  LANDING_TRACK,
+  LANDING_TRACK_PHONE,
   type Footage,
 } from '../../lib/footage';
 import { NEW_GAMES_READY } from '../../lib/live/newGames';
@@ -44,13 +47,16 @@ export interface LandingGame {
 
 /** The arena at night, where the three first games are played: one field for all three. */
 const NIGHT = ['#282153', '#1e1c46', '#131a38', '#080a21'] as const;
+/** The track's sky and grass and the snow's evening, darker than in the recording: white words are read on them. */
+const MEADOW = ['#335aba', '#2f7f86', '#37834b', '#2f7a3f'] as const;
+const SNOW = ['#2f4081', '#4f5c96', '#5f6ca3', '#56639a'] as const;
 
 const ALL: readonly LandingGame[] = [
   {
     id: 'stand',
     name: 'Встань на ответ',
     rule: 'Встаньте на верный ответ. Остальной пол провалится.',
-    alt: 'Игра «Встань на ответ» на проекторе. Класс бежит к ответам, потом пол под неверными ответами проваливается. Устояли 18 из 30.',
+    alt: 'Игра «Встань на ответ» на проекторе. Класс бежит к ответам, потом пол под неверными ответами проваливается. Устояли 18 из 24.',
     wall: LANDING_STAND,
     phone: LANDING_STAND_PHONE,
     edge: NIGHT,
@@ -60,7 +66,7 @@ const ALL: readonly LandingGame[] = [
     id: 'chase',
     name: 'Убеги от Дедлайна',
     rule: 'Дедлайн гонится за классом. Успейте встать на верный ответ.',
-    alt: 'Игра «Убеги от Дедлайна» на проекторе. Класс убегает и встаёт на ответы, потом неверный пол проваливается. Устояли 15 из 24.',
+    alt: 'Игра «Убеги от Дедлайна» на проекторе. Класс убегает и встаёт на ответы, потом неверный пол проваливается. Устояли 13 из 24.',
     wall: LANDING_CHASE,
     phone: LANDING_CHASE_PHONE,
     edge: NIGHT,
@@ -80,21 +86,21 @@ const ALL: readonly LandingGame[] = [
     id: 'track',
     name: 'Полоса препятствий',
     rule: 'Добегите до ворот с верным ответом.',
-    alt: 'Игра «Полоса препятствий» на проекторе. Класс бежит к воротам с ответами мимо вертушек и мячей.',
-    wall: null,
-    phone: null,
-    edge: ['#62c471', '#62c471', '#62c471', '#62c471'],
-    ink: 'dark',
+    alt: 'Игра «Полоса препятствий» на проекторе. Класс бежит к воротам с ответами мимо вертушек и мячей, потом неверные ворота закрываются. Верно ответили 15 из 24.',
+    wall: LANDING_TRACK,
+    phone: LANDING_TRACK_PHONE,
+    edge: MEADOW,
+    ink: 'light',
   },
   {
     id: 'snow',
     name: 'Снежки',
     rule: 'Попадите снежком в вагон с верным ответом.',
-    alt: 'Игра «Снежки» на проекторе. Класс бросает снежки в вагоны с ответами.',
-    wall: null,
-    phone: null,
-    edge: ['#a9b7de', '#a9b7de', '#a9b7de', '#a9b7de'],
-    ink: 'dark',
+    alt: 'Игра «Снежки» на проекторе. Класс бросает снежки в вагоны с ответами и уворачивается от больших снежков. Верно ответили 14 из 24.',
+    wall: LANDING_SNOW,
+    phone: LANDING_SNOW_PHONE,
+    edge: SNOW,
+    ink: 'light',
   },
 ];
 

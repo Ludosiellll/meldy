@@ -11,7 +11,7 @@
  * the colours of the projector's left edge for home3/games.ts go to <work>/defs.txt. «Битва с монстром» is drawn by
  * battle-local.mjs from the app's demo server, the rest is the same.
  *
- * --keep draws again from the recordings that <work> already has; --no-cut leaves public/game/footage alone (the clips
+ * --keep takes the recordings and the projector's films that <work> already has; --no-cut leaves public/game/footage alone (the clips
  * stay in <work>). The pupil is one who answers right after the longest way inside the clip; both screens call them «Вы».
  *
  * Needs ffmpeg, ffprobe, a Python with the backend's packages (MELDY_PY) and Playwright (the project's or on NODE_PATH).
@@ -44,8 +44,8 @@ const LIMIT = { wall: 900, phone: 450 };
 const GAMES = {
   stand: { q: ['Какая планета ближе всего к Солнцу?', ['Венера', 'Меркурий', 'Марс', 'Земля'], 1], time: 10, seed: 11, from: 2000, to: 2750 },
   chase: { q: ['Какой город столица Австралии?', ['Сидней', 'Мельбурн', 'Канберра', 'Перт'], 2], time: 10, seed: 24, from: 2000, to: 2750 },
-  track: { q: ['Кто написал «Капитанскую дочку»?', ['Гоголь', 'Лермонтов', 'Пушкин', 'Толстой'], 2], time: 10, seed: 13, from: 2800, to: 3200 },
-  snow: { q: ['Чему равно 7 × 8?', ['54', '48', '64', '56'], 3], time: 10, seed: 14, from: 2800, to: 3200 },
+  track: { q: ['Кто написал «Капитанскую дочку»?', ['Гоголь', 'Лермонтов', 'Пушкин', 'Толстой'], 2], time: 10, seed: 13, from: 3400, to: 3200, ahead: 0 },
+  snow: { q: ['Чему равно 7 × 8?', ['54', '48', '64', '56'], 3], time: 10, seed: 14, from: 3400, to: 3200 },
 };
 
 /** «Битва с монстром» is the app's own demo game (battle-local.mjs): ms from the opening of its question. */
@@ -244,8 +244,7 @@ async function battle() {
   const times = [String(BATTLE.from - JOIN * FRAME), String(BATTLE.to)];
   const [wall, phone] = [join(work, 'battle-wall'), join(work, 'battle-phone')];
   await node('battle-local.mjs', ['host', wall, '1280', '720', '1', ...times], { HIDE, PORT: '3393', VITE_CACHE: join(work, 'vite-wall') });
-  const beat = JSON.parse(readFileSync(join(wall, 'counts.json'), 'utf8')).filter(([, n]) => n > 0).map(([t]) => t);
-  await node('battle-local.mjs', ['phone', phone, '390', '844', '2', ...times], { BEAT: JSON.stringify(beat), PORT: '3394', VITE_CACHE: join(work, 'vite-phone') });
+  await node('battle-local.mjs', ['phone', phone, '390', '844', '2', ...times], { PORT: '3394', VITE_CACHE: join(work, 'vite-phone') });
   give('battle', { wall: pictures(wall), phone: pictures(phone) });
 }
 
@@ -270,14 +269,17 @@ async function round(kind) {
 
   const START_MS = String(from - JOIN * FRAME);
   const film = { START_MS, END_MS: String(to), FPS: String(FPS) };
-  await node('stand-local.mjs', ['replay', wallJson, join(work, `${kind}-wall`), '1280', '720'], {
+  const wall = join(work, `${kind}-wall`, 'stand-1280x720.mp4');
+  if (!has('keep') || !existsSync(wall)) await node('stand-local.mjs', ['replay', wallJson, dirname(wall), '1280', '720'], {
     ...film, QUERY: '&q=0&aa=1', CRF: '10', PRESET: 'fast', JPEG_Q: '96', HIDE, VPORT: '3391', VITE_CACHE: join(work, 'vite-wall'),
   });
   const pics = join(work, `${kind}-phone`);
+  // half a frame ahead (`ahead`), so that its seconds change on the projector's frame and not on the next one
+  const { ahead = FRAME / 2 } = GAMES[kind];
   await node('phone-local.mjs', ['frames', phoneJson, pics, '390', '844'], {
-    ...film, ID: String(id), DSF: '2', ACTS: JSON.stringify(touches(rec, id, from - JOIN * FRAME, to)), PORT: '3392', VITE_CACHE: join(work, 'vite-phone'),
+    START_MS: String(Number(START_MS) + ahead), END_MS: String(to + ahead), WARM_MS: '4000', FPS: String(FPS), ID: String(id), DSF: '2', ACTS: JSON.stringify(touches(rec, id, from - JOIN * FRAME, to)), PORT: '3392', VITE_CACHE: join(work, 'vite-phone'),
   });
-  give(kind, { wall: ['-i', join(work, `${kind}-wall`, 'stand-1280x720.mp4')], phone: pictures(pics) });
+  give(kind, { wall: ['-i', wall], phone: pictures(pics) });
 }
 
 for (const kind of only) await (kind === 'battle' ? battle() : round(kind));

@@ -84,76 +84,128 @@ export const STAND_RUN_PHONE: Footage = {
  */
 
 /**
- * «Встань на ответ» on the projector: 30 players, the ringing alarm clock, «Какая планета ближе всего к Солнцу?», the
- * floor under the wrong answers falls, «Устояли 18 из 30». 850 KB in 10 parts.
+ * «Встань на ответ» on the projector: 24 players, the ringing alarm clock, «Какая планета ближе всего к Солнцу?», the
+ * floor under the wrong answers falls, «Устояли 18 из 24». 812 KB in 9 parts.
  */
 export const LANDING_STAND: Footage = {
-  ...files('landing-stand', '4d5d79989d', 10),
+  ...files('landing-stand', 'd71cbaee3a', 9),
   width: 1280,
   height: 720,
-  duration: 10.72,
-  type: 'video/mp4; codecs="avc1.640032"',
-  backdrop: '#1a1b41',
-};
-
-/** The same game on the phone of one player: «Вы на ответе Меркурий», then «Верно». 339 KB in 4 parts. */
-export const LANDING_STAND_PHONE: Footage = {
-  ...files('landing-stand-phone', '1b7b77892b', 4),
-  width: 400,
-  height: 866,
-  duration: 10.72,
+  duration: 11,
   type: 'video/mp4; codecs="avc1.640028"',
   backdrop: '#1a1b41',
 };
 
 /**
- * «Убеги от Дедлайна» on the projector: 24 players, two hunters, «Какой город столица Австралии?», «Устояли 15 из 24».
- * 813 KB in 9 parts.
+ * The same game on the phone of one player: from «Венера» to «Меркурий», then «Верно». 421 KB in 5 parts.
  */
-export const LANDING_CHASE: Footage = {
-  ...files('landing-chase', '3f22e4adf5', 9),
-  width: 1280,
-  height: 720,
-  duration: 10.88,
-  type: 'video/mp4; codecs="avc1.640032"',
+export const LANDING_STAND_PHONE: Footage = {
+  ...files('landing-stand-phone', 'a9c9194fee', 5),
+  width: 400,
+  height: 866,
+  duration: 11,
+  type: 'video/mp4; codecs="avc1.64001f"',
   backdrop: '#1a1b41',
 };
 
-/** The same chase on the phone of a player who is caught once and still stands on the right answer. 433 KB in 5 parts. */
+/**
+ * «Убеги от Дедлайна» on the projector: 24 players, two hunters, «Какой город столица Австралии?», «Устояли 13 из 24». 894 KB in 10 parts.
+ */
+export const LANDING_CHASE: Footage = {
+  ...files('landing-chase', '71c99195b6', 10),
+  width: 1280,
+  height: 720,
+  duration: 11,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: '#1a1b41',
+};
+
+/**
+ * The same chase on the phone of a player who runs across the whole floor to «Канберра» and stands. 439 KB in 5 parts.
+ */
 export const LANDING_CHASE_PHONE: Footage = {
-  ...files('landing-chase-phone', '84319a051a', 5),
+  ...files('landing-chase-phone', '36f97aec6f', 5),
   width: 400,
   height: 866,
-  duration: 10.88,
-  type: 'video/mp4; codecs="avc1.640028"',
+  duration: 11,
+  type: 'video/mp4; codecs="avc1.64001f"',
   backdrop: '#1a1b41',
 };
 
 /**
  * «Битва с монстром» on the projector: 24 players answer «Кто написал „Капитанскую дочку“?», the hits land, «Верно
- * 20 из 24». 562 KB in 7 parts.
+ * 20 из 24». 829 KB in 9 parts.
  */
 export const LANDING_BATTLE: Footage = {
-  ...files('landing-battle', 'c16be8987b', 7),
+  ...files('landing-battle', '44a6b23215', 9),
   width: 1280,
   height: 720,
-  duration: 7.52,
-  type: 'video/mp4; codecs="avc1.640032"',
+  duration: 8,
+  type: 'video/mp4; codecs="avc1.640028"',
   backdrop: '#1a1b41',
 };
 
 /**
- * The same question on a player's phone: the four answers, «Ваш ответ пришёл вторым» with the class's answers counted as
- * on the projector, «Верно», the monster's health down to 65 %. The phone asks the server on
- * the projector's beat here, so the two counters change together. 180 KB in 2 parts.
+ * The same question on a player's phone: the four answers, the class's answers counted as on the projector, «Верно», the
+ * monster's health going down. 145 KB in 2 parts.
  */
 export const LANDING_BATTLE_PHONE: Footage = {
-  ...files('landing-battle-phone', '61a2b22d26', 2),
+  ...files('landing-battle-phone', '7867a29992', 2),
   width: 400,
   height: 866,
-  duration: 7.52,
-  type: 'video/mp4; codecs="avc1.640028"',
+  duration: 8,
+  type: 'video/mp4; codecs="avc1.64001f"',
   backdrop: '#f1f2ed',
+};
+
+/**
+ * «Полоса препятствий» on the projector: 24 players past the turning bars and the balls to «Кто написал „Капитанскую
+ * дочку“?», the wrong gates shut, «Верно 15 из 24». 985 KB in 11 parts.
+ */
+export const LANDING_TRACK: Footage = {
+  ...files('landing-track', '6ec9927bc9', 11),
+  width: 1280,
+  height: 720,
+  duration: 10.08,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: 'linear-gradient(#2956bb 50%, #797fa6 50%)',
+};
+
+/**
+ * The same run on the phone of one player: the stick, the gates, «Верно». 421 KB in 5 parts.
+ */
+export const LANDING_TRACK_PHONE: Footage = {
+  ...files('landing-track-phone', '2375964fdd', 5),
+  width: 400,
+  height: 866,
+  duration: 10.08,
+  type: 'video/mp4; codecs="avc1.64001f"',
+  backdrop: 'linear-gradient(#2855b8 50%, #bfbfb3 50%)',
+};
+
+/**
+ * «Снежки» on the projector: 24 players throw at the wagons of «Чему равно 7 × 8?» and run from the big snowballs,
+ * «Верно 14 из 24». 984 KB in 11 parts.
+ */
+export const LANDING_SNOW: Footage = {
+  ...files('landing-snow', 'd1d8178c02', 11),
+  width: 1280,
+  height: 720,
+  duration: 10.08,
+  type: 'video/mp4; codecs="avc1.640028"',
+  backdrop: 'linear-gradient(#2b4083 50%, #8f9dcd 50%)',
+};
+
+/**
+ * The same yard on the phone of one player: the stick, «Бросить», «Верно». 419 KB in 5 parts.
+ */
+export const LANDING_SNOW_PHONE: Footage = {
+  ...files('landing-snow-phone', '94bd065065', 5),
+  width: 400,
+  height: 866,
+  duration: 10.08,
+  type: 'video/mp4; codecs="avc1.64001f"',
+  backdrop: 'linear-gradient(#2b3c7d 50%, #8d9ccb 50%)',
 };
 
 /**
@@ -263,6 +315,10 @@ export const ALL_FOOTAGE: readonly Footage[] = [
   LANDING_CHASE_PHONE,
   LANDING_BATTLE,
   LANDING_BATTLE_PHONE,
+  LANDING_TRACK,
+  LANDING_TRACK_PHONE,
+  LANDING_SNOW,
+  LANDING_SNOW_PHONE,
   LANDING_ORAL,
   LANDING_LECTURE_WIDE,
   LANDING_LECTURE_PHONE,

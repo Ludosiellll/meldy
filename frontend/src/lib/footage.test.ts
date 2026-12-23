@@ -13,8 +13,12 @@ import {
   LANDING_LECTURE_WIDE,
   LANDING_ORAL,
   LANDING_PLAN,
+  LANDING_SNOW,
+  LANDING_SNOW_PHONE,
   LANDING_STAND,
   LANDING_STAND_PHONE,
+  LANDING_TRACK,
+  LANDING_TRACK_PHONE,
   STAND_RUN,
   STAND_RUN_PHONE,
   canPlayFootage,
@@ -147,6 +151,8 @@ describe('the landing’s recordings (owner, 23.12)', () => {
     ['landing-stand', LANDING_STAND, LANDING_STAND_PHONE],
     ['landing-chase', LANDING_CHASE, LANDING_CHASE_PHONE],
     ['landing-battle', LANDING_BATTLE, LANDING_BATTLE_PHONE],
+    ['landing-track', LANDING_TRACK, LANDING_TRACK_PHONE],
+    ['landing-snow', LANDING_SNOW, LANDING_SNOW_PHONE],
   ];
   const STUDY: Array<[string, Footage]> = [
     ['landing-oral', LANDING_ORAL],

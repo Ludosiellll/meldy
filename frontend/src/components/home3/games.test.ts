@@ -4,9 +4,10 @@ import { NEW_GAMES_READY, landingGames } from './games';
 import { LANDING_STAND, LANDING_STAND_PHONE } from '../../lib/footage';
 
 describe('the landing’s games as data', () => {
-  it('today are the three live ones, in the order of the row', () => {
-    expect(NEW_GAMES_READY).toBe(false);
-    expect(landingGames().map(({ name }) => name)).toEqual(['Встань на ответ', 'Убеги от Дедлайна', 'Битва с монстром']);
+  it('are five, in the order of the row; without the two new ones, three', () => {
+    expect(NEW_GAMES_READY).toBe(true);
+    expect(landingGames().map(({ name }) => name)).toEqual(['Встань на ответ', 'Убеги от Дедлайна', 'Битва с монстром', 'Полоса препятствий', 'Снежки']);
+    expect(landingGames(false).map(({ id }) => id)).toEqual(['stand', 'chase', 'battle']);
   });
 
   it('never show a game without its two recordings, even with the switch on', () => {

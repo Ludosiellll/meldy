@@ -6,29 +6,28 @@
  *   node scripts/battle-local.mjs host|phone <dir> <W> <H> <pixels a point> <start ms> <end ms>
  *
  * The times count from the opening of the question. The demo server is changed only while it is served (`film` below): a
- * school question, bots that answer in the first five seconds, the pupil «Вы», and a phone that asks for the state on the
- * projector's beat (BEAT), so that both screens count the answers on the same frame. The host's run writes when its count
- * changed to <dir>/counts.json, the phone's run does the same: [[ms, answers], …].
+ * school question, bots that answer in the first five seconds, the pupil «Вы», and one beat (BEAT) on which both screens
+ * ask for the state, so that they count the answers on the same frame. Each run prints when its count changed.
  *
- * Env: ANSWER_AT=1800 (when «Вы» answers), BEAT=[ms, …] (when the phone's reads come back), HIDE=<css>, PORT, VITE_CACHE.
+ * Env: HIDE=<css>, PORT, VITE_CACHE.
  */
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [who, out, W, H, DPR, A, B] = process.argv.slice(2);
 const STEP = 40;
-const ANSWER_AT = Number(process.env.ANSWER_AT || 1800);
+/** When «Вы» answers: the phone shows the count with its own answer at once, the projector on its next read. */
+const ANSWER_AT = who === 'phone' ? 2380 : 2240;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const GAME = '11111111-1111-4111-8111-111111111111';
 const HOST = 'H'.repeat(43);
 const TOKEN = 'P'.repeat(43);
 const PIN = '482913';
-/** The demo server answers a read after this long, ms: the phone asks so much before the projector's count changes. */
-const LATENCY = 60;
-const BEAT = JSON.parse(process.env.BEAT || '[]').map((t) => t - LATENCY - 20);
+/** When both screens ask for the state, ms. */
+const BEAT = [2420, 3420];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** For Vite: the demo server as the film needs it. A place that is no longer in the source stops the recording. */
@@ -47,7 +46,7 @@ const film = {
   }
   return instance;`],
         ['return fast ? POLL_FAST_MS : POLL_SLOW_MS;', `const opens = Date.parse((current as { question?: { opens_at?: string } } | null)?.question?.opens_at ?? '');
-    const beat = window.__beat && !o.fastIn && Number.isFinite(opens) ? window.__beat.find((t) => t > Date.now() - opens + 5) : undefined;
+    const beat = window.__beat && Number.isFinite(opens) ? window.__beat.find((t) => t > Date.now() - opens + 5) : undefined;
     return beat !== undefined ? beat - (Date.now() - opens) : fast ? POLL_FAST_MS : 1000;`],
         ['let instance: LiveApi', 'declare global { interface Window { __live?: LiveApi; __beat?: number[] } }\nlet instance: LiveApi'],
       ]);
@@ -132,7 +131,7 @@ try {
   await context.addInitScript(([g, m]) => sessionStorage.setItem(`meldy.live.game.${g}`, JSON.stringify({ ...m, guest: true, joinedAt: null })), [GAME, mine]);
   await page.clock.install({ time: new Date('2026-12-23T09:00:00Z') });
   await context.addInitScript(frameScript);
-  if (phone) await context.addInitScript((beat) => (window.__beat = beat), BEAT);
+  await context.addInitScript((beat) => (window.__beat = beat), BEAT);
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   await page.addStyleTag({ content: `[class*="tsqd"]{display:none!important}${process.env.HIDE || ''}${phone ? '*:focus,*:focus-visible{outline:none!important}' : ''}` });
   const probe = () => page.evaluate((g) => {
@@ -174,7 +173,6 @@ try {
     if (t >= +B) break;
     if (t >= +A) await page.screenshot({ path: join(out, `f${String(n++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 95 });
   }
-  writeFileSync(join(out, 'counts.json'), JSON.stringify(counts));
   console.log(`${who}: ${n} frames, answers ${JSON.stringify(counts)}`);
 } finally {
   await browser.close();
