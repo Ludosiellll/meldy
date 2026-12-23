@@ -285,7 +285,7 @@ export class CrowdPlayer implements Motion {
     this.alpha = b.alpha ?? 1;
   }
 
-  playUpper(pose: Pose | null, rate = 1): void {
+  playUpper(pose: Pose | null, rate?: number): void {
     this.posed.upper.play(pose, rate);
   }
 

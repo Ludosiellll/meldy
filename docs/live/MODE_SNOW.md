@@ -76,10 +76,33 @@ Scripted pupils (`backend/scripts/live_bots.py`; 15 % never look at the rings), 
 
 Nobody is buried in the last 3.5 s. A tick with 60 throwers: p50 0.10 ms, p99 0.82 ms of CPU.
 
-## 6. Tests
+## 6. The picture
+
+`frontend/src/components/live/stand/rounds/snow/`, the same scene on the projector and on a phone; the world is
+`lib/live/three/worlds/snow.ts`, its places are `yardPlan.ts`. Where the train is comes from `train.ts` alone.
+
+| when | what is seen |
+|---|---|
+| countdown | the projector stands at the rails while the train comes in from the right; it stops 1.25 s before the opening and the camera goes back over the class. With less time left the train stands there at once |
+| a throw | the ball goes from the hip over the head and leaves the hand 0.17 s after the press, the legs run on. It lands 0.9 s after the press; the snow in a wagon is its share of the class |
+| a volley | the ring is there in the frame of the event and is full at `land`; the balls come from the boss's own heap |
+| under the snow | a heap up to the neck until the room lets go |
+| nobody to throw at | no event comes: he walks, jeers and threatens on his own |
+| last 3 s | he threatens; at zero the wheels lock. Nothing tells the right wagon before the blow less 0.35 s |
+| the blow (`closes + 0.75 s` or later) | the right wagon fires a ball for each right answer, the others tip their snow over those who missed. Half the class or more right: he becomes a snowman, and bursts out of it 1.6 s later (in a defeat he stays one). Fewer: he shakes the snow off and roars. Nobody: he laughs |
+| `back_at` | the heaps let go; ghosts come out of the snow |
+
+A press is drawn at once on the phone that made it (`RoundScene.press`). Without 3D: `flat.ts`, the yard from above.
+
+Weight on the projector with 40 players (1600 × 900, outlines on, 23.12): 199,700 triangles in the round, 205,710 at most
+with 24 right, 207,558 with nobody right and all 40 under the snow; 45 draw calls, 58 as the ghosts come out. The budget
+is 210,000 and 100.
+
+## 7. Tests
 
 `backend/tests/test_live_snow.py` (presses at zero, two in one tick, the cooldown, the burial and the time that comes
 back); a whole round over the socket in `test_live_stand_api.py`, one inside a battle in `test_live_mixed_api.py`;
-`frontend/src/lib/live/move/train.test.ts`, `client.test.ts` (a tap that arrives once). A local game:
+`frontend/src/lib/live/move/train.test.ts`, `client.test.ts` (a tap that arrives once); the picture:
+`frontend/src/components/live/stand/rounds/snow/*.test.ts`. A local game:
 `live_stand_local.py --local --kind snow`; with the projector, from `frontend/`:
 `KIND=snow node scripts/stand-local.mjs open`.

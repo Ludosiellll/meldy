@@ -113,6 +113,6 @@ export async function snowScene(kit: KitImpl, view: View, n: number, count: numb
     world.ring(1, 1100, 720, (now / 1.4 + 0.5) % 1);
     for (let i = 0; i < 5; i++) world.heap(i, 220 + i * 260, 780, Math.min(1, Math.max(0, (now - 1 - i * 0.2) / 0.3)));
     boss.setBody({ scale: at > 1.1 ? 0 : 1 });
-    world.snowman(at > 1.1 ? Math.min(1, (at - 1.1) / 0.3) : 0, at > 2.7 ? at - 2.7 : 0);
+    world.snowman(at > 1.1 && at < 2.7 ? Math.min(1, (at - 1.1) / 0.3) : 0);
   };
 }
