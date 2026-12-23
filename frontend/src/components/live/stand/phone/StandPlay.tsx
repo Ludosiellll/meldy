@@ -308,6 +308,8 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
       if (me && zone < 0 && L.world !== 'arena') zone = (me.flags >> ZONE_SHIFT) - 1;
       if (zone >= L.options) zone = -1;
       const holding = L.asking && (L.phase === 'reveal' || client.holding());
+      // The track takes who erred out of the pen with the result, before the blow is seen: the answer stays on until then.
+      if (holding && zone < 0 && zoneShown >= 0) zone = zoneShown;
       const held = !!me && (me.flags & F_FROZEN) !== 0;
       // caught by «Дедлайн», hit by a bar, under the snow: held a moment
       const caught = L.asking && !!me && (me.flags & F_CAUGHT) !== 0;
