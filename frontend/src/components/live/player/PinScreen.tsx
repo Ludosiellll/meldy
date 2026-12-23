@@ -33,8 +33,9 @@ export function PinScreen({ ctl, error, initial, busy, onLeave }: { ctl: PlayerC
             Назад
           </button>
         ) : null}
-        <h1 className="lp-h1">Битва с монстром</h1>
-        <p className="lp-sub">Весь класс против Дедлайна. Введите PIN с экрана ведущего.</p>
+        {/* Which game it is, only the PIN says: until then the screen names none. */}
+        <h1 className="lp-h1">Игра в классе</h1>
+        <p className="lp-sub">Введите PIN с экрана ведущего.</p>
         <div className="lp-pin-boss">
           <LiveBoss size={150} phase={0} />
         </div>

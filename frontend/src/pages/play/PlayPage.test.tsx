@@ -52,7 +52,7 @@ describe('/play', () => {
 
   it('a link with a PIN of no game: said on the PIN screen, before the character', async () => {
     await open('/play?pin=111111');
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
     expect(screen.getByLabelText('PIN игры')).toHaveValue('111 111');
     expect(screen.getByRole('alert').textContent).toMatch(/^Игры с PIN 111.111 нет/);
   });
@@ -89,7 +89,7 @@ describe('/play', () => {
     });
     expect(where).toBe('/play?fake=1&pin=482913');
     fireEvent.click(screen.getByRole('button', { name: 'Другой PIN' }));
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
   });
 
   it('joins and keeps the token in this tab only (sessionStorage)', async () => {

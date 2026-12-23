@@ -147,7 +147,7 @@ describe('/tg/play in Telegram', () => {
     await act(async () => {
       w.pressBack();
     });
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
     expect(w.BackButton.isVisible).toBe(false);
   });
 
@@ -243,7 +243,7 @@ describe('/tg/play in Telegram', () => {
   it('startapp with a PIN of no game: said on the PIN screen before the character', async () => {
     w = gameWebApp({ startParam: '111111' });
     await open('/tg/play');
-    expect(screen.getByRole('heading', { name: 'Битва с монстром' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Игра в классе' })).toBeInTheDocument();
     expect(screen.getByRole('alert').textContent?.replace(/\u00a0/g, ' ')).toBe('Игры с PIN 111 111 нет. Проверьте цифры у ведущего.');
     expect(screen.queryByRole('heading', { name: 'Ваш персонаж' })).toBeNull();
   });
