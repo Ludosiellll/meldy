@@ -9,8 +9,9 @@
  * while the arena is on (`arenaLive`), from the moment it came on.
  * A final close (the game ended, kicked, a bad token, the room closed) stops for good and says why.
  */
-import { MoveClient, type MoveClientOptions, type MoveStatus } from '../../../../lib/live/move';
+import { MoveClient, type MoveClientOptions, type MoveStatus, type WorldId } from '../../../../lib/live/move';
 import { arenaLive, CLOSE, type StandHello, type StandMe, type StandMessage, type StandState } from '../../../../lib/live/move/protocol';
+import type { SceneHooks } from '../room';
 
 export const LOST_MS = 1000;
 /** Phones see others this far in the past (MODE_STAND §9: mobile jitter). */
@@ -29,6 +30,8 @@ export interface StandView {
   hello: StandHello | null;
   state: StandState | null;
   me: StandMe | null;
+  /** The world of the room's map: another one for a race or a snowball fight, the arena again after it. */
+  world: WorldId;
 }
 
 export interface SessionOptions {
@@ -43,7 +46,9 @@ export interface SessionOptions {
 
 export class StandSession {
   readonly client: MoveClient;
-  private view: StandView = { status: 'connecting', code: null, lost: false, ready: false, you: null, hello: null, state: null, me: null };
+  private view: StandView = { status: 'connecting', code: null, lost: false, ready: false, you: null, hello: null, state: null, me: null, world: 'arena' };
+  /** What a round's picture hears between the renders: another world, a moment of the round. */
+  readonly sceneHooks = new Set<Pick<SceneHooks, 'onWorld' | 'onEvent'>>();
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -63,8 +68,17 @@ export class StandSession {
       delayMs: PHONE_DELAY_MS,
       WebSocketImpl: o.WebSocketImpl,
       now: this.now,
-      onWelcome: (w) => this.set({ ready: true, you: w.you ?? null }),
+      onWelcome: (w) => this.set({ ready: true, you: w.you ?? null, world: this.client.world ?? 'arena' }),
       onStand: (m) => this.onStand(m),
+      onEvent: (e) => {
+        if (e.t === 'map') {
+          const world = this.client.world ?? 'arena';
+          this.set({ world });
+          for (const h of this.sceneHooks) h.onWorld?.(world);
+        } else if (e.t === 'ev') {
+          for (const h of this.sceneHooks) h.onEvent?.(e);
+        }
+      },
       onStatus: (status, code) => this.set({ status, code: status === 'closed' ? (code ?? null) : null }),
     });
   }
@@ -94,6 +108,11 @@ export class StandSession {
   /** The stick, each axis in [-1, 1] (+y down the map): batched by the client at 15 Hz, never sent per frame. */
   stick(x: number, y: number): void {
     this.client.setJoystick(x, y);
+  }
+
+  /** A button of the round («Прыгнуть»: B_JUMP): goes out at once, the own character jumps before the room answers. */
+  press(mask: number): void {
+    this.client.press(mask);
   }
 
   /** Why the room let this phone go for good, in the controller's terms; null while it may still come back. */

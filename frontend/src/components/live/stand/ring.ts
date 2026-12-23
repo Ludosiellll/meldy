@@ -36,8 +36,8 @@ export class Ring {
       a.placed = !!a.player;
       a.upper = null;
       // whatever the round did with its body is over
-      a.player?.playUpper?.(null);
-      a.player?.setBody?.(UPRIGHT);
+      a.player?.playUpper(null);
+      a.player?.setBody(UPRIGHT);
     }
     this.crowd.want(this.rows);
   }
@@ -146,7 +146,7 @@ export class Ring {
     }
     if (!moving) p.setFacing(facing(a, boss));
     p.setPosition(a.x, a.y, z);
-    p.setSpeed?.(moving ? FORM_SPEED : 0);
+    p.setSpeed(moving ? FORM_SPEED : 0);
     // in ice a character slides, it does not run
     if (moving && !a.iced) p.setPose('run');
     else if (at >= a.cheerFrom && at < a.cheerUntil && !a.iced) p.setPose('cheer');

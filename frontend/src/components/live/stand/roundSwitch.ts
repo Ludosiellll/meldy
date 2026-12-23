@@ -3,13 +3,12 @@
  * scene once, and hands the picture over when the kind or its world changes: the old round leaves, the world is
  * shown, the new one enters. Between the rounds of a battle no round is on: the class stands round the boss.
  *
- * A round enters when three things agree: the room's `state` names it, its files are here, and the room's map is its
- * world (the map comes with a `map` event before or after the state). A kind whose files do not load is played on
- * the board alone (`plain`).
+ * A round enters when all of these agree: the room's `state` names it, its files are here, its world is built, and the
+ * room's map is that world's (the map comes with a `map` event before or after the state). A kind whose files do not
+ * load is played on the board alone (`plain`).
  */
-import type { StandState } from '../../../lib/live/move';
+import type { StandState, WorldId } from '../../../lib/live/move';
 import { changeOf, isPlayed } from './plan';
-import type { WorldId } from './rounds/kit';
 import { ROUNDS, roundOf } from './rounds/registry';
 import type { RoundCtx, RoundFrame, RoundId, RoundKind, RoundPlay, RoundScene } from './rounds/types';
 
@@ -26,6 +25,8 @@ export class RoundSwitch {
   private readonly plays = new Map<RoundId, RoundPlay | null>();
   private readonly loading = new Map<RoundId, Promise<void>>();
   private readonly scenes = new Map<RoundId, RoundScene>();
+  /** The scenes still building their worlds. */
+  private readonly building = new Map<RoundId, Promise<void>>();
   private kind: RoundKind | null = null;
   private round: RoundScene | null = null;
   private world: WorldId = 'arena';
@@ -54,15 +55,17 @@ export class RoundSwitch {
       if (!p) {
         p = ROUNDS[id].load().then(
           (play) => void this.plays.set(id, play),
-          (e: unknown) => {
-            console.error(`live: the ${id} round plays without its picture`, e);
-            this.plays.set(id, null);
-          },
+          (e: unknown) => this.lose(id, e),
         );
         this.loading.set(id, p);
       }
       return p;
     }));
+  }
+
+  private lose(id: RoundId, why: unknown): void {
+    console.error(`live: the ${id} round plays without its picture`, why);
+    this.plays.set(id, null);
   }
 
   /**
@@ -73,7 +76,7 @@ export class RoundSwitch {
     await this.load(ids);
     const made = ids.filter((id) => !this.scenes.has(id) && this.scene(id));
     this.refresh();
-    await Promise.all(made.map((id) => this.scenes.get(id)?.ready));
+    await Promise.all(made.map((id) => this.building.get(id)));
     return made.some((id) => ROUNDS[id].world !== 'arena');
   }
 
@@ -84,15 +87,38 @@ export class RoundSwitch {
     if (!s && play && ctx) {
       s = play.scene(ctx);
       this.scenes.set(id, s);
+      if (s.ready) this.building.set(id, this.built(id, s, s.ready));
     }
     return s;
+  }
+
+  /** The scene's world is built: its round may be waiting for it. */
+  private async built(id: RoundId, scene: RoundScene, ready: Promise<unknown>): Promise<void> {
+    const failed = await ready.then(
+      () => null,
+      (e: unknown) => ({ why: e }),
+    );
+    // disposed meanwhile: a new arena has its own scenes
+    if (this.scenes.get(id) !== scene) return;
+    this.building.delete(id);
+    if (failed) {
+      this.lose(id, failed.why);
+      this.scenes.delete(id);
+      scene.dispose();
+    }
+    this.pick();
   }
 
   /** The arena and the boss are made anew: the rounds' scenes too. */
   reset(): void {
     this.leave();
+    this.drop();
+  }
+
+  private drop(): void {
     for (const s of this.scenes.values()) s.dispose();
     this.scenes.clear();
+    this.building.clear();
   }
 
   /** What a round draws with may be here now. */
@@ -169,7 +195,7 @@ export class RoundSwitch {
     }
     if (want.world !== this.world || !this.st) return false;
     const scene = this.scene(want.id);
-    if (!scene) return false;
+    if (!scene || this.building.has(want.id)) return false;
     this.host.show(want.world);
     this.kind = want;
     this.round = scene;
@@ -184,8 +210,7 @@ export class RoundSwitch {
   }
 
   dispose(): void {
-    for (const s of this.scenes.values()) s.dispose();
-    this.scenes.clear();
+    this.drop();
     this.round = null;
     this.kind = null;
     this.st = null;

@@ -1,13 +1,13 @@
 /** A kit for the scene's tests: no WebGL, every call that matters is written down. */
-import { ZONE_COLOURS, type Arena, type Boss, type BossPhase, type MoveMap, type Player, type View } from '../../../lib/live/three';
+import { ZONE_COLOURS, type Arena, type Boss, type BossBody, type BossPhase, type Kit, type MoveMap, type Player, type View } from '../../../lib/live/three';
 import { KIND_PLAYER, STAND_ARENA, STAND_LETTERS, ZONE_SHIFT, type Pose, type StandHello, type StandState } from '../../../lib/live/move';
 import { newDraw, newWalk } from './actors';
-import type { ActorView, RoundCtx, RoundFrame, RoundKit } from './rounds/types';
+import type { ActorView, RoundCtx, RoundFrame } from './rounds/types';
 
 export const HELLO: StandHello = {
   t: 'stand', k: 'hello', v: 1, boss: 'clock', q_count: 4, time_s: 10, speed: true,
   stage: [800, 520, 80], floor: { x: 20, y: 160, tile: 60, cols: 26, rows: 12 },
-  letters: [...STAND_LETTERS], alarm_ms: 3000, fall_ms: 900, floor_ms: 4000,
+  letters: [...STAND_LETTERS], alarm_ms: 3000, fall_ms: 900, floor_ms: 3400,
 };
 
 /** A state of question 0, open from 10 s to 20 s of the room's clock. */
@@ -20,7 +20,7 @@ export const state = (over: Partial<StandState> = {}): StandState => ({
 export const revealed = (over: Partial<StandState> = {}, fell: number[] = [2], back: number[] = fell): StandState =>
   state({
     phase: 'reveal', floor: 'down',
-    res: { qi: 0, key: 1, counts: [1, 1, 0, 0], stood: 1, of: 2, fastest: null, fell, back, at: 20_000, back_at: 24_000 },
+    res: { qi: 0, key: 1, counts: [1, 1, 0, 0], stood: 1, of: 2, fastest: null, fell, back, at: 20_000, back_at: 23_400 },
     ...over,
   });
 
@@ -29,7 +29,7 @@ export const flagsIn = (zone: number, more = 0): number => KIND_PLAYER | ((zone 
 export function fakeBoss() {
   const log: string[] = [];
   let phase: BossPhase = 'idle';
-  const boss: Boss = {
+  const boss: Boss & BossBody = {
     kind: 'clock',
     stompImpactS: 0.85,
     get phase() {
@@ -44,6 +44,7 @@ export function fakeBoss() {
     strike: (landed) => void log.push(landed ? 'blow' : 'lunge'),
     setPosition: (x, y) => void log.push(`at ${x} ${y}`),
     setFacing() {},
+    setBody: (b) => void log.push(`body ${JSON.stringify(b)}`),
     update() {},
     dispose: () => void log.push('disposed'),
   };
@@ -72,6 +73,9 @@ export function fakeArena(map: MoveMap = STAND_ARENA as unknown as MoveMap) {
       dropAt = Infinity;
       log.push('restore');
     },
+    lightEdges: () => void log.push('edges'),
+    tremble: (from, until) => void log.push(`tremble ${from} ${until}`),
+    brighten: (ids, by) => void log.push(`brighten ${ids.join()} ${by}`),
     floorAt: (x, y, at = 0) => (at < fallsAt(x, y) ? 0 : -100),
     fallsAt,
     update() {},
@@ -85,7 +89,8 @@ export function fakePlayer(): { player: Player; log: string[] } {
   const say = (name: string) => (...args: unknown[]) => void log.push([name, ...args].join(' '));
   const player = {
     look: null, name: '', pose: 'idle',
-    setPose: say('pose'), setGhost: say('ghost'), setAway: say('away'), setIce: say('ice'), setOwn: say('own'), setTeam: say('team'),
+    setPose: (pose: string, rate = 1) => void log.push(rate === 1 ? `pose ${pose}` : `pose ${pose} x${rate}`),
+    setSpeed() {}, setBody() {}, playUpper: say('upper'), setGhost: say('ghost'), setAway: say('away'), setIce: say('ice'), setOwn: say('own'), setTeam: say('team'),
     setFacing: say('facing'), setPosition: say('at'), update() {}, dispose: say('disposed'),
   } as unknown as Player;
   return { player, log };
@@ -107,7 +112,7 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
       return b.boss;
     },
     loadBoss: () => Promise.resolve(),
-  } as unknown as RoundKit;
+  } as unknown as Kit;
   const ctx: RoundCtx = {
     side: 'projector', kit, view: {} as View, arena, boss, bossKind: 'clock', mixed: false, calm: false, hello: HELLO, actors, you: null,
     serverNow: () => clock.now * 1000, kitAt: (ms) => ms / 1000, letters: STAND_LETTERS, colours: ZONE_COLOURS,

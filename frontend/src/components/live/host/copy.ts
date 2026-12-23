@@ -36,7 +36,7 @@ export const MODE = {
   about: `${BATTLE_LEAD} За ошибку игрок замерзает.`,
 };
 
-/** The movement games by name: the setup's «Какая» and the page «Игры» say the same. */
+/** The movement games by name: the setup's «Какая», the page «Игры» and the rounds themselves say the same. */
 export const ROUND_NAME: Record<Exclude<RoundPick, 'mix'>, string> = {
   stand: 'Встань на ответ',
   chase: 'Убеги от Дедлайна',
@@ -249,12 +249,6 @@ export const BATTLE = {
  * hits on the boss after the stomp, and when the next one comes.
  */
 export const MIXED = {
-  /** The board's line over a movement round's question. */
-  hint: 'Мини-игра. Встаньте на верный ответ.',
-  /** A chase round (mode B, MODE_RUN.md): «Дедлайн» hunts the class. */
-  chaseHint: 'Убегайте от Дедлайна и встаньте на верный ответ.',
-  /** The pill during a chase round: how many it caught. */
-  caught: 'Поймал',
   /** In the bar during the battle's questions: when the next movement round comes (k button questions before it). */
   soon: (k: number) => (k === 0 ? 'Следующий вопрос с мини-игрой' : `Мини-игра через ${count(k, QUESTIONS)}`),
   /** The lobby's settings line: which questions are movement rounds. */
@@ -265,8 +259,6 @@ export const MIXED = {
     if (n.length > 4) return `мини-игра на каждом ${n[0]}-м вопросе`;
     return `мини-игра на вопросах ${n.slice(0, -1).join(', ')} и ${n[n.length - 1]}`;
   },
-  stood: (n: number, of: number) => ({ before: 'Попали ', n: nb(n), after: ` из ${nb(of)}` }),
-  nobody: 'Никто не попал',
   fastest: (name: string, dmg: number) => `Быстрее всех ${name}, −${nb(dmg)}`,
   playing: 'Играют',
   frozen: 'Заморожены',

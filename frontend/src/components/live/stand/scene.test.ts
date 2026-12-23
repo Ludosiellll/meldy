@@ -65,7 +65,13 @@ function world() {
       return clock.room;
     },
   };
-  const room = { client, sceneHooks: hooks } as unknown as StandRoom;
+  const room = {
+    client,
+    sceneHooks: hooks,
+    get world() {
+      return client.welcome?.world ?? 'arena';
+    },
+  } as unknown as StandRoom;
   const heard: string[] = [];
   const hud: StandHud = {
     timer: (f) => void heard.push(`timer ${f.sec}`),
@@ -85,7 +91,7 @@ function world() {
       client.stand.hello = HELLO;
       hooks.forEach((h) => h.onHello?.(HELLO));
     },
-    say(st: StandState & { kind?: string }) {
+    say(st: StandState) {
       client.stand.state = st;
       hooks.forEach((h) => h.onState?.(st, prev));
       prev = st;
@@ -159,7 +165,7 @@ describe('the projector’s characters', () => {
     w.poses.set(3, { x: 1200, y: 300, flags: flagsIn(1, F_CAUGHT) });
     w.frame();
     expect(seen!.hitAt).toBeCloseTo(w.clock.now);
-    const caught = { t: 'ev', k: 'caught', id: 3 };
+    const caught = { t: 'ev', k: 'caught', id: 3 } as const;
     w.hooks.forEach((h) => h.onEvent?.(caught));
     expect(scene.event).toHaveBeenCalledWith(caught);
     // a round that draws the boss itself keeps him: the battle's blow leaves his body alone
@@ -297,7 +303,7 @@ describe('another world’s round', () => {
   const shot: CameraSpec = { fov: 38 };
   const track = (): RoundScene => ({ enter() {}, change() {}, frame() {}, actor: () => false, event() {}, camera: () => shot, blowAt: () => null, settled: () => true, bossBlow: () => false, leave() {}, dispose() {} });
   const course = { map: { ...STAND_ARENA, zones: [] }, world: 'track' };
-  const race = { ...state({ phase: 'countdown', qi: 1 }), kind: 'track' };
+  const race = state({ phase: 'countdown', qi: 1, kind: 'track' });
 
   it('comes with the room’s map, has its own camera, and gives the arena back', async () => {
     vi.spyOn(ROUNDS.track, 'load').mockResolvedValue({ scene: track, flat: null });
@@ -309,13 +315,13 @@ describe('another world’s round', () => {
     w.frame();
     const whole = w.cameras[w.cameras.length - 1];
     expect(whole.arena).toBeDefined();
-    w.hooks.forEach((h) => h.onMap?.(course));
+    w.hooks.forEach((h) => h.onWorld?.('track'));
     w.say(race);
     await settle();
     w.frame();
     expect(w.worlds).toEqual(['track']);
     expect(w.cameras[w.cameras.length - 1]).toBe(shot);
-    w.hooks.forEach((h) => h.onMap?.({ map: STAND_ARENA }));
+    w.hooks.forEach((h) => h.onWorld?.('arena'));
     w.say(state({ phase: 'leaderboard', qi: 1, q: null }));
     w.frame();
     expect(w.worlds).toEqual(['track', 'arena']);

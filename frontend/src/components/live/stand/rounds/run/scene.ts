@@ -8,7 +8,7 @@
  */
 import type { CameraSpec, Pose } from '../../../../../lib/live/three';
 import { collapseDownAfter } from '../../../../../lib/live/three/arenaPlan';
-import { F_GHOST, resKeys, type Pose as EntityPose, type StandResult, type StandState } from '../../../../../lib/live/move';
+import { F_GHOST, resKeys, type Pose as EntityPose, type RoundEvent, type StandResult, type StandState } from '../../../../../lib/live/move';
 import { FALL_S, cheerDelay, climbTo, fallFrame, type FallPlan } from '../../actors';
 import { FloorShow, isPlayed } from '../../plan';
 import type { ActorDraw, ActorView, RoundChange, RoundCtx, RoundFrame, RoundScene } from '../types';
@@ -195,8 +195,8 @@ export class RunScene implements RoundScene {
     }
   }
 
-  event(e: Readonly<Record<string, unknown>>): void {
-    if (e.k === 'caught' && typeof e.id === 'number') this.pack?.caught(e.id);
+  event(e: RoundEvent): void {
+    if (e.k === 'caught') this.pack?.caught(e.id);
   }
 
   // ── each frame ──

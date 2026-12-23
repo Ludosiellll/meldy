@@ -5,8 +5,9 @@
 import type { StandLast, StandMe, StandState } from '../../../../lib/live/move/protocol';
 import type { UnlockId } from '../../../../lib/live/types';
 import { NBSP, nb, plural } from '../../player/copy';
+import { WORDS } from '../rounds/words';
 
-export const TITLE = 'Встань на ответ';
+export const TITLE = WORDS.stand.name;
 
 /** Zone index = option index: the letters and the floor colours of the projector's arena (lib/live/three/internal/arena.ts). */
 export const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'] as const;

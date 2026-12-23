@@ -13,8 +13,8 @@
  * The kit's clock is real time, however slow the frames (a projector without a GPU draws 1–2 a second): what a frame
  * shows is compared with the second it is drawn at, `at`.
  */
-import { STAGE_BOSS_HEIGHT, ZONE_COLOURS, loadKit, type Arena, type Boss, type BossKind, type MoveMap, type View } from '../../../lib/live/three';
-import { F_AWAY, F_GHOST, F_ICE, KIND_PLAYER, STAND_LETTERS, type MapJson, type Pose, type StandHello, type StandState } from '../../../lib/live/move';
+import { Breath, STAGE_BOSS_HEIGHT, ZONE_COLOURS, loadKit, type Arena, type Boss, type BossBody, type BossKind, type Kit, type MoveMap, type View } from '../../../lib/live/three';
+import { F_AWAY, F_GHOST, F_ICE, KIND_PLAYER, STAND_LETTERS, type MapJson, type Pose, type StandHello, type StandState, type WorldId } from '../../../lib/live/move';
 import { PROJECTOR_WALK, newDraw, walkDrawn, walkTo } from './actors';
 import { benchFrames, drawFrame, type Bench } from './bench';
 import { Crowd, type Actor, type BattleRow, type Shown } from './crowd';
@@ -23,9 +23,8 @@ import { tally, timerFace, type TimerFace } from './plan';
 import { Ring } from './ring';
 import type { StandRoom } from './room';
 import { RoundSwitch } from './roundSwitch';
-import { kindsOf, worldOf } from './rounds/registry';
-import type { ActorDraw, Band, RoundCtx, RoundFrame, RoundId, RoundKit } from './rounds/types';
-import type { WorldId } from './rounds/kit';
+import { kindsOf } from './rounds/registry';
+import type { ActorDraw, Band, RoundCtx, RoundFrame, RoundId } from './rounds/types';
 import { STAND_WORLD, type StandWorld } from './world';
 
 /** What the screen shows outside the 3D picture, told only on change. */
@@ -80,16 +79,20 @@ function kitMap(map: MapJson): MoveMap {
 const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export class StandScene {
-  private kit: RoundKit | null = null;
+  private kit: Kit | null = null;
   private view: View | null = null;
   private arena: Arena | null = null;
-  private boss: Boss | null = null;
+  private boss: (Boss & BossBody) | null = null;
   private zoneIds: string[] = [];
   private worldKey = '';
   private world: WorldId = 'arena';
   private hello: StandHello | null = null;
   private state: StandState | null = null;
   private disposed = false;
+  /** The first picture's shaders are being compiled or are: whatever is built from now on is compiled apart. */
+  private started = false;
+  private warming: Promise<void> = Promise.resolve();
+  private readonly breath = new Breath();
   /** The loop is stopped (a mixed game between its movement rounds); kit second of the last return to the picture. */
   private paused = false;
   private backAt = -Infinity;
@@ -124,29 +127,32 @@ export class StandScene {
     private readonly options: SceneOptions,
   ) {
     this.hooks = {
-      onWelcome: (w) => {
-        this.rounds.setWorld(worldOf(w));
-        this.build();
+      onWelcome: () => {
+        this.rounds.setWorld(room.world);
+        this.rebuild();
       },
       onHello: (h) => {
         this.hello = h;
-        this.build();
+        this.rebuild();
       },
       onRoster: (e, id) => (e ? this.crowd.add(e) : this.crowd.remove(id)),
       onState: (s, prev) => this.onState(s, prev),
-      onMap: (m) => this.rounds.setWorld(worldOf(m)),
+      onWorld: (world) => this.rounds.setWorld(world),
       onEvent: (e) => this.rounds.active?.event(e),
     };
     room.sceneHooks.add(this.hooks);
-    const { welcome, stand } = room.client;
+    const { stand } = room.client;
     this.hello = stand.hello;
-    if (welcome) this.rounds.setWorld(worldOf(welcome));
+    this.rounds.setWorld(room.world);
     if (stand.state) this.onState(stand.state, null);
     this.sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.measure()) : null;
     this.sizes?.observe(canvas);
   }
 
-  /** Loads the kit and starts drawing. Resolves when the first frame can be drawn; rejects when the kit failed. */
+  /**
+   * Loads the kit and starts drawing. Resolves when the first frame can be drawn; rejects when the kit failed. Every
+   * shader is compiled before that frame, the rounds' worlds with them when the room has said which it will play.
+   */
   async start(): Promise<void> {
     // the run round's files come with the kit: a game that is on is drawn from the first frame
     const [kit] = await Promise.all([loadKit({ boss: this.bossKind }), this.rounds.load(['stand', 'chase'])]);
@@ -157,8 +163,10 @@ export class StandScene {
     this.kit = kit;
     this.view = kit.mount(this.canvas, this.options.view ?? {});
     this.measure();
-    this.build();
-    await this.view.warmUp();
+    await this.breath.take();
+    await this.build();
+    this.started = true;
+    await this.warmUp();
     if (!this.disposed && !this.paused) this.run();
   }
 
@@ -305,35 +313,51 @@ export class StandScene {
 
   // ── the world ──
 
-  /** The arena and the boss, once the kit, the welcome and the hello are all here. */
-  private build(): void {
+  private rebuild(): void {
+    this.build().catch((e: unknown) => console.error('live: the projector’s arena was not built', e));
+  }
+
+  /**
+   * The arena and the boss, once the kit, the welcome and the hello are all here, then the worlds of the rounds this
+   * game will play. Each is a block of work: the browser has its turn between them.
+   */
+  private async build(): Promise<void> {
     const { kit, hello: h } = this;
-    const { welcome: w, roster } = this.room.client;
+    const { client } = this.room;
+    const w = client.welcome;
     // a welcome in the middle of a race has the course's map: the arena, which the lobby and the battle need, is known
-    const world = w && h ? { map: worldOf(w) === 'arena' ? w.map : STAND_WORLD.map, floor: h.floor, stage: h.stage } : this.options.world;
+    const world = w && h ? { map: (w.world ?? 'arena') === 'arena' ? w.map : STAND_WORLD.map, floor: h.floor, stage: h.stage } : this.options.world;
     if (!kit || !world) return;
     const key = JSON.stringify([world.map, world.floor, world.stage]);
-    if (key !== this.worldKey) {
+    const anew = key !== this.worldKey;
+    if (anew) {
       this.worldKey = key;
       this.rounds.reset();
       this.ctx = null;
       this.arena?.dispose();
       this.boss?.dispose();
+      this.boss = null;
       this.arena = kit.createArena(kitMap(world.map), { floor: world.floor, stage: world.stage });
       this.zoneIds = (this.arena.map.zones ?? []).map((z) => z.id);
-      this.boss = kit.createBoss(this.bossKind, { height: STAGE_BOSS_HEIGHT[this.bossKind] });
       this.frameArena();
       this.layout();
       if (this.ring.on) this.plainFloor();
+      await this.breath.take();
+      // the page went, or another map came
+      if (this.disposed || key !== this.worldKey) return;
+      this.boss = kit.createBoss(this.bossKind, { height: STAGE_BOSS_HEIGHT[this.bossKind] });
+      await this.breath.take();
     }
-    if (w) this.crowd.keep([...roster.values()]);
+    if (client.welcome) this.crowd.keep([...client.roster.values()]);
     this.rounds.refresh();
-    if (h) void this.prepareRounds(h);
+    const worlds = h !== null && (await this.rounds.prepare(kindsOf(h)));
+    if (this.started && (anew || worlds)) await this.warmUp();
   }
 
-  /** The rounds this game will play: built now, hidden, so that none of them stalls its first frame. */
-  private async prepareRounds(hello: StandHello): Promise<void> {
-    if (await this.rounds.prepare(kindsOf(hello))) await this.view?.warmUp();
+  /** Compiles what is built by now, one call after another. */
+  private warmUp(): Promise<void> {
+    this.warming = this.warming.then(() => this.view?.warmUp());
+    return this.warming;
   }
 
   private roundCtx(): RoundCtx | null {
@@ -372,7 +396,7 @@ export class StandScene {
   private show(world: WorldId): void {
     if (world === this.world) return;
     this.world = world;
-    this.kit?.setWorld?.(world);
+    this.kit?.setWorld(world);
     this.backAt = this.kit?.now() ?? -Infinity;
     if (world === 'arena') this.frameArena();
   }
@@ -474,14 +498,14 @@ export class StandScene {
     p.setAway((pose.flags & F_AWAY) !== 0);
     if (out.facing !== null) p.setFacing(out.facing);
     p.setPosition(out.x, out.y, out.z);
-    p.setSpeed?.(a.speed);
-    p.setBody?.(out.hidden ? { ...out, alpha: 0 } : out);
+    p.setSpeed(a.speed);
+    p.setBody(out.hidden ? { ...out, alpha: 0 } : out);
     if (out.upper !== a.upper) {
       a.upper = out.upper;
-      p.playUpper?.(out.upper);
+      p.playUpper(out.upper);
     }
     // in ice a character slides, it does not run
-    p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose);
+    p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose, out.rate);
     return ice;
   }
 

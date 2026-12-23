@@ -6,10 +6,10 @@
  * A model is made the first time a character is placed (the room sends no positions outside the rounds: nobody is
  * drawn where nobody stands), never per frame, and made again only when the look changes.
  */
-import { toPlayerLook, type Kit, type PlayerLook } from '../../../lib/live/three';
+import { toPlayerLook, type Kit, type Player, type PlayerLook } from '../../../lib/live/three';
 import { F_CAUGHT, KIND_PLAYER, ZONE_SHIFT, type RosterEntry } from '../../../lib/live/move';
 import { cheerDelay, newWalk, seedOf, type Walk } from './actors';
-import type { ActorDraw, ActorView, RoundPlayer } from './rounds/types';
+import type { ActorDraw, ActorView } from './rounds/types';
 
 /** A battle's player as the database has it (the host's roster, in joining order): the class round the boss. */
 export interface BattleRow {
@@ -26,7 +26,7 @@ export interface Actor extends Walk {
   lookKey: string;
   name: string;
   /** null: not placed yet, not drawn. */
-  player: RoundPlayer | null;
+  player: Player | null;
   flags: number;
   zone: number;
   hitAt: number;
@@ -45,7 +45,7 @@ export interface Actor extends Walk {
 }
 
 /** A placed character: it has its model. */
-export type Shown = Actor & { player: RoundPlayer };
+export type Shown = Actor & { player: Player };
 
 export class Crowd {
   private readonly actors = new Map<number, Actor>();

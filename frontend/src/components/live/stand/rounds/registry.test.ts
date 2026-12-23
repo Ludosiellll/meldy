@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STAND_LETTERS, type StandHello } from '../../../../lib/live/move';
-import { ROUNDS, kindsOf, roundOf, worldOf } from './registry';
+import { STAND_LETTERS } from '../../../../lib/live/move';
+import { ROUNDS, kindsOf, roundOf } from './registry';
 
 describe('the kind of a round', () => {
   it('is the room’s own word; a room from before the kinds says only whether «Дедлайн» hunts', () => {
@@ -11,17 +11,9 @@ describe('the kind of a round', () => {
     expect(roundOf(null).id).toBe('stand');
   });
 
-  it('an unknown word (a newer room) falls back to the flag, not to nothing', () => {
-    expect(roundOf({ kind: 'relay', chase: true }).id).toBe('chase');
-    expect(roundOf({ kind: 'toString' }).id).toBe('stand');
-  });
-
-  it('the kinds and the world a game says, or today’s', () => {
-    const hello = { t: 'stand', k: 'hello' } as unknown as StandHello;
-    expect(kindsOf(hello)).toEqual(['stand', 'chase']);
-    expect(kindsOf({ ...hello, kinds: ['stand', 'track', 'relay'] })).toEqual(['stand', 'track']);
-    expect(worldOf({ map: {} })).toBe('arena');
-    expect(worldOf({ map: {}, world: 'snow' })).toBe('snow');
+  it('the kinds a game says, or today’s', () => {
+    expect(kindsOf({})).toEqual(['stand', 'chase']);
+    expect(kindsOf({ kinds: ['stand', 'track'] })).toEqual(['stand', 'track']);
   });
 
   it('every kind is under its own id, with words for every place they are said', () => {

@@ -11,8 +11,9 @@ let settled = true;
 /** Rejects for a kind whose files are missing. */
 const files: Partial<Record<RoundId, Promise<RoundPlay>>> = {};
 
-function recorder(id: RoundId): RoundPlay {
+function recorder(id: RoundId, ready?: Promise<unknown>): RoundPlay {
   const scene = (): RoundScene => ({
+    ready,
     enter: (st, late) => void log.push(`${id} enter ${st.phase}${late ? ' late' : ''}`),
     change: (what) => void log.push(`${id} ${what}`),
     frame: () => void log.push(`${id} frame`),
@@ -46,7 +47,7 @@ function make() {
   let prev: StandState | null = null;
   return {
     rounds,
-    say(st: StandState & { kind?: string }) {
+    say(st: StandState) {
       rounds.state(st, prev, 20_100);
       prev = st;
     },
@@ -107,7 +108,7 @@ describe('the round on the screen', () => {
       await w.rounds.load(kinds);
       w.say(countdown);
       w.heard();
-      const next = { ...state({ phase: 'countdown', qi: 1 }), kind: 'track' };
+      const next = state({ phase: 'countdown', qi: 1, kind: 'track' });
       if (mapFirst) {
         w.rounds.setWorld('track');
         w.say(next);
@@ -127,7 +128,7 @@ describe('the round on the screen', () => {
     const w = make();
     await w.rounds.load(kinds);
     w.rounds.setWorld('snow');
-    w.say({ ...countdown, kind: 'snow' });
+    w.say(state({ phase: 'countdown', kind: 'snow' }));
     expect(w.heard()).toEqual(['show snow', 'snow enter countdown']);
     w.rounds.setAway(true);
     expect(log).toContain('show arena');
@@ -145,12 +146,52 @@ describe('a round without its files', () => {
     const w = make();
     await w.rounds.load(kinds);
     w.rounds.setWorld('track');
-    w.say({ ...countdown, kind: 'track' });
+    w.say(state({ phase: 'countdown', kind: 'track' }));
     expect(w.heard()).toEqual(['plain true']);
     expect(w.rounds.playing.id).toBe('track');
     w.rounds.setWorld('arena');
     w.say(state({ phase: 'countdown', qi: 1 }));
     expect(w.heard()).toEqual(['plain false', 'stand enter countdown']);
+    expect(error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a round whose world is still being built', () => {
+  /** A promise settled by hand. */
+  const pending = () => {
+    let done = () => {};
+    let fail = () => {};
+    const ready = new Promise<void>((ok, no) => {
+      done = ok;
+      fail = () => no(new Error('no memory'));
+    });
+    return { ready, done, fail };
+  };
+
+  it('enters when it is there, not before', async () => {
+    const world = pending();
+    files.snow = Promise.resolve(recorder('snow', world.ready));
+    const w = make();
+    await w.rounds.load(kinds);
+    w.rounds.setWorld('snow');
+    w.say(state({ phase: 'countdown', kind: 'snow' }));
+    expect(w.heard()).toEqual([]);
+    world.done();
+    await w.rounds.prepare(['snow']);
+    expect(w.heard()).toEqual(['show snow', 'snow enter countdown']);
+  });
+
+  it('plays on the board alone when the world cannot be built', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const world = pending();
+    files.snow = Promise.resolve(recorder('snow', world.ready));
+    const w = make();
+    await w.rounds.load(kinds);
+    w.rounds.setWorld('snow');
+    w.say(state({ phase: 'countdown', kind: 'snow' }));
+    world.fail();
+    await w.rounds.prepare(['snow']);
+    expect(w.heard()).toEqual(['snow disposed', 'plain true']);
     expect(error).toHaveBeenCalledOnce();
   });
 });

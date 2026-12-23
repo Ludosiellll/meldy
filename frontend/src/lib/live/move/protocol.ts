@@ -384,7 +384,7 @@ export const isGhost = (flags: number): boolean => (flags & F_GHOST) !== 0;
 export const isIced = (flags: number): boolean => (flags & F_ICE) !== 0;
 
 /** The kind of the round in this state; a room from before the kinds says only whether «Дедлайн» hunts. */
-export const roundKind = (state: StandState): MoveKind => state.kind ?? (state.chase ? 'chase' : 'stand');
+export const roundKind = (state: Pick<StandState, 'kind' | 'chase'>): MoveKind => state.kind ?? (state.chase ? 'chase' : 'stand');
 
 /**
  * Whether the arena is on screen: a stand room always (its lobby is a run-around too); a mixed room only during a
@@ -424,13 +424,15 @@ export function parseLob(obj: unknown): LobEvent | null {
   return m.s.every((p) => Array.isArray(p) && isNum(p[0]) && isNum(p[1])) ? (m as LobEvent) : null;
 }
 
+/** A moment of a round with its own `k`. */
+export type RoundEvent = { t: 'ev'; k: 'caught'; id: number; by?: number } | LobEvent;
+
 export type ServerEvent =
   | { t: 'add'; e: RosterEntry }
   | { t: 'del'; id: number }
   | { t: 'map'; world?: WorldId; map: MapJson }
   | { t: 'freeze'; on: boolean }
-  | { t: 'ev'; k: 'caught'; id: number; by?: number }
-  | LobEvent
+  | RoundEvent
   | { t: 'say'; data: unknown }
   | { t: 'pong'; c: number | null; tick: number; ms: number }
   | { t: 'zones'; tick: number; z: Record<string, number[]> }

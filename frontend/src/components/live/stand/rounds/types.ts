@@ -6,11 +6,10 @@
  *
  * The order in a frame: `change` (a new state came) → `frame` → `actor` for each character → `camera`.
  */
-import type { Pose as EntityPose, StandHello, StandState } from '../../../../lib/live/move';
-import type { Arena, Boss, BossKind, CameraSpec, Kit, Player, Pose, View } from '../../../../lib/live/three';
-import type { Motion, MotionKit, WorldId } from './kit';
+import type { MoveKind, Pose as EntityPose, RoundEvent, StandHello, StandState, WorldId } from '../../../../lib/live/move';
+import type { Arena, Boss, BossBody, BossKind, CameraSpec, Kit, Player, Pose, View } from '../../../../lib/live/three';
 
-export type RoundId = 'stand' | 'chase' | 'track' | 'snow';
+export type RoundId = MoveKind;
 export type Side = 'projector' | 'phone';
 
 /** How a new `state` plays, given the one before it (plan.ts changeOf). */
@@ -68,17 +67,14 @@ export interface RoundWords {
   nobody: string;
 }
 
-export type RoundKit = Kit & Partial<MotionKit>;
-export type RoundPlayer = Player & Partial<Motion>;
-
 /** What the screen lends to a round: one object for the life of the scene. */
 export interface RoundCtx {
   readonly side: Side;
-  readonly kit: RoundKit;
+  readonly kit: Kit;
   readonly view: View;
   /** The floor with the zones and the stage. It stands (hidden) while another world is on. */
   readonly arena: Arena;
-  readonly boss: Boss;
+  readonly boss: Boss & BossBody;
   readonly bossKind: BossKind;
   /** A battle's mini-game (docs/live/MODE_MIXED.md): everyone who fell comes back, nobody stays a ghost. */
   readonly mixed: boolean;
@@ -108,7 +104,7 @@ export type RoundCue =
 
 export interface ActorView {
   readonly id: number;
-  readonly player: RoundPlayer;
+  readonly player: Player;
   /** As drawn in the last frame. */
   readonly x: number;
   readonly y: number;
@@ -157,7 +153,10 @@ export interface RoundFrame {
 }
 
 export interface RoundScene {
-  /** Settles when the round's models are in the scene (hidden): the screen compiles their programs then. */
+  /**
+   * Settles when the round's world and models are in the scene (hidden): the screen compiles their programs then, and
+   * the round enters only after it. Rejects: the board plays without the picture.
+   */
   readonly ready?: Promise<unknown>;
   /** The kind comes on with this state, which is drawn completely. `late`: in the middle of it (a reload): no film. */
   enter(st: StandState, late: boolean): void;
@@ -167,8 +166,8 @@ export interface RoundScene {
   frame(f: RoundFrame): void;
   /** `out` comes in as the screen would draw the character; true: the round changed it. */
   actor(a: ActorView, pose: EntityPose, f: RoundFrame, out: ActorDraw): boolean;
-  /** The room's events with their own `k` ('lob', 'caught'). */
-  event(e: Readonly<Record<string, unknown>>): void;
+  /** The room's events: a catch, a volley of snowballs. */
+  event(e: RoundEvent): void;
   /** null: the screen's own camera (the whole arena on the projector, behind the own character on the phone). */
   camera(f: RoundFrame, band: Band): CameraSpec | null;
   /**
@@ -199,5 +198,5 @@ export interface FlatRound {
   view(st: StandState, me: { x: number; y: number }): { x: number; y: number; w: number };
   under(c: CanvasRenderingContext2D, st: StandState, t: number): void;
   over(c: CanvasRenderingContext2D, st: StandState, t: number): void;
-  event(e: Readonly<Record<string, unknown>>, t: number): void;
+  event(e: RoundEvent, t: number): void;
 }

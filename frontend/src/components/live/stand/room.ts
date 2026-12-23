@@ -5,7 +5,7 @@
  * and the socket's status.
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { MoveClient, type MapJson, type MoveStatus, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
+import { MoveClient, type MoveStatus, type RosterEntry, type RoundEvent, type StandHello, type StandState, type Welcome, type WorldId } from '../../../lib/live/move';
 
 export interface RoomView {
   status: MoveStatus;
@@ -18,7 +18,7 @@ export interface RoomView {
   rosterRev: number;
 }
 
-/** What the 3D scene hears straight from the socket. */
+/** What a 3D scene hears straight from the socket: the projector's here, the phone's from phone/session.ts. */
 export interface SceneHooks {
   onWelcome?(w: Welcome): void;
   onHello?(h: StandHello): void;
@@ -26,9 +26,9 @@ export interface SceneHooks {
   onRoster?(e: RosterEntry | null, id: number): void;
   onState?(s: StandState, prev: StandState | null): void;
   /** The room changed its map: another world's round begins, or the arena is back. */
-  onMap?(m: { map: MapJson; world?: string }): void;
-  /** A moment of the round with its own `k` («Дедлайн» caught a character, a snowball is on its way). */
-  onEvent?(e: Readonly<Record<string, unknown>>): void;
+  onWorld?(world: WorldId): void;
+  /** A moment of the round: «Дедлайн» caught a character, his snowballs are on their way. */
+  onEvent?(e: RoundEvent): void;
 }
 
 type Listener = () => void;
@@ -69,7 +69,7 @@ export class StandRoom {
           for (const h of this.sceneHooks) h.onRoster?.(null, e.id);
           this.set({ rosterRev: this.view.rosterRev + 1 });
         } else if (e.t === 'map') {
-          for (const h of this.sceneHooks) h.onMap?.(e);
+          for (const h of this.sceneHooks) h.onWorld?.(this.world);
         } else if (e.t === 'ev') {
           for (const h of this.sceneHooks) h.onEvent?.(e);
         }
@@ -89,6 +89,11 @@ export class StandRoom {
   };
 
   readonly get = (): RoomView => this.view;
+
+  /** The world of the room's map. A room from before the worlds does not say: it has the arena alone. */
+  get world(): WorldId {
+    return this.client.world ?? 'arena';
+  }
 
   /** After every live_next, live_kick and live_end: the room reads the game's state at once (MODE_STAND.md §2). */
   sync(): void {
