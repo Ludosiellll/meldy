@@ -14,18 +14,28 @@ const ICON: Record<State, string> = {
   ended: 'M4.5 12a7.5 7.5 0 1 0 2.6-5.7M4.5 4v4.5H9',
 };
 
+/** The second the film leaves the desk for the close-up: no scene from here on has the desk's floor. */
+export const FIRST_CUT = 4.57;
 /** The second the film's last scene begins: its floor is a little higher than the desk's (measured on the file). */
 export const LAST_SCENE = 18.02;
+
+/** The floor the page goes on with: the desk's, none in the middle scenes, the last drawing's. */
+export type Floor = 'start' | 'none' | 'end';
+
+export function floorAt(second: number): Floor {
+  if (second < FIRST_CUT) return 'start';
+  return second < LAST_SCENE ? 'none' : 'end';
+}
 
 /**
  * The landing's drawn film over its picture (HeroTop): it starts by itself, plays once and stays on its last drawing.
  * Its one button stops it, lets it go on and shows it again (a picture that moves for longer than five seconds must
  * be possible to stop). With reduced motion or on a thin connection nothing is fetched until the button is pressed.
  *
- * `onFloor` says which of its two floors the film stands on, for the page draws that line on to the window's edge
- * (HeroTop `floor`). Nothing else of the page answers the film: round the close-up it stays as it is.
+ * `onFloor` says which floor the film stands on, for the page draws that line on to the window's edge (HeroTop `floor`);
+ * in the middle scenes there is none, and the line goes. Nothing else of the page answers the film: round the close-up it stays as it is.
  */
-export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thin: boolean; onFloor?: (floor: 'start' | 'end') => void }) {
+export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thin: boolean; onFloor?: (floor: Floor) => void }) {
   const reduce = usePrefersReducedMotion();
   const [asked, setAsked] = useState(false);
   const [held, setHeld] = useState(false);
@@ -52,7 +62,7 @@ export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thi
   useEffect(() => {
     if (!video || !onFloor) return undefined;
     let ask = 0;
-    const read = (at: number) => onFloor(at < LAST_SCENE ? 'start' : 'end');
+    const read = (at: number) => onFloor(floorAt(at));
     // On the very frame where the browser can say so; every quarter of a second otherwise.
     const onFrame = (_now: number, frame: { mediaTime: number }) => {
       read(frame.mediaTime);

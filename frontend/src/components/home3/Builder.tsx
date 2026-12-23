@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { lazyPart, useLazyPart } from '../../lib/lazyPart';
 import { BUILDER_SECTION, CTA, SAMPLE_TEST_URL, bind } from './copy3';
 
-/** «Собрать свой тест»: sign up, then straight into the quick test (Register honours ?next=). */
-export const BUILD_URL = '/register?next=/tests/quick';
+/** «Собрать свой тест»: a teacher's account, then straight into the quick test (Register keeps ?role=, goes to ?next=). */
+export const BUILD_URL = '/register?role=teacher&next=/tests/quick';
 
 const studioPart = lazyPart(() => import('./MiniStudio').then((module) => module.default));
 

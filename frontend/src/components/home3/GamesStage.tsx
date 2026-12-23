@@ -13,8 +13,8 @@ import { follow } from '../../lib/footageSync';
 import { CTA, GAMES_SECTION, bind } from './copy3';
 import type { RecordedGame } from './games';
 
-/** «Провести игру»: sign up, then «Тесты», where every test has «Провести игру» (Register honours ?next=). */
-export const GAME_URL = `/register?next=${encodeURIComponent('/exams?view=tests')}`;
+/** «Провести игру»: a teacher's account, then «Игры» with its «Начать игру» (Register keeps ?role= and goes to ?next=). */
+export const GAME_URL = '/register?role=teacher&next=/games';
 
 interface GamesStageProps {
   games: readonly RecordedGame[];
@@ -58,7 +58,8 @@ export default function GamesStage({ games, open, still, thin }: GamesStageProps
         <div className="p3-stage-say" aria-live="polite">
           {games.map((game) => (
             <div key={game.id} className={game.id === open.id ? 'is-open' : undefined}>
-              <h3>{bind(game.name)}</h3>
+              {/* The name is the lit one in the row above; here for a screen reader alone. */}
+              <h3 className="p3-unseen">{bind(game.name)}</h3>
               <p>{bind(game.rule)}</p>
             </div>
           ))}

@@ -17,12 +17,9 @@ import {
   LANDING_STAND_PHONE,
   type Footage,
 } from '../../lib/footage';
+import { NEW_GAMES_READY } from '../../lib/live/newGames';
 
-/**
- * Whether the page shows «Полоса препятствий» and «Снежки»: the same switch as the games page's
- * (components/games/copyGames.ts NEW_GAMES_READY; one constant once both are in one branch).
- */
-export const NEW_GAMES_READY: boolean = false;
+export { NEW_GAMES_READY };
 
 export type GameId = 'battle' | 'stand' | 'chase' | 'track' | 'snow';
 

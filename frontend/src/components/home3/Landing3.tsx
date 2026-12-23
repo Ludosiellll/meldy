@@ -14,7 +14,7 @@ import Builder from './Builder';
 import { CTA, FINAL, FOOTER_NOTE, FOOTER_PRIVACY, NAV, bind } from './copy3';
 import { landingGames, type GameId } from './games';
 import GamesStage from './GamesStage';
-import HeroFilm from './HeroFilm';
+import HeroFilm, { type Floor } from './HeroFilm';
 import HeroTop from './HeroTop';
 import kneel from './kneel.webp';
 import Study from './Study';
@@ -25,6 +25,10 @@ import './home3.css';
 export const PHONE_QUERY = '(max-width: 640px)';
 /** The width at which the lecture is shown in the app's phone layout: its wide one would be too small to read. */
 export const NARROW_QUERY = '(max-width: 1180px)';
+
+/** The colour of the browser's bar: the app's light canvas (theme-init.js) and this page's paper (hero3.css). */
+const CANVAS = '#f3f3f0';
+const PAPER = '#fdfdfd';
 
 /** Whether the screen matches when the page opens: read once, so only one of two cuts is ever fetched. */
 function atOpen(query: string): boolean {
@@ -54,6 +58,15 @@ function useWindowLoaded(): boolean {
 function Header() {
   const bar = useRef<HTMLElement>(null);
   const [past, setPast] = useState(false);
+  /** The end of the page has the same blue button: while it is in view, the header's own is away. */
+  const [atEnd, setAtEnd] = useState(false);
+  useEffect(() => {
+    const end = document.getElementById('end');
+    if (!end || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => setAtEnd(entries[entries.length - 1].isIntersecting), { threshold: 0.5 });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const top = document.getElementById('top');
     if (!top || typeof IntersectionObserver === 'undefined') return undefined;
@@ -71,7 +84,7 @@ function Header() {
     return () => observer.disconnect();
   }, []);
   return (
-    <header ref={bar} className={`p3-bar${past ? ' is-past' : ''}`}>
+    <header ref={bar} className={`p3-bar${past ? ' is-past' : ''}${atEnd ? ' is-end' : ''}`}>
       <a className="h3-logo" href="/" aria-label="Meldy, наверх">
         Meldy
       </a>
@@ -85,8 +98,9 @@ function Header() {
       <a className="h3-quiet p3-bar-in" href="/login">
         {CTA.signIn}
       </a>
-      <a className="h3-btn h3-btn--blue p3-bar-try" href="/try">
-        {CTA.example}
+      <a className="h3-btn h3-btn--blue p3-bar-try" href="/try" aria-label={CTA.example}>
+        {CTA.exampleShort}
+        <span>{CTA.exampleRest}</span>
       </a>
     </header>
   );
@@ -94,14 +108,19 @@ function Header() {
 
 function End() {
   return (
-    <section className="p3-end" aria-labelledby="end-h">
+    <section id="end" className="p3-end" aria-labelledby="end-h">
       <h2 id="end-h" className="p3-h2">
         {bind(FINAL.title)}
       </h2>
-      <img src={kneel} alt="" width={360} height={242} loading="lazy" decoding="async" />
-      <a className="h3-btn h3-btn--blue" href="/try">
-        {CTA.example}
-      </a>
+      <img src={kneel} alt="" width={576} height={480} loading="lazy" decoding="async" />
+      <div className="p3-end-acts">
+        <a className="h3-btn h3-btn--blue" href="/try">
+          {CTA.example}
+        </a>
+        <a className="h3-link" href="/register">
+          {CTA.signUp}
+        </a>
+      </div>
     </section>
   );
 }
@@ -136,6 +155,15 @@ export default function Landing3() {
   useLayoutEffect(() => {
     document.getElementById('static-hero')?.remove();
     document.documentElement.classList.add('sh-off');
+  }, []);
+
+  // The browser's own bar takes the page's paper while this page is open (the app's canvas is a shade darker).
+  useEffect(() => {
+    const bars = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].filter((meta) => meta.content === CANVAS);
+    for (const meta of bars) meta.content = PAPER;
+    return () => {
+      for (const meta of bars) if (meta.content === PAPER) meta.content = CANVAS;
+    };
   }, []);
 
   const games = landingGames();
@@ -183,8 +211,8 @@ export default function Landing3() {
   };
 
   // The film goes over its first drawing, once; on a thin connection its last drawing and a button stand instead.
-  const [floor, setFloor] = useState<'start' | 'end' | undefined>(thin ? 'end' : undefined);
-  const onFloor = useCallback((next: 'start' | 'end') => setFloor(next), []);
+  const [floor, setFloor] = useState<Floor | undefined>(thin ? 'end' : undefined);
+  const onFloor = useCallback((next: Floor) => setFloor(next), []);
   const film = loaded ? <HeroFilm phone={phone} thin={thin} onFloor={onFloor} /> : null;
   // Before the load event, and on a thin connection, the study's recordings are their first frames; reduced motion is
   // the player's own rule (undefined).

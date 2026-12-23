@@ -44,8 +44,10 @@ class SeenObserver {
 }
 
 function Where() {
-  const { pathname } = useLocation();
-  return <p>Адрес: {pathname}</p>;
+  const { pathname, search } = useLocation();
+  return (
+    <p data-search={search}>Адрес: {pathname}</p>
+  );
 }
 
 function renderLanding() {
@@ -237,13 +239,13 @@ describe('the landing (owner, 23.12)', () => {
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
-  it('«Провести игру» signs up and then opens «Тесты», where every test has that button', () => {
+  it('«Провести игру» makes a teacher’s account and then opens «Игры» with its «Начать игру»', () => {
     renderLanding();
     const link = screen.getByRole('link', { name: CTA.game });
     expect(link).toHaveAttribute('href', GAME_URL);
-    expect(returnToFromSearch(GAME_URL.slice(GAME_URL.indexOf('?')))).toBe('/exams?view=tests');
+    expect(returnToFromSearch(GAME_URL.slice(GAME_URL.indexOf('?')))).toBe('/games');
     fireEvent.click(link);
-    expect(screen.getByText('Адрес: /register')).toBeInTheDocument();
+    expect(screen.getByText('Адрес: /register')).toHaveAttribute('data-search', '?role=teacher&next=/games');
   });
 
   it('the recording has a button that stops it; with reduced motion it waits for a press', () => {
@@ -297,19 +299,41 @@ describe('the landing (owner, 23.12)', () => {
     for (const part of [...LANDING_LECTURE_PHONE.parts, ...games.slice(1).flatMap(({ wall, phone }) => [...wall.parts, ...phone.parts])]) expect(fetched).not.toContain(part);
   });
 
-  it('ends on the example: one heading, one link', () => {
+  it('ends on the example, with a quiet way to an account beside it', () => {
     renderLanding();
     const end = screen.getByRole('heading', { level: 2, name: bind(FINAL.title) }).closest('section')!;
     const links = within(end).getAllByRole('link');
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAccessibleName(CTA.example);
-    expect(links[0]).toHaveAttribute('href', '/try');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [CTA.example, '/try'],
+      [CTA.signUp, '/register'],
+    ]);
+    // one filled button on the screen: the header’s own goes away while the end is in view (home3.css .is-end)
+    expect(end).toHaveAttribute('id', 'end');
   });
 
-  it('offers «Собрать свой тест» beside the sample test: sign up, then the quick test (UX audit 21.10)', () => {
+  it('takes the header’s blue button away while the end’s own is on the screen', () => {
+    vi.stubGlobal('IntersectionObserver', SeenObserver);
+    renderLanding();
+    expect(document.querySelector('.p3-bar')).toHaveClass('is-end');
+  });
+
+  it('gives the browser’s bar the page’s paper, and the app’s canvas back on leaving', () => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = '#f3f3f0';
+    document.head.append(meta);
+    const { unmount } = renderLanding();
+    expect(meta.content).toBe('#fdfdfd');
+    unmount();
+    expect(meta.content).toBe('#f3f3f0');
+    meta.remove();
+  });
+
+  it('offers «Собрать свой тест» beside the sample test: a teacher’s account, then the quick test (UX audit 21.10)', () => {
     renderLanding();
     expect(screen.getByRole('link', { name: CTA.test })).toHaveAttribute('href', SAMPLE_TEST_URL);
-    expect(BUILD_URL).toBe('/register?next=/tests/quick');
+    expect(BUILD_URL).toBe('/register?role=teacher&next=/tests/quick');
+    expect(returnToFromSearch(BUILD_URL.slice(BUILD_URL.indexOf('?')))).toBe('/tests/quick');
     expect(screen.getByRole('link', { name: CTA.build })).toHaveAttribute('href', BUILD_URL);
   });
 

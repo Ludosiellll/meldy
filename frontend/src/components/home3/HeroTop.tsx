@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { LANDING_FILM_END, LANDING_FILM_PHONE, LANDING_FILM_WIDE } from '../../lib/footage';
 import { CTA, DOORS, FILM, GAMES_SECTION, HEADLINE, INTRO, bind } from './copy3';
 import { landingGames, type GameId } from './games';
+import type { Floor } from './HeroFilm';
 
 /** The arrow of a door: it leads down the page. Drawn, never fetched with Onest's symbols file. */
 function DownIcon() {
@@ -15,8 +16,8 @@ function DownIcon() {
 interface HeroTopProps {
   film?: ReactNode;
   filmEnd?: boolean;
-  /** Which of the film's two floors the page continues: the desk's at the start or the last drawing's (HeroFilm). */
-  floor?: 'start' | 'end';
+  /** The film's floor the page continues: the desk's at the start, none in the middle, the last drawing's (HeroFilm). */
+  floor?: Floor;
   /** The game open on the stage (the first by default): its name in the row is marked. */
   game?: GameId;
   onGame?: (id: GameId) => void;

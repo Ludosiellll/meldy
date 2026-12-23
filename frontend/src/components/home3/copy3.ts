@@ -28,11 +28,16 @@ export const SAMPLE_TEST_URL = '/k/kb0dxmwb21fb';
 
 export const CTA = {
   example: 'Попробовать на примере',
+  /** The same button in the header; a phone has room for its first word only, beside «Войти». */
+  exampleShort: 'Попробовать',
+  exampleRest: '\u00a0на\u00a0примере',
   /** Under the blue button: why it costs nothing to press. */
   exampleNote: 'Готовый пример, аккаунт не нужен',
   /** The public example test, for someone who builds one: what their students will see. */
   test: 'Пройти тест как ученик',
   signIn: 'Войти',
+  /** Beside the last blue button, for who has seen the page to its end. */
+  signUp: 'Создать аккаунт',
   build: 'Собрать свой тест',
   game: 'Провести игру',
   /** A student with the code from the projector (/play is open to guests). */
@@ -189,7 +194,8 @@ const TAKE_TAB = 'Как видит участник';
 
 export const BUILDER_SECTION = {
   title: 'Конструктор тестов',
-  text: 'Добавьте блок, смените цвет и фон прямо здесь. Готовый тест отправьте ссылкой или QR-кодом. Ученикам не нужен аккаунт, а их ответы вы видите сразу.',
+  /** The last sentence is the exam's group line (containers/GroupLine: the group's numbers, never a name). */
+  text: 'Добавьте блок, смените цвет и фон прямо здесь. Контрольную отправьте ссылкой или QR-кодом. Ученикам не нужен аккаунт, а их ответы вы видите сразу. Экзамен можно открыть всей группе и видеть, как она готовится.',
   takeTab: TAKE_TAB,
 } as const;
 
