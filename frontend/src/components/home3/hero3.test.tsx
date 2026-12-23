@@ -91,6 +91,14 @@ describe('the static first screen (index.html #static-hero)', () => {
     expect(end).not.toContain('<source');
   });
 
+  it('lets the film reach the row below in the scenes that are black to their foot (HeroFilm floorAt: none)', async () => {
+    const css = await heroCss();
+    // the doors' air is a strip of white under the film: the middle scenes cover it, never by growing to the left
+    expect(css).toContain('height:calc(var(--h3-fh) + var(--ext))');
+    expect(css).toContain('.h3-sheet[data-floor=none] .h3-film>.fo{bottom:calc(var(--ext)*-1)}');
+    expect(css).toContain('.h3-sheet[data-floor=none] .fo-video{object-fit:cover}');
+  });
+
   it('has no shadow, blur or backdrop filter in the first screen’s styles', async () => {
     expect((await heroCss()).replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/box-shadow:(?!inset 0 0 0 1px)|filter|blur/);
   });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { LANDING_FILM_PHONE, LANDING_FILM_WIDE } from '../../lib/footage';
 import Footage from '../film/Footage';
 import { usePrefersReducedMotion } from '../landing/usePrefersReducedMotion';
@@ -33,7 +34,8 @@ export function floorAt(second: number): Floor {
  * be possible to stop). With reduced motion or on a thin connection nothing is fetched until the button is pressed.
  *
  * `onFloor` says which floor the film stands on, for the page draws that line on to the window's edge (HeroTop `floor`);
- * in the middle scenes there is none, and the line goes. Nothing else of the page answers the film: round the close-up it stays as it is.
+ * in the middle scenes there is none, the line goes, and on a laptop the film grows down to the row below (hero3.css
+ * --ext), for the close-up is black to its foot. Nothing else of the page answers the film.
  */
 export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thin: boolean; onFloor?: (floor: Floor) => void }) {
   const reduce = usePrefersReducedMotion();
@@ -62,7 +64,14 @@ export default function HeroFilm({ phone, thin, onFloor }: { phone: boolean; thi
   useEffect(() => {
     if (!video || !onFloor) return undefined;
     let ask = 0;
-    const read = (at: number) => onFloor(floorAt(at));
+    let told: Floor | undefined;
+    const read = (at: number) => {
+      const floor = floorAt(at);
+      if (floor === told) return;
+      told = floor;
+      // Now, not in the next frame: the page's floor and the film's size change with the film's own cut.
+      flushSync(() => onFloor(floor));
+    };
     // On the very frame where the browser can say so; every quarter of a second otherwise.
     const onFrame = (_now: number, frame: { mediaTime: number }) => {
       read(frame.mediaTime);
