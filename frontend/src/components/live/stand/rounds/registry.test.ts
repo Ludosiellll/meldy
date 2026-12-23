@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAND_LETTERS } from '../../../../lib/live/move';
-import { ROUNDS, kindsOf, roundOf } from './registry';
+import { ROUNDS, kindsOf, nameOfGame, roundOf } from './registry';
 
 describe('the kind of a round', () => {
   it('is the room’s own word; a room from before the kinds says only whether «Дедлайн» hunts', () => {
@@ -30,6 +30,13 @@ describe('the kind of a round', () => {
     const line = (id: keyof typeof ROUNDS) => Object.values(ROUNDS[id].words.counted(14, 24)).join('');
     expect(line('stand')).toBe('Устояли 14 из 24');
     expect(line('snow')).toBe('Верно 14 из 24');
+  });
+
+  it('a full game has the name of its one kind, or of the set', () => {
+    expect(nameOfGame({ kinds: ['snow'] })).toBe('Снежки');
+    expect(nameOfGame({ kinds: ['stand', 'track', 'snow', 'chase'] })).toBe('Мини-игры');
+    expect(nameOfGame({ kinds: ['stand', 'chase'] })).toBe('Встань на ответ');
+    expect(nameOfGame(null)).toBe('Встань на ответ');
   });
 });
 

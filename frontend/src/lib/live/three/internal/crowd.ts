@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { JOINTS } from '../crew.gen';
 import { accessoryIndex, ACCESSORIES, clothesHex, MODELS, modelIndex, type PlayerLook } from '../look';
 import { isGait, smoothstep, type Pose } from '../pose';
-import type { Motion } from '../types';
+import type { Motion, WorldId } from '../types';
 import { accessoryPair } from './accessories';
 import { jointIndex } from './bake';
 import { Batch, MAX_PLAYERS, type Slot } from './batch';
@@ -16,7 +16,7 @@ import type { BakedBodies } from './bodies';
 import { BodyMotion, footDown, gaitAt, gaitRate } from './bodyMotion';
 import { BodyPose } from './bodyPose';
 import { prefersLessMotion } from './calm';
-import { crowdMaterial, type CrowdPart, type CrowdVariant, type SharedUniforms } from './materials';
+import { crowdMaterial, ghostIn, type CrowdPart, type CrowdVariant, type SharedUniforms } from './materials';
 import { jointAt, MATRIX_STRIDE } from './rig';
 import { TAG_AWAY, TAG_GHOST, TAG_LIVING, type Tags } from './tags';
 import { OVER, type Blobs } from './blobs';
@@ -55,6 +55,7 @@ export class Crowd {
   private readonly bodyBatches: Batch[][] = [[], []];
   private readonly accBatches: Batch[][] = [[], []];
   private readonly materials: THREE.Material[] = [];
+  private readonly ghosts: THREE.MeshToonMaterial[] = [];
   private readonly accGeometries: THREE.BufferGeometry[] = [];
   /** The joints of every player in this frame: a row a player, three texels a joint. */
   readonly poses: Float32Array;
@@ -86,6 +87,7 @@ export class Crowd {
     const make = (part: CrowdPart, variant: CrowdVariant, map: THREE.Texture | null = null) => {
       const m = crowdMaterial(part, variant, shared, ramp, map, MODELS.length);
       this.materials.push(m);
+      if (variant === 'ghost') this.ghosts.push(m);
       return m;
     };
     const outlineBody = make('body', 'outline');
@@ -123,6 +125,11 @@ export class Crowd {
         if (b.depth) this.group.add(b.depth);
       }
     }
+  }
+
+  /** The ghosts stand out against this place's ground. */
+  setWorld(world: WorldId): void {
+    for (const m of this.ghosts) ghostIn(world, m);
   }
 
   bodyBatch(ghost: boolean, model: number): Batch {

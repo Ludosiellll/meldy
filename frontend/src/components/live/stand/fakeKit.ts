@@ -140,7 +140,7 @@ export function fakeCtx(over: Partial<RoundCtx> = {}) {
   };
   const ctx: RoundCtx = {
     side: 'projector', kit, view: view as unknown as View, arena, boss, bossKind: 'clock', mixed: false, calm: false, hello: HELLO, actors, you: null,
-    serverNow: () => clock.now * 1000, kitAt: (ms) => ms / 1000, letters: STAND_LETTERS, colours: ZONE_COLOURS,
+    serverNow: () => clock.now * 1000, kitAt: (ms) => ms / 1000, letters: STAND_LETTERS, colours: ZONE_COLOURS, second: () => 0,
     cue: (name) => void cues.push(name),
     ...over,
   };

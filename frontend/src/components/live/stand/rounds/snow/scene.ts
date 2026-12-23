@@ -32,9 +32,6 @@ const PUFF_EVERY = 95;
 const PUFF_LEAST_S = 0.16;
 /** Where the wheels throw up snow. */
 const WHEELS = { y: TRACK_Y + 45, z: TRACK_Z };
-/** More answers than this stand in two rows under the board; the second takes so much of the screen's height, and he jumps under it. */
-const ONE_ROW = 4;
-const SECOND_ROW = 0.085;
 const HELD_FLAGS = F_FROZEN | F_CAUGHT;
 
 export class SnowScene implements RoundScene {
@@ -301,14 +298,22 @@ export class SnowScene implements RoundScene {
       return me ? follow(me, band, push) : null;
     }
     const free = Object.assign(this.free, band);
-    if (this.n > ONE_ROW) free.top += SECOND_ROW;
+    free.top += this.ctx.second();
     const { wide, close, rails } = (this.shots ??= new Shots(free)).fit(free);
-    if (push > 0) return blend(wide, close, push);
+    // nearer through the last seconds, and there until the end of the blow
+    const left = f.t === null || this.ctx.calm ? Infinity : this.closes - f.t;
+    const nears = this.let || (this.finale.on && this.blow.when === null) ? 0 : soft(1 - left / this.ctx.hello.alarm_ms) * (1 - soft((s - PULL_FROM_S) / PULL_S));
+    if (Math.max(push, nears) > 0) return blend(wide, close, Math.max(push, nears));
     if (!this.arrives || f.t === null) return wide;
     // at the rails while the train comes in, then back over the class
     const gone = soft(share((f.t - (this.opens - STOP_BEFORE_MS + 120)) / LEAVE_MS));
     this.boss.looks = Math.atan2(rails.eye.x - MOUND.x, rails.eye.y - MOUND.y) * (1 - gone);
     return blend(rails, wide, gone);
+  }
+
+  answerAt(option: number): { x: number; y: number; z: number } | null {
+    const x = option < this.n ? this.roll.xs[option] : undefined;
+    return x === undefined ? null : { x, y: TRACK_Y, z: TRACK_Z };
   }
 
   blowAt(): number | null {

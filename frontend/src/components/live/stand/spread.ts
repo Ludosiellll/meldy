@@ -4,9 +4,25 @@
  * Whoever stands is moved a little aside; whoever runs, flies or falls is where the room has him.
  */
 import { Separation, type Rect } from '../../../lib/live/three';
-import type { GameMap } from '../../../lib/live/move';
+import { roundKind, type GameMap, type StandState } from '../../../lib/live/move';
 import { PROJECTOR_WALK, THROWN, type Walk } from './actors';
 import type { ActorDraw } from './rounds/types';
+
+/**
+ * Whether this moment gives the crowd its wide spread (ROOMY). Where nobody is aimed at from outside, always; where the
+ * boss catches or throws at people, only from zero on: until then they are drawn where he strikes.
+ */
+export function isRoomy(st: StandState | null, t: number | null): boolean {
+  if (!st) return false;
+  const kind = roundKind(st);
+  return kind === 'stand' || kind === 'track' || (st.closes !== null && t !== null && t >= st.closes);
+}
+
+/** The ground a map's crowd belongs to: its answers' zones, or the open yard as one. */
+export function groundOf(map: Pick<GameMap, 'w' | 'h' | 'rects' | 'zones'>): { zoned: boolean; zones: readonly Rect[] } {
+  const zones = map.zones.flatMap(({ rect }): Rect[] => (rect ? [[rect.x, rect.y, rect.w, rect.h]] : []));
+  return zones.length > 0 ? { zoned: true, zones } : { zoned: false, zones: [openGround(map)] };
+}
 
 /** The part of a map its solid edges leave free: where a round without zones is played (the yard). */
 function openGround({ w, h, rects }: Pick<GameMap, 'w' | 'h' | 'rects'>): Rect {
@@ -38,24 +54,22 @@ export class Spread {
 
   /** The room's map of this round. */
   setMap(map: Pick<GameMap, 'w' | 'h' | 'rects' | 'zones'>): void {
-    const zones = map.zones.flatMap(({ rect }): Rect[] => (rect ? [[rect.x, rect.y, rect.w, rect.h]] : []));
-    this.zoned = zones.length > 0;
-    this.zones = this.zoned ? zones : [openGround(map)];
+    Object.assign(this, groundOf(map));
   }
 
   begin(): void {
     this.sep.begin();
   }
 
-  /** A character as this frame draws it. `held`: it stands and the others make room for it (the phone's own). */
-  add(a: Stander, out: Readonly<ActorDraw>, at: number, held = false): void {
+  /** A character as this frame draws it. */
+  add(a: Stander, out: Readonly<ActorDraw>, at: number): void {
     const still = a.speed < PROJECTOR_WALK.run && !a.running && !out.hidden && !(a.hitAt >= 0 && at - a.hitAt < THROWN.over);
-    this.sep.add(a.id, out.x, out.y, this.zoned ? a.zone : 0, !still ? 'moves' : held ? 'held' : 'stands');
+    this.sep.add(a.id, out.x, out.y, this.zoned ? a.zone : 0, !still ? 'moves' : out.rooted ? 'held' : 'stands');
   }
 
   /** Works the pushes out and lets them come and go. */
-  solve(dt: number): void {
-    this.sep.solve(dt, this.zones);
+  solve(dt: number, roomy = false): void {
+    this.sep.solve(dt, this.zones, roomy);
   }
 
   dx(id: number): number {
@@ -64,5 +78,9 @@ export class Spread {
 
   dy(id: number): number {
     return this.sep.dy(id);
+  }
+
+  pace(id: number): number {
+    return this.sep.pace(id);
   }
 }

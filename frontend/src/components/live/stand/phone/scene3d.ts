@@ -16,7 +16,9 @@
  * for the whole screen): positions go straight into the kit's instance buffers.
  */
 import { Breath, STAGE_BOSS_HEIGHT, ZONE_COLOURS, loadKit, type Arena, type Boss, type BossBody, type BossKind, type CameraSpec, type Kit, type MoveMap, type View } from '../../../../lib/live/three';
-import { Separation, type Rect } from '../../../../lib/live/three/separate';
+import { Separation } from '../../../../lib/live/three/separate';
+import { offside } from '../rounds/offside';
+import { groundOf, isRoomy } from '../spread';
 import {
   F_AWAY, F_CAUGHT, F_FROZEN, F_GHOST, F_ICE, KIND_PLAYER, STAND_LETTERS,
   type GameMap, type Pose, type RosterEntry, type RoundEvent, type StandHello, type StandResult, type StandState, type WorldId,
@@ -25,7 +27,8 @@ import { PHONE_WALK, newDraw, walkDrawn, walkTo } from '../actors';
 import { Crowd, type Actor, type Shown } from '../crowd';
 import { RoundSwitch } from '../roundSwitch';
 import { kindsOf } from '../rounds/registry';
-import type { ActorDraw, Band, RoundCtx, RoundFrame } from '../rounds/types';
+import type { ActorDraw, Band, RoundCtx, RoundFrame, RoundId } from '../rounds/types';
+import { worldOf } from '../../../../lib/live/move';
 import { STAND_WORLD } from '../world';
 import { describeError } from './arenaLoader';
 import { DEFAULT_TOPS, FollowCam, type Screen } from './camera';
@@ -71,6 +74,8 @@ const PACE = 12;
 
 const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const HIDDEN = { alpha: 0 };
+/** One who makes room faster than this takes steps, map units a second (as on the projector). */
+const STEPS = 60;
 /** Caught or hit and held by the room: it lies where it landed. */
 const DOWN = F_CAUGHT | F_FROZEN;
 
@@ -89,7 +94,7 @@ export class PhoneScene implements Backdrop {
   /** The camera is a round's own now. */
   private led = false;
   private readonly crowd = new Crowd(() => this.kit);
-  private readonly rounds = new RoundSwitch({ ctx: () => this.roundCtx(), show: (w) => this.show(w), plain: (on) => this.o.hud.plain(on) });
+  private readonly rounds = new RoundSwitch({ ctx: () => this.roundCtx(), show: (w) => this.show(w), plain: (on) => this.o.hud.plain(on), plainMeanwhile: true });
   private ctx: RoundCtx | null = null;
   private readonly calm = lessMotion();
   private world: WorldId = 'arena';
@@ -108,7 +113,7 @@ export class PhoneScene implements Backdrop {
   private readonly shown: Shown[] = [];
   private readonly sep = new Separation();
   private map: GameMap | null = null;
-  private zones: readonly Rect[] = [];
+  private ground: ReturnType<typeof groundOf> = { zoned: true, zones: [] };
   private readonly governor: PhoneGovernor;
   private level: number;
   /** The canvas's CSS size and the band the arena may use (StandPlay's setBand); where the camera has it by now. */
@@ -120,9 +125,13 @@ export class PhoneScene implements Backdrop {
   private band: { top: number; bottom: number; left: number; right: number } | null = null;
   /** A round's own shot, moved into the free part of the screen. */
   private readonly aside: CameraSpec = {};
+  /** The round's shot of the last frame, null: the screen's own camera. */
+  private shot: CameraSpec | null = null;
   /** How far a body hides what is behind it from the camera of the last frame (veil.ts). */
   private deep = 0;
   private canvas: HTMLCanvasElement | null = null;
+  /** The kinds whose worlds are built when the picture is on. */
+  private rest: RoundId[] = [];
   /** Why the last mount failed (for the arena's trace). */
   mountError: string | null = null;
   private observer: ResizeObserver | null = null;
@@ -185,8 +194,8 @@ export class PhoneScene implements Backdrop {
   }
 
   /**
-   * The arena on the server's grid with the boss on its stage, then the worlds of the other rounds this game will play,
-   * all hidden: nothing of it is built again, whatever the room's map is. The browser has its turn between the blocks.
+   * The arena on the server's grid with the boss on its stage, and the world the class is in now. The worlds of the other
+   * rounds come after the picture is on (`warmUp`). The browser has its turn between the blocks.
    */
   async build(): Promise<void> {
     const { kit, bossKind } = this;
@@ -209,12 +218,17 @@ export class PhoneScene implements Backdrop {
     this.view?.setCamera(this.cam.update(0, null, this.screen));
     await breath.take();
     this.rounds.setWorld(client.world ?? 'arena');
-    await this.rounds.prepare(kindsOf(hello));
+    const here = (id: RoundId) => worldOf(id) === 'arena' || worldOf(id) === (client.world ?? 'arena');
+    await this.rounds.prepare(kindsOf(hello).filter(here));
+    this.rest = kindsOf(hello).filter((id) => !here(id));
   }
 
   /** Compiles the shaders and uploads the textures before the first question (no stall when it starts). */
   async warmUp(): Promise<void> {
     await this.view?.warmUp();
+    const { rest } = this;
+    this.rest = [];
+    if (rest.length > 0) void this.rounds.prepare(rest).then((built) => (built ? this.view?.warmUp() : undefined));
   }
 
   /** The own hero's look when the player changed it in the lobby: the room keeps the one it was joined with. */
@@ -308,6 +322,7 @@ export class PhoneScene implements Backdrop {
       actors: this.crowd.views,
       serverNow: () => client.serverNow(),
       kitAt: (ms) => this.kitAt(ms),
+      second: () => 0,
       letters: STAND_LETTERS,
       colours: ZONE_COLOURS,
       // a phone in a class of thirty is silent; what it feels is the own hero's (StandPlay)
@@ -348,6 +363,11 @@ export class PhoneScene implements Backdrop {
     else this.rounds.active?.event(e);
   }
 
+  offside(option: number): -1 | 0 | 1 {
+    const at = this.shot && this.rounds.active?.answerAt?.(option);
+    return at && this.shot ? offside(at, this.shot, this.share.aspect) : 0;
+  }
+
   // ── each frame ──
 
   /** One frame: the round, everyone's position, pose and ghost, the camera on the own character, the quality. */
@@ -369,10 +389,10 @@ export class PhoneScene implements Backdrop {
       if (!a) continue;
       const { out } = this.move(a, pose, f);
       const stands = a.speed < PHONE_WALK.run && !a.running && !out.hidden && out.z <= 0 && (pose.flags & DOWN) !== DOWN;
-      this.sep.add(id, out.x, out.y, this.zones.length > 0 ? a.zone : -1, !stands ? 'moves' : id === you ? 'held' : 'stands');
+      this.sep.add(id, out.x, out.y, this.ground.zoned ? a.zone : 0, !stands ? 'moves' : id === you || out.rooted ? 'held' : 'stands');
       this.shown.push(a);
     }
-    this.sep.solve(dt, this.zones);
+    this.sep.solve(dt, this.ground.zones, isRoomy(this.state, input.t));
     const own = you === undefined ? undefined : this.drawn.get(you)?.out;
     for (const a of this.shown) this.put(a, a.id === you ? undefined : own, dt);
     this.shoot(f);
@@ -380,11 +400,11 @@ export class PhoneScene implements Backdrop {
     this.govern(Math.min(dt, 0.1));
   }
 
-  /** The zones of the room's map now: nobody is drawn aside into another one. */
+  /** The ground of the room's map now: nobody is drawn aside into another zone, or over the yard's edge. */
   private lay(map: GameMap | null): void {
     if (map === this.map) return;
     this.map = map;
-    this.zones = (map?.zones ?? []).flatMap(({ rect: r }): Rect[] => (r ? [[r.x, r.y, r.w, r.h]] : []));
+    if (map) this.ground = groundOf(map);
   }
 
   /** The others carry no name on a phone: the room tells a phone no one else's name (CONTRACT §5). */
@@ -435,14 +455,15 @@ export class PhoneScene implements Backdrop {
     p.setAway((a.flags & F_AWAY) !== 0);
     if (out.facing !== null) p.setFacing(out.facing);
     p.setPosition(x, y, out.z);
-    p.setSpeed(pace);
+    const aside = this.sep.pace(a.id);
+    p.setSpeed(Math.max(pace, aside));
     p.setBody(out.hidden ? HIDDEN : out);
     if (out.upper !== a.upper) {
       a.upper = out.upper;
       p.playUpper(out.upper);
     }
     // in ice a character slides, it does not run
-    p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose, out.rate);
+    p.setPose(a.iced && out.pose === 'run' ? 'idle' : !a.iced && out.pose === 'idle' && aside > STEPS ? 'run' : out.pose, out.rate);
   }
 
   /** The battle's ice, by the projector's rules (stand/scene.ts): it forms in sight and breaks at the blow. */
@@ -477,6 +498,7 @@ export class PhoneScene implements Backdrop {
     if (!view || !cam) return;
     this.glide(f.dt);
     const shot = this.rounds.active?.camera(f, this.share);
+    this.shot = shot ?? null;
     if (shot) {
       this.led = true;
       if (shot.eye && shot.target) this.deep = hides(shot.eye, shot.target);

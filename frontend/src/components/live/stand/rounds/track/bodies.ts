@@ -166,6 +166,8 @@ export interface Thrown {
 }
 
 const RIDE_S = 0.1;
+/** Whoever is thrown comes down this far inside the rails. */
+const RAIL_IN = 70;
 /** How long it is in the air by its seed, how high over its way it goes, and how it comes down. */
 const flightS = (seed: number) => 1.12 + 0.22 * ((seed * 3.7) % 1);
 const topOf = (seed: number) => 290 + 150 * ((seed * 5.3) % 1);
@@ -180,7 +182,7 @@ export const landsAt = (seed: number) => RIDE_S + flightS(seed);
  * leaves it, turns over in the air and comes down flat.
  */
 export function thrown(p: Thrown, s: number, calm: boolean, out: ActorDraw): void {
-  const to = { x: out.x, y: out.y };
+  const to = { x: Math.min(track.TRACK_W - RAIL_IN, Math.max(RAIL_IN, out.x)), y: out.y };
   const hinge = Math.max(0, track.GATE_Y - p.y);
   const side = p.seed < 0.5 ? -1 : 1;
   out.ghost = false;
@@ -224,6 +226,7 @@ const SKITTLE_S = 0.85;
 const SKITTLE_TOP = 190;
 /** How far from its place it comes down; it is drawn back there as it gets up. */
 const ASIDE = 70;
+const RAIL = 150;
 
 export const skittleLands = SKITTLE_S;
 
@@ -235,7 +238,8 @@ export function bowled(s: number, seed: number, calm: boolean, out: ActorDraw): 
     out.facing = TO_GATES;
     return true;
   }
-  const side = seed < 0.5 ? -1 : 1;
+  // by the rails to the middle: nobody comes down on the grass
+  const side = out.x < RAIL ? 1 : out.x > track.TRACK_W - RAIL ? -1 : seed < 0.5 ? -1 : 1;
   const u = Math.min(1, s / SKITTLE_S);
   out.ice = false;
   out.x += side * ASIDE * u;

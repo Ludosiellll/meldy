@@ -72,6 +72,8 @@ export interface Backdrop {
   setBand(top: number, bottom: number, left?: number, right?: number): void;
   /** The round's button was pressed for this option. */
   press?(option: number): void;
+  /** An answer that is not in the picture of the last frame: -1 to the left of it, 1 to the right; 0: it is seen. */
+  offside?(option: number): -1 | 0 | 1;
 }
 
 /** How a character of the fallen is drawn: nothing special, on its way down (0…1), or coming up as a ghost (0…1). */
@@ -256,6 +258,13 @@ export class SpriteView implements Backdrop {
       this.ring(g, own, mine, 0, Math.PI);
       this.nameOwn(g, own, mine);
     }
+  }
+
+  offside(option: number): -1 | 0 | 1 {
+    const x = this.flat?.answerX?.(option) ?? null;
+    if (x === null || this.canvas.width === 0) return 0;
+    const at = ((x * this.s + this.ox) / this.canvas.width - this.across) / (this.wide / 2);
+    return at < -0.94 ? -1 : at > 0.94 ? 1 : 0;
   }
 
   private get world(): WorldId {

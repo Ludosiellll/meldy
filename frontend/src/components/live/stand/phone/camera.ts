@@ -1,7 +1,7 @@
 /**
  * The phone's camera on the arena (owner, 21.10: the phone must show the projector's game, not a close top-down view).
  *
- * The projector's 3/4 view from the front: the same tilt, a lens about as far away (the same perspective), but close
+ * The projector's 3/4 view from the front, a little steeper, a lens about as far away (the same perspective), but close
  * enough that the heroes read on a phone: about 40 % of the arena's width across the screen. It follows the own hero
  * left and right, a little ahead of where the hero runs. It never moves up and down: the arena's whole depth, from the
  * signs on the back wall to the front edge, sits in the band between the question card and the stick (a lens shift
@@ -12,7 +12,7 @@
  * Pure (no three.js): the scene hands the shot to the kit's view each frame. Tested in camera.test.ts.
  */
 
-/** How steeply the camera looks down, degrees: the projector's (stand/scene.ts TILT). */
+/** How steeply the camera looks down, degrees (the projector's own is in stand/camera.ts). */
 export const TILT = 52;
 /** Map units from the lens to the point it aims at: the projector's perspective (back tiles ~0.75 of the front's). */
 export const DISTANCE = 1650;

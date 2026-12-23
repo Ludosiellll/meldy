@@ -41,6 +41,8 @@ export interface StageScene {
   ghostPillRef: RefObject<HTMLElement>;
   frozenRef: RefObject<HTMLElement>;
   frozenPillRef: RefObject<HTMLElement>;
+  /** How many rows the answers under the board take (RoundBoard writes it): the round leaves room for the second. */
+  rowsRef: MutableRefObject<number>;
   /** The kit is loaded and draws. */
   ready: boolean;
   /** The 3D did not start (no WebGL). */
@@ -63,6 +65,9 @@ function viewKnobs(): SceneOptions['view'] {
     preserveDrawingBuffer: p.get('pdb') === '1',
   };
 }
+
+/** A second row of answers, a share of the stage's height: a chip and the gap over it (stand.css). */
+const SECOND_ROW = 64 / 900;
 
 /** ?bench: the scene for the scripts (scripts/stand-local.mjs, mixed-local.mjs). */
 function expose(scene: StandScene): void {
@@ -105,6 +110,7 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
   const ghostPillRef = useRef<HTMLElement>(null);
   const frozenRef = useRef<HTMLElement>(null);
   const frozenPillRef = useRef<HTMLElement>(null);
+  const rowsRef = useRef(1);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [plain, setPlain] = useState(false);
@@ -149,7 +155,7 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!room || !canvas) return undefined;
-    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view, mixed: battle, world });
+    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view, mixed: battle, world, second: () => (rowsRef.current > 1 ? SECOND_ROW : 0) });
     sceneRef.current = scene;
     latest.current.prepare?.(scene);
     scene.start().then(
@@ -172,5 +178,5 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
     sceneRef.current?.setLooks(looks);
   }, [looks, room, ready]);
 
-  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, ready, failed, plain, told };
+  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, rowsRef, ready, failed, plain, told };
 }

@@ -148,6 +148,10 @@ class ArenaFacade implements Arena {
   }
 }
 
+/** A world's models: the pauses after a try that failed, and how long all of them may take. */
+const PROPS_RETRY_MS = [600, 1800, 3500];
+const PROPS_WAIT_MS = 15_000;
+
 export class KitImpl implements Kit {
   readonly scene = new THREE.Scene();
   readonly shared: SharedUniforms;
@@ -280,13 +284,30 @@ export class KitImpl implements Kit {
     if (!world) {
       world = this.buildWorld(id);
       this.worlds.set(id, world);
+      // the next question that needs it asks again
+      world.catch(() => this.worlds.delete(id));
     }
     return world;
   }
 
+  /** A world without its train or its gates cannot be played: a few tries, then its round goes on the board alone. */
+  private async fetchProps(id: 'track' | 'snow'): Promise<void> {
+    const until = Date.now() + PROPS_WAIT_MS;
+    for (const pause of PROPS_RETRY_MS) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<false>((done) => (timer = setTimeout(() => done(false), Math.max(0, until - Date.now()))));
+      const came = await Promise.race([this.props.load(id), late]);
+      clearTimeout(timer);
+      if (came) return;
+      if (Date.now() + pause >= until) break;
+      await new Promise((done) => setTimeout(done, pause));
+    }
+    throw new Error(`the models of the world ${id} did not come`);
+  }
+
   private async buildWorld(id: 'track' | 'snow'): Promise<World & Place> {
+    await this.fetchProps(id);
     const breath = new Breath();
-    await this.props.load(id);
     await breath.take();
     const tools = { ramp: this.ramp, shared: this.shared, props: this.props, burst: this.burst.bind(this) };
     const world = id === 'track' ? new TrackWorld(tools) : new SnowWorld(tools);
@@ -317,6 +338,7 @@ export class KitImpl implements Kit {
     for (const w of this.built) w.setActive(w === world);
     for (const b of this.bosses) this.toStage(b);
     this.setLight(world.light);
+    this.crowd.setWorld(this.active);
     this.view?.setCamera(world.camera);
   }
 

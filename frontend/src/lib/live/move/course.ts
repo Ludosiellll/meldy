@@ -16,7 +16,7 @@ const runOf = (timeS: number) => (timeS >= 30 ? 2000 : timeS >= 20 ? 1500 : time
 export const BAR_R = 186;
 export const BAR_HALF = 26;
 export const POST_R = 26;
-/** The bars rise this long before zero and hit nobody any more. */
+/** The bars draw into their posts this long before zero and hit nobody any more. */
 export const FOLD_MS = 3000;
 export const BALL_R = 78;
 /** Units a second along the track. */

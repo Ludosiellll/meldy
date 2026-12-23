@@ -7,7 +7,7 @@
  * fallen elsewhere before their floor turns up) and when somebody was hit.
  */
 import { F_CAUGHT, F_FROZEN, F_GHOST, resKeys, track, type Pose, type StandState } from '../../../../../lib/live/move';
-import { LETTERS, ZONE_COLOURS } from '../../phone/words';
+import { LETTERS, ZONE_COLOURS } from '../../phone/letters';
 import { newDraw, seedOf } from '../../actors';
 import type { FlatActor, FlatRound } from '../types';
 import { newBall, planBall, WALL_Y } from './balls';
@@ -81,6 +81,11 @@ export class FlatTrack implements FlatRound {
     eye.y += (me.y - eye.y) * k;
     this.meY = eye.y;
     return { x: this.eyeX(), y: eye.y - AHEAD, w: ACROSS };
+  }
+
+  answerX(option: number): number | null {
+    const pen = this.course?.pens[option];
+    return pen ? pen.x + pen.w / 2 : null;
   }
 
   /** The middle of the screen across the track: a little of the grass is seen, no more. */

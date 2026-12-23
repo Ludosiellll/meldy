@@ -155,11 +155,12 @@ describe('the projector’s characters', () => {
     const at = NAMES.map((n) => w.log(n).filter((l) => l.startsWith('at ')).pop()!.split(' ').slice(1, 3).map(Number));
     for (const [x, y] of at) {
       expect(y).toBeLessThan(460);
-      expect(Math.hypot(x - 300, y - 458)).toBeLessThan(22.1);
+      expect(Math.hypot(x - 300, y - 458)).toBeLessThan(70.1);
     }
     expect(Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1])).toBeGreaterThan(15);
     expect(w.log('Аня')).toContain('pose idle');
-    expect(w.log('Аня')).not.toContain('pose run');
+    // they step aside, then stand
+    expect(w.log('Аня').filter((l) => l.startsWith('pose ')).pop()).toBe('pose idle');
   });
 
   it('a kicked player is gone, a new one has a line in the roster first', async () => {

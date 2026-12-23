@@ -5,7 +5,7 @@
  * onto the canvas; nothing is loaded.
  */
 import { F_CAUGHT, F_FROZEN, F_THROW, KIND_PLAYER, ZONE_SHIFT, kindOf, resKeys, train, type LobEvent, type Pose, type RoundEvent, type StandState } from '../../../../../lib/live/move';
-import { LETTERS, ZONE_COLOURS } from '../../phone/words';
+import { LETTERS, ZONE_COLOURS } from '../../phone/letters';
 import type { FlatRound } from '../types';
 import { mix, settle, share } from './ease';
 import { newRolling, rolling } from './rolling';
@@ -44,6 +44,10 @@ export class FlatSnow implements FlatRound {
 
   view(_st: StandState, me: { x: number; y: number }): { x: number; y: number; w: number } {
     return { x: mix(me.x, 800, 0.25), y: 480 + (me.y - 695) * 0.5, w: VIEW };
+  }
+
+  answerX(option: number): number | null {
+    return this.roll.xs[option] ?? null;
   }
 
   event(e: RoundEvent): void {

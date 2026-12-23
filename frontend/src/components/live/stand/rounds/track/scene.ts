@@ -11,7 +11,7 @@ import type { CameraSpec, TrackWorld } from '../../../../../lib/live/three';
 import { F_FROZEN, F_GHOST, KIND_PLAYER, resKeys, track, type Pose as EntityPose, type StandResult, type StandState } from '../../../../../lib/live/move';
 import { Blow } from '../blow';
 import type { ActorDraw, ActorView, Band, RoundChange, RoundCtx, RoundFrame, RoundScene } from '../types';
-import { LANES, newBall, planBall, sweepBall, sweptAt, WALL_Y, WALL_Z } from './balls';
+import { laneAt, LANES, newBall, planBall, sweepBall, sweptAt, WALL_Y, WALL_Z } from './balls';
 import {
   bowled, CLOSE_AFTER_S, DROP_S, DROP_SPREAD_S, dropDelay, droppedIn, flipAngle, glad, HIT_S, knocked, landsAt, letterPop, onMarks, popIn, shaken, skittleLands, thrown, waiting, wary, type Thrown,
 } from './bodies';
@@ -32,6 +32,10 @@ const CATCH_UP_S = 0.16;
 const AFTER_ZERO_MS = 750;
 /** A gate sinks and rises in so long. */
 const GATE_S = 0.22;
+/** On the projector the right letter stays this much larger from the blow on; the crosses of the wrong ones are small. */
+const WON_LETTER = 0.45;
+const LETTER_S = 0.35;
+const CROSS = 0.72;
 /** The right floor stops trembling this long before the blow. */
 const QUIET_S = 0.25;
 /** The fallen rise as ghosts from CLOSE_AFTER_S after the blow, not all at once. */
@@ -50,9 +54,6 @@ const STANDS_S = 0.25;
  */
 const CLASS_MS = -100;
 const OWN_MS = 90;
-/** The projector's board has this many answers in a row under it; a second row takes this share of the height more. */
-const ONE_ROW = 4;
-const SECOND_ROW = 0.065;
 const NOTHING = { x: 600, y: 120, z: 202 };
 
 const share = (v: number) => Math.min(1, Math.max(0, v));
@@ -83,7 +84,8 @@ export class TrackScene implements RoundScene {
   private right: readonly number[] = [];
   private wrong: readonly number[] = [];
   private readonly fallen = new Map<number, Fallen>();
-  private sweeps = false;
+  /** The lanes the boss's last balls come down: those with somebody still on the track. */
+  private readonly sweeps = new Set<number>();
   private paper = false;
   private riseHeard = false;
   /** Everyone is let go again. */
@@ -100,8 +102,9 @@ export class TrackScene implements RoundScene {
   private readonly heard = new Set<string>();
   private readonly drawn = newBall();
   private readonly camera_: TrackCamera;
-  /** How far the gate of each pen has sunk on this phone. */
+  /** How far the gate of each pen has sunk, and how much its letter has grown, 0…1. */
   private gates: number[] = [];
+  private letters: number[] = [];
   private readonly ys = new Float64Array(256);
   private readonly info: Scene = { at: 0, dt: 0, toStart: 0, toZero: Infinity, crowd: null, sinceBlow: null, thrown: false, rightX: null };
   /** The free band less a second row of answers. */
@@ -154,6 +157,7 @@ export class TrackScene implements RoundScene {
     const zones = c.pens.map((p, i) => ({ id: ctx.letters[i], rect: [p.x, p.y, p.w, p.h] as [number, number, number, number] }));
     world.lay({ map: { w: track.TRACK_W, h: c.h, zones }, bars: c.bars.map((b) => [b.x, b.y]), land: track.GATE_Y + c.land }, ctx.letters, ctx.colours);
     this.gates = c.pens.map(() => 0);
+    this.letters = c.pens.map(() => 0);
     const at = ctx.kit.now();
     const now = ctx.serverNow();
     const toStart = st.opens !== null && now !== null ? st.opens - now : 0;
@@ -175,7 +179,8 @@ export class TrackScene implements RoundScene {
     this.bumps.clear();
     this.knocks.fill(-Infinity);
     this.right = this.wrong = [];
-    this.sweeps = this.paper = this.still = this.riseHeard = false;
+    this.sweeps.clear();
+    this.paper = this.still = this.riseHeard = false;
     this.free = true;
   }
 
@@ -190,7 +195,7 @@ export class TrackScene implements RoundScene {
       if (!a) continue;
       const inPen = a.zone >= 0 || a.y < track.GATE_Y;
       const swept = inPen ? null : sweptAt(a.x, a.y);
-      if (!inPen) this.sweeps = true;
+      if (!inPen) this.sweeps.add(laneAt(a.x));
       this.fallen.set(id, { id, x: a.x, y: a.y, seed: a.seed, swept, heard: false });
     }
     const nobodyErred = res.of > 0 && res.stood >= res.of;
@@ -240,6 +245,7 @@ export class TrackScene implements RoundScene {
     }
     this.play(world, c, st, f);
     if (this.ctx.you !== null) this.openGate(world, this.ctx.you, f);
+    else this.openRight(world, f);
     this.crowd(f);
   }
 
@@ -355,6 +361,17 @@ export class TrackScene implements RoundScene {
     });
   }
 
+  /** The projector: from the blow on the right gates are down, so that the class is seen, until everyone is let go. */
+  private openRight(world: TrackWorld, f: RoundFrame): void {
+    const { when } = this.blow;
+    const open = !this.free && (this.still || (when !== null && f.at >= when));
+    const step = Math.max(0, f.dt) / LETTER_S;
+    this.gates.forEach((k, i) => {
+      this.gates[i] = share(open && this.right.includes(i) ? k + step : k - step);
+      world.gate(i, this.gates[i] ** 2);
+    });
+  }
+
   /** The trembling, the blow and what comes of it. */
   private play(world: TrackWorld, c: track.Course, st: StandState, f: RoundFrame): void {
     const { ctx, blow } = this;
@@ -369,15 +386,20 @@ export class TrackScene implements RoundScene {
       const wrong = this.wrong.includes(i);
       const quiet = !wrong && when !== null && since >= -QUIET_S;
       world.plate(i, wrong ? angle : 0, trembling && !quiet && !ctx.calm ? 0.35 + 0.65 * k : 0);
-      world.cross(i, wrong && !this.free && since > 0 ? popIn(since - 0.1, 0.22) * (since > CLOSE_AFTER_S ? 1 - share((since - CLOSE_AFTER_S) / 0.2) : 1) : 0);
+      world.cross(i, wrong && !this.free && since > 0 ? CROSS * popIn(since - 0.1, 0.22) * (since > CLOSE_AFTER_S ? 1 - share((since - CLOSE_AFTER_S) / 0.2) : 1) : 0);
       if (wrong && !this.free && since > 0) {
         world.letter(i, since < CLOSE_AFTER_S ? 1 - share(since / 0.16) : popIn(since - CLOSE_AFTER_S - 0.15, 0.3));
-      } else world.letter(i, !wrong && since > 0 && !this.free && !ctx.calm ? letterPop(since) : 1);
+      } else if (ctx.side === 'phone') world.letter(i, !wrong && since > 0 && !this.free && !ctx.calm ? letterPop(since) : 1);
+      else {
+        const step = Math.max(0, f.dt) / LETTER_S;
+        const k = (this.letters[i] = share(!wrong && since > 0 && !this.free ? this.letters[i] + step : this.letters[i] - step));
+        world.letter(i, 1 + WON_LETTER * (ctx.calm || this.free ? k : popIn(k, 1)));
+      }
       if (!wrong) world.glow(i, !this.free && since > 0 ? 0.75 * Math.exp(-since * 5) + 0.16 * (1 - share((since - 2.6) / 0.5)) : 0);
     });
-    if (this.sweeps && when !== null) {
+    if (this.sweeps.size > 0 && when !== null) {
       const b = this.drawn;
-      for (let lane = 0; lane < LANES.length; lane++) if (sweepBall(lane, since * 1000, c.h, b)) world.ball(lane + 1, b.x, b.y, b.z, b.spin, b.squash, b.scale);
+      for (let lane = 0; lane < LANES.length; lane++) if (this.sweeps.has(lane) && sweepBall(lane, since * 1000, c.h, b)) world.ball(lane + 1, b.x, b.y, b.z, b.spin, b.squash, b.scale);
     }
     if (!this.riseHeard && when !== null && since >= CLOSE_AFTER_S && this.fallen.size > 0 && !this.free) {
       this.riseHeard = true;
@@ -400,7 +422,7 @@ export class TrackScene implements RoundScene {
     if (calm || this.paper || !st.res?.stood) return;
     this.paper = true;
     // over the right gates; over all of them when nobody erred
-    if (this.fallen.size > 0) this.confetti(c, this.right, 150);
+    if (this.fallen.size > 0) this.confetti(c, this.right, 90);
     else this.confetti(c, c.pens.map((_, i) => i), 210);
   }
 
@@ -409,8 +431,9 @@ export class TrackScene implements RoundScene {
     const { kit, colours } = this.ctx;
     for (const i of gates) {
       const p = c.pens[i];
-      for (const [dx, tint] of [[-0.28, colours[i]], [0.28, colours[i]], [0, '#ffffff']] as const) {
-        kit.burst('paper', { x: p.x + p.w / 2 + dx * p.w, y: track.GATE_Y - 60, z: 60 }, Math.round(pieces / gates.length / 3), { tint, up: 700, speed: 260, size: 1.5 });
+      // from the pen's two sides and not high: the faces and the letter are not covered
+      for (const [dx, tint] of [[-0.5, colours[i]], [0.5, colours[i]], [-0.5, '#ffffff'], [0.5, '#ffffff']] as const) {
+        kit.burst('paper', { x: p.x + p.w / 2 + dx * p.w, y: track.GATE_Y - 40, z: 60 }, Math.round(pieces / gates.length / 4), { tint, up: 450, speed: 220, size: 1.5 });
       }
     }
   }
@@ -573,7 +596,7 @@ export class TrackScene implements RoundScene {
     const { course: c, info } = this;
     if (!c || !this.world) return null;
     const me = this.ctx.you === null ? null : (this.ctx.actors.get(this.ctx.you) ?? null);
-    this.band.top = band.top + (this.ctx.side === 'projector' && c.n > ONE_ROW ? SECOND_ROW : 0);
+    this.band.top = band.top + this.ctx.second();
     this.band.bottom = band.bottom;
     this.band.aspect = band.aspect;
     this.camera_.fit(c.length, this.band);
@@ -583,6 +606,11 @@ export class TrackScene implements RoundScene {
     const spec = this.camera_.frame(info, me);
     this.world.seen(this.camera_.sees);
     return spec;
+  }
+
+  answerAt(option: number): { x: number; y: number; z: number } | null {
+    const pen = this.course?.pens[option];
+    return pen ? { x: pen.x + pen.w / 2, y: WALL_Y, z: WALL_Z } : null;
   }
 
   blowAt(): number | null {

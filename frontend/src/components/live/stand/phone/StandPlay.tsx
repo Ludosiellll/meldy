@@ -45,7 +45,7 @@ import type { Backdrop, FrameInput } from './sprites';
 import type { StandSession, StandView } from './session';
 import { FloatingStick } from './stick';
 import { Thumb } from './Thumb';
-import { LETTERS, lastFor, outcomeOf, placeLine, playersLine, points, secondsLeft, streakLine, type Outcome } from './words';
+import { LETTERS, ZONE_COLOURS, lastFor, outcomeOf, placeLine, playersLine, points, secondsLeft, streakLine, type Outcome } from './words';
 
 /** The resting stick over a picture: its middle this far from the field's left and lower edges, and its half, px. */
 const REST = { x: 92, y: 92, half: 56 };
@@ -77,6 +77,11 @@ export interface StandPlayProps {
   clock?: () => number | null;
   /** The question's pictures (the database question's, while it is the round's); none by default. */
   pictures?: ShownPictures | null;
+}
+
+/** Where the letters of the unseen answers stand, px from the field's edges. */
+function put(el: HTMLElement | null, top: number, left: number, right: number): void {
+  if (el) Object.assign(el.style, { top: `${top}px`, left: `${left}px`, right: `${right}px` });
 }
 
 const NO_PICS: ReadonlyArray<ShownPicture | undefined> = [];
@@ -121,6 +126,8 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
   const sideRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const letterRef = useRef<HTMLElement>(null);
+  /** The letters of the answers outside the picture: the ones to the left of it, then the same to the right. */
+  const edgesRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef<(() => void) | null>(null);
   /** Where the stick rests over a picture, from the field's left edge. */
   const restRef = useRef(REST.x);
@@ -268,8 +275,13 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
       if (beside) {
         const line = statusRef.current?.getBoundingClientRect();
         const small = (buttonRef.current ?? boxRef.current)?.getBoundingClientRect();
-        scene.setBand(line?.bottom ?? floor.top, floor.bottom, card.right, small && small.width > 0 ? small.left : floor.right);
-      } else scene.setBand(card.bottom, Math.min(side.getBoundingClientRect().top, floor.bottom - REST.y - REST.half));
+        const right = small && small.width > 0 ? small.left : floor.right;
+        scene.setBand(line?.bottom ?? floor.top, floor.bottom, card.right, right);
+        put(edgesRef.current, (line?.bottom ?? floor.top) - floor.top + 8, card.right - floor.left + 8, floor.right - right + 8);
+      } else {
+        put(edgesRef.current, 10, -4, -4);
+        scene.setBand(card.bottom, Math.min(side.getBoundingClientRect().top, floor.bottom - REST.y - REST.half));
+      }
     };
     b.measure();
     if (b.seen !== above || !b.ro) {
@@ -295,6 +307,20 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
     let alarmOn = false;
     let caughtShown = false;
     let sinceMap = 0;
+    let edgesShown = '';
+    /** Points to the answers the picture does not show, while they can still be reached. */
+    const point = (L: typeof live.current) => {
+      const el = edgesRef.current;
+      if (!el) return;
+      let sides = '';
+      if (L.asking && L.phase !== 'reveal') for (let i = 0; i < L.options; i++) sides += L.scene?.offside?.(i) ?? 0;
+      if (sides === edgesShown) return;
+      edgesShown = sides;
+      for (const b of el.querySelectorAll<HTMLElement>('b')) {
+        const i = Number(b.dataset.option);
+        b.hidden = i >= L.options || sides === '' || (L.scene?.offside?.(i) ?? 0) !== Number(b.dataset.side);
+      }
+    };
     const step = (dt: number) => {
       const L = live.current;
       const { map } = client;
@@ -321,7 +347,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
       }
       // One number for everything the line and the rows show: they are written only when it changes, or after a render.
       const learning = L.asking && zone < 0 && !learnt.current.has(L.kind);
-      const key = (me ? 1 : 0) + (holding ? 2 : 0) + (held ? 4 : 0) + (caught ? 8 : 0) + (learning ? 16 : 0) + 32 * (zone + 1);
+      const key = (me || client.status === 'open' ? 1 : 0) + (me ? 4096 : 0) + (holding ? 2 : 0) + (held ? 4 : 0) + (caught ? 8 : 0) + (learning ? 16 : 0) + 32 * (zone + 1);
       if (key !== keyShown || L !== seen) {
         keyShown = key;
         seen = L;
@@ -332,7 +358,8 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
         const status = statusRef.current;
         if (status) {
           let text: string;
-          if (!me) text = 'Подключаемся';
+          // a new socket has no character for a moment: the line stays
+          if (!me) text = client.status === 'open' ? (status.textContent ?? '') : 'Подключаемся';
           else if (holding) text = 'Время вышло';
           else if (down) text = L.words.down;
           else if (learning) text = L.first;
@@ -369,6 +396,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
         alarmOn = false;
       }
       stick.paint();
+      point(L);
       if (L.control === 'throw') {
         thumb.x = me ? me.x : null;
         thumb.options = L.options;
@@ -531,6 +559,19 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
       )}
       {phase === 'leaderboard' && st?.top && st.top.length > 0 && <Board top={st.top} you={you} />}
       <div className="sp-field" ref={fieldRef} data-ready={view.ready ? 'true' : undefined}>
+        {use3d && place !== 'arena' ? (
+          <div className="sp-edges" ref={edgesRef} aria-hidden="true">
+            {[-1, 1].map((side) => (
+              <div key={side}>
+                {LETTERS.map((letter, i) => (
+                  <b key={letter} data-side={side} data-option={i} style={{ ['--zone' as string]: ZONE_COLOURS[i] }} hidden>
+                    <i>{letter}</i>
+                  </b>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : null}
         <div className="sp-side" ref={sideRef}>
           <p className="sp-status" ref={statusRef} aria-live="polite">
             Подключаемся

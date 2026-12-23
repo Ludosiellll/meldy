@@ -107,6 +107,8 @@ async function phone(over: { welcome?: object; kinds?: StandState['kind'][] } = 
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) as DOMRect;
   expect(scene.mount(canvas)).toBe(true);
   await scene.build();
+  await scene.warmUp();
+  await new Promise((r) => setTimeout(r));
   let map = mapFromJson(client.welcome.map);
   return {
     clock, scene, poses, made, cameras, worlds, contexts, bosses, arenaLog, heard, client, hooks,

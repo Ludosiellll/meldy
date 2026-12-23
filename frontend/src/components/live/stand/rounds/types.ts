@@ -88,6 +88,8 @@ export interface RoundCtx {
   serverNow(): number | null;
   /** The kit's second of a room ms. */
   kitAt(roomMs: number): number;
+  /** The share of the screen's height a second row of answers takes under the projector's board; 0: they are in one. */
+  second(): number;
   readonly letters: readonly string[];
   readonly colours: readonly string[];
   /** The screen plays it (a sound, a buzz): cues.ts. */
@@ -139,6 +141,8 @@ export interface ActorDraw {
   rate: number;
   upper: Pose | null;
   hidden: boolean;
+  /** It is where something else is drawn too (a heap over it): never moved aside in a crowd, the others make room. */
+  rooted: boolean;
 }
 
 export interface RoundFrame {
@@ -182,6 +186,8 @@ export interface RoundScene {
   settled(at: number): boolean;
   /** A battle: the class's blow lands on the boss. true: the round draws the boss itself from here on. */
   bossBlow(defeated: boolean): boolean;
+  /** Where an answer stands in the world, map units: the phone points to those outside its picture. None: it has a map for it. */
+  answerAt?(option: number): { x: number; y: number; z: number } | null;
   /** The kind goes off: what it borrowed (the boss, the arena) is left as it was found. */
   leave(): void;
   dispose(): void;
@@ -204,6 +210,8 @@ export interface FlatRound {
   event(e: RoundEvent, t: number): void;
   /** Where a character is on its way through the air or on the ground; null, or no such part: as the room has it. */
   actor?(id: number, p: EntityPose, st: StandState, t: number): FlatActor | null;
+  /** Where an answer is across the map in the last frame. */
+  answerX?(option: number): number | null;
 }
 
 /** A character of the flat view while the round moves it: map units, its turn about the hips in radians. */

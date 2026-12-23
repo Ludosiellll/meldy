@@ -41,14 +41,8 @@ const HANG_S = { least: 0.06, more: 0.06 };
 /** The right zones' tiles, once the floor is down: this much brighter. */
 const BRIGHTER = 0.12;
 const LOOK_AFTER_S = 1;
-/**
- * A battle's board is lower: a second row of answers under it takes this much more of the height from the arena. The
- * floor is as wide as the screen there, so it comes down by half of that, and the far signs stay clear in the push too.
- */
-const SECOND_ROW = 72 / 900;
-const ONE_ROW = 4;
 /** The camera's moves: how far of the way, and how long they take, seconds. */
-const PUSH = { last: 0.08, lastS: 0.25, outS: 1.2, right: 0.12, rightS: 1.6, homeS: 0.6, cutS: 0.001 };
+const PUSH = { last: 0.08, lastS: 0.25, outS: 1.2, right: 0.13, rightS: 1.6, homeS: 0.6, cutS: 0.001 };
 
 interface Fall extends FallPlan {
   /** Where it stood: it is held there meanwhile. */
@@ -85,9 +79,8 @@ export class RunScene implements RoundScene {
   private gap = false;
   /** Where the camera goes: to the far wall in the last seconds (the far signs then stay under the board), to the only right zone. */
   private readonly wall: { x: number; y: number };
-  /** The part of the screen the arena has, and whether the answers take a second row of it. */
+  /** The part of the screen the arena has: a second row of answers under the board takes some of it. */
   private readonly free: Band = { top: 0, bottom: 1, aspect: 1 };
-  private twoRows = false;
   private readonly right = { x: 0, y: 0 };
 
   constructor(
@@ -149,7 +142,6 @@ export class RunScene implements RoundScene {
   private label(st: StandState): void {
     const { arena } = this.ctx;
     const options = st.q?.options;
-    this.twoRows = (options?.length ?? 0) > ONE_ROW;
     arena.setZoneLabels(options ? Object.fromEntries(this.zones.map((id, i) => [id, options[i] ?? ''])) : {});
     arena.setClosedZones(options ? this.zones.slice(options.length) : []);
   }
@@ -402,10 +394,10 @@ export class RunScene implements RoundScene {
    * looks at who stood, home with the floor. Asked for less motion, it stands still. The phone's follows its own character.
    */
   camera(f: RoundFrame, band: Band): CameraSpec | null {
-    const { side, calm, mixed, view, arena } = this.ctx;
+    const { side, calm, view, arena } = this.ctx;
     if (side === 'phone') return null;
     const { cam, free } = this;
-    free.top = band.top + (mixed && this.twoRows ? SECOND_ROW : 0);
+    free.top = band.top + this.ctx.second();
     free.bottom = band.bottom;
     free.aspect = band.aspect;
     cam.fit(view, arena.map, free);

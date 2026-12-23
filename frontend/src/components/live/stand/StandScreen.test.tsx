@@ -159,7 +159,7 @@ describe('a question of several right answers', () => {
     res.res = { ...res.res!, key: 0, keys: [0, 2], counts: [1, 0, 1, 1], stood: 2, of: 3 };
     await say(res);
     await blow();
-    expect(text('.lvst-hint')).toBe('Верные ответы');
+    expect(text('.lvst-hint')).toBe(q.text);
     expect(all('.lvst-answer .lvbt-key')).toEqual(['А2', 'В4']);
     expect(all('.lvst-options li[data-key] .lvst-opt-text')).toEqual(['2', '4']);
     expect(all('.lvst-options li[data-dim] .lvst-opt-text')).toEqual(['3', '5']);
@@ -172,7 +172,7 @@ describe('a question of several right answers', () => {
     expect(text('.lvbt-multi')).toBeNull();
     await say(revealed());
     await blow();
-    expect(text('.lvst-hint')).toBe('Верный ответ');
+    expect(text('.lvst-hint')).toBe('Кто?');
     expect(all('.lvst-answer .lvbt-key')).toEqual(['Бb']);
   });
 });

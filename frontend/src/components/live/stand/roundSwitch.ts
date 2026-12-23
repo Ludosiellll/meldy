@@ -5,7 +5,7 @@
  *
  * A round enters when all of these agree: the room's `state` names it, its files are here, its world is built, and the
  * room's map is that world's (the map comes with a `map` event before or after the state). A kind whose files do not
- * load is played on the board alone (`plain`).
+ * load is played on the board alone (`plain`); its next question asks for them again.
  */
 import type { StandState, WorldId } from '../../../lib/live/move';
 import { changeOf, isPlayed } from './plan';
@@ -19,6 +19,8 @@ export interface RoundHost {
   show(world: WorldId): void;
   /** The round cannot be drawn: the board plays without the picture; false: the picture is back. */
   plain(on: boolean): void;
+  /** Play on the board also while a round's files or world are on their way (the phone: its flat view shows the round). */
+  plainMeanwhile?: boolean;
 }
 
 export class RoundSwitch {
@@ -66,6 +68,7 @@ export class RoundSwitch {
   private lose(id: RoundId, why: unknown): void {
     console.error(`live: the ${id} round plays without its picture`, why);
     this.plays.set(id, null);
+    this.loading.delete(id);
   }
 
   /**
@@ -144,6 +147,8 @@ export class RoundSwitch {
     const what = changeOf(before, st, now);
     this.st = st;
     if (what !== 'still' || st.phase !== 'reveal') this.back = null;
+    const { id } = roundOf(st);
+    if (what === 'question' && this.plays.get(id) === null) void this.load([id]).then(() => this.pick());
     // a round that enters draws the state itself
     if (this.pick() || !this.round) return;
     const at = this.host.ctx()?.kit.now() ?? 0;
@@ -183,7 +188,9 @@ export class RoundSwitch {
     if (want && this.round && want === this.kind) return false;
     if (this.round) this.leave();
     const play = want && this.plays.get(want.id);
-    this.setPlain(play === null && !!want);
+    const scene = want && play && want.world === this.world ? this.scene(want.id) : null;
+    const waits = !!want && (play === undefined || (scene !== null && this.building.has(want.id)));
+    this.setPlain(!!want && (play === null || (waits && !!this.host.plainMeanwhile)));
     if (!want) {
       this.host.show('arena');
       return false;
@@ -194,8 +201,7 @@ export class RoundSwitch {
       return false;
     }
     if (want.world !== this.world || !this.st) return false;
-    const scene = this.scene(want.id);
-    if (!scene || this.building.has(want.id)) return false;
+    if (!scene || waits) return false;
     this.host.show(want.world);
     this.kind = want;
     this.round = scene;

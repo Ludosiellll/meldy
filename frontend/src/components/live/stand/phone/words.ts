@@ -10,8 +10,7 @@ import { WORDS } from '../rounds/words';
 export const TITLE = WORDS.stand.name;
 
 /** Zone index = option index: the letters and the floor colours of the projector's arena (lib/live/three/internal/arena.ts). */
-export const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'] as const;
-export const ZONE_COLOURS = ['#ff6f61', '#4d8dff', '#ffc531', '#36c47c', '#b07cff', '#ff8fc8'] as const;
+export { LETTERS, ZONE_COLOURS } from './letters';
 
 export const points = (n: number) => `${nb(n)}${NBSP}${plural(n, 'очко', 'очка', 'очков')}`;
 /** «4 место из 24». */

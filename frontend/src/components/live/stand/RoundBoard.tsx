@@ -2,8 +2,8 @@
  * What the projector's board shows of a movement round, the same in the full game (StandScreen) and in a battle
  * (MixedBoard): the options with their live counts, the right answer or answers, how many made it.
  */
-import type { RefObject } from 'react';
-import { STAND_LETTERS, type StandNumber } from '../../../lib/live/move';
+import { useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react';
+import { STAND_LETTERS, resKeys, type MoveKind, type StandNumber, type StandResult } from '../../../lib/live/move';
 import { ZONE_COLOURS } from '../../../lib/live/three';
 import { numberAnswer } from '../../../lib/live/numbers';
 import type { ShownPictures } from '../../../lib/live/pictures';
@@ -27,11 +27,12 @@ export function RoundHint({ ranges, multi }: { ranges: boolean; multi: number | 
 }
 
 /** `num`: a number played as ranges, the true value under its right range (20261102090200_live_ranges.sql). */
-export function RightAnswer({ options, keys, num }: { options: readonly string[]; keys: readonly number[]; num: StandNumber | null }) {
+export function RightAnswer({ text, options, keys, num }: { text: string; options: readonly string[]; keys: readonly number[]; num: StandNumber | null }) {
   const many = keys.length > 1;
   return (
-    <div className="lvst-q lvst-q--reveal lvbt-q">
-      <span className="lvst-hint">{many ? BATTLE_3D.rightMany : STAND.right}</span>
+    <div className="lvst-q lvst-q--reveal lvbt-q" aria-label={many ? BATTLE_3D.rightMany : STAND.right}>
+      {/* the question stays for the teacher's word about it */}
+      <span className="lvst-hint lvmv-asked">{text}</span>
       <div className="lvst-answer" data-many={many ? '' : undefined}>
         {keys.map((k) => (
           <span key={k} className="lvbt-key">
@@ -53,11 +54,29 @@ export interface RoundOptionsProps {
   counts: readonly number[] | null;
   pics: ShownPictures['options'] | undefined;
   countRefs: RefObject<Array<HTMLElement | null>>;
+  /** Out: how many rows they take. */
+  rowsRef?: MutableRefObject<number>;
 }
 
-export function RoundOptions({ options, keys, counts, pics, countRefs }: RoundOptionsProps) {
+/** An answer longer than this is set smaller, in two lines. */
+const SHORT = 16;
+
+export function RoundOptions({ options, keys, counts, pics, countRefs, rowsRef }: RoundOptionsProps) {
+  const listRef = useRef<HTMLOListElement>(null);
+  // a render or two a question: the answers fit in one row, or they do not
+  useLayoutEffect(() => {
+    if (!rowsRef || !listRef.current) return;
+    rowsRef.current = Math.max(1, new Set([...listRef.current.children].map((li) => (li as HTMLElement).offsetTop)).size);
+  });
   return (
-    <ol className="lvst-options lvbt-options" data-revealed={keys ? '' : undefined} data-wide={options.length > 4 ? '' : undefined}>
+    <ol
+      ref={listRef}
+      className="lvst-options lvbt-options lvmv-options"
+      data-revealed={keys ? '' : undefined}
+      data-wide={options.length > 4 ? '' : undefined}
+      data-long={options.some((text) => text.length > SHORT) ? '' : undefined}
+      style={{ ['--n' as string]: Math.min(options.length, options.length > 4 ? 3 : 4) }}
+    >
       {options.map((text, i) => (
         <li key={i} data-key={keys?.includes(i) ? '' : undefined} data-dim={keys && !keys.includes(i) ? '' : undefined}>
           <Letter i={i} />
@@ -77,6 +96,15 @@ export function RoundOptions({ options, keys, counts, pics, countRefs }: RoundOp
       ))}
     </ol>
   );
+}
+
+/**
+ * How many the round counts: the living who stood through it, or, where it says «Верно», everyone who answered right, the
+ * ghosts too, as on the chip beside it.
+ */
+export function countOf(kind: MoveKind, res: StandResult): number {
+  if (kind === 'stand' || kind === 'chase') return res.stood;
+  return Math.min(res.of, resKeys(res).reduce((sum, k) => sum + (res.counts[k] ?? 0), 0));
 }
 
 /** «Устояли 14 из 24», in the round's own verb. */
