@@ -15,8 +15,8 @@ describe('the projector’s shots', () => {
     for (const length of LENGTHS) {
       const { gates, blow, run, start } = trackShots(length, band);
       expect(share([600, 120, 455], gates, band)).toBeGreaterThanOrEqual(band.top - 0.001);
-      expect(share([600, 870, 0], gates, band)).toBeLessThanOrEqual(band.bottom + 0.001);
-      expect(share([600, 1200, 0], blow, band)).toBeLessThanOrEqual(band.bottom + 0.001);
+      expect(share([600, 740, 0], gates, band)).toBeLessThanOrEqual(band.bottom + 0.001);
+      expect(share([600, 1110, 0], blow, band)).toBeLessThanOrEqual(band.bottom + 0.001);
       expect(share([600, 264, 250], run, band)).toBeGreaterThanOrEqual(band.top - 0.001);
       // three rows of the class at the start
       expect(share([600, 660 + length + 130, 0], start, band)).toBeLessThanOrEqual(band.bottom + 0.001);
@@ -47,6 +47,17 @@ describe('the projector’s shots', () => {
     const { gates, blow } = trackShots(1100, FULL);
     expect(run(3, { toZero: 2900 })).toBeCloseTo(gates.y + gates.dist * Math.cos(Math.PI / 6), -1);
     expect(run(1.1, { toZero: -800, sinceBlow: 0.5, thrown: true })).toBeCloseTo(blow.y + blow.dist * Math.cos(Math.PI / 6), -1);
+  });
+
+  it('stays back when everyone is let go: the ghosts are down there', () => {
+    const camera = new ProjectorCamera(false);
+    camera.fit(1100, FULL);
+    camera.begin(0, 0);
+    let eye = 0;
+    for (let i = 0; i < 180; i++) eye = camera.frame(scene({ toZero: 2900 - i * 16 }))!.eye.y;
+    for (let i = 0; i < 180; i++) eye = camera.frame(scene({ toZero: -6000 }))!.eye.y;
+    const { blow } = trackShots(1100, FULL);
+    expect(eye).toBeCloseTo(blow.y + blow.dist * Math.cos(Math.PI / 6), -1);
   });
 
   it('with less motion it stands, and cuts once', () => {

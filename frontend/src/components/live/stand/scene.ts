@@ -26,7 +26,7 @@ import type { StandRoom } from './room';
 import { RoundSwitch } from './roundSwitch';
 import { kindsOf } from './rounds/registry';
 import type { Band, RoundCtx, RoundFrame, RoundId } from './rounds/types';
-import { Spread } from './spread';
+import { isRoomy, Spread } from './spread';
 import { STAND_WORLD, type StandWorld } from './world';
 
 /** What the screen shows outside the 3D picture, told only on change. */
@@ -57,6 +57,8 @@ export interface SceneOptions {
    * it nothing is drawn before the room speaks.
    */
   world?: StandWorld;
+  /** The share of the screen's height a second row of answers takes under the board now. */
+  second?: () => number;
 }
 
 /** Ice breaks this long after the blow that thaws it, seconds. */
@@ -78,6 +80,8 @@ function kitMap(map: MapJson): MoveMap {
 
 /** The body of one the round does not show. */
 const HIDDEN = { alpha: 0 };
+/** One who makes room faster than this takes steps, map units a second. */
+const STEPS = 60;
 
 const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -400,6 +404,7 @@ export class StandScene {
       you: null,
       serverNow: () => this.room.client.serverNow(),
       kitAt: (ms) => this.kitAt(ms),
+      second: () => this.options.second?.() ?? 0,
       letters: STAND_LETTERS,
       colours: ZONE_COLOURS,
       cue: (name, n = 0) => this.cue(name, n),
@@ -487,7 +492,7 @@ export class StandScene {
       this.spread.add(a, a.draw, at);
       this.shown.push(a);
     }
-    this.spread.solve(dt);
+    this.spread.solve(dt, isRoomy(this.state, t));
     for (const a of this.shown) this.put(a);
     // the room has the fallen as ghosts with the result, the picture not before the blow
     if (this.poses.size > 0) this.cut = false;
@@ -530,14 +535,15 @@ export class StandScene {
     p.setAway((a.flags & F_AWAY) !== 0);
     if (out.facing !== null) p.setFacing(out.facing);
     p.setPosition(out.x + this.spread.dx(a.id), out.y + this.spread.dy(a.id), out.z);
-    p.setSpeed(a.speed);
+    const pace = this.spread.pace(a.id);
+    p.setSpeed(Math.max(a.speed, pace));
     p.setBody(out.hidden ? HIDDEN : out);
     if (out.upper !== a.upper) {
       a.upper = out.upper;
       p.playUpper(out.upper);
     }
     // in ice a character slides, it does not run
-    p.setPose(a.iced && out.pose === 'run' ? 'idle' : out.pose, out.rate);
+    p.setPose(a.iced && out.pose === 'run' ? 'idle' : !a.iced && out.pose === 'idle' && pace > STEPS ? 'run' : out.pose, out.rate);
   }
 
   /**

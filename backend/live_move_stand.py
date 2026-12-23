@@ -42,7 +42,7 @@ PROTOCOL = 1
 FLOOR = {"x": 20, "y": 160, "tile": 60, "cols": 26, "rows": 12}
 
 ALARM_MS = 3000          # the last seconds the alarm shakes (clients only)
-DECIDE_LAG_MS = 250      # zones are read this long after the deadline: commands sent before zero have arrived
+DECIDE_LAG_MS = rounds.LATE_MS   # zones are read this long after the deadline: commands sent before zero have arrived
 FALL_MS = 900            # a character that fell cannot move while it falls
 POLL_S = 1.0             # live_host_state, unless the host's «sync» comes first
 WRITE_WINDOW_S = 7.0     # retries of the write; the database closes an open stand question by itself after 8 s
@@ -433,9 +433,13 @@ class StandGame(lm.RoomHooks):
         return True
 
     def _line_up_all(self, late: bool) -> None:
-        """Everyone on the start of the round, in the order they joined; ghosts go last."""
+        """Everyone on the start of the round, ghosts last. The order is that of joining, turned by a row with each
+        question: nobody starts from the back every time."""
         self.placed = set()
-        for k, p in enumerate(sorted(self.room.players.values(), key=lambda p: p.pid in self.ghosts)):
+        everyone = list(self.room.players.values())
+        living = [p for p in everyone if p.pid not in self.ghosts]
+        turn = rounds.ROW * max(0, self.qi) % len(living) if living else 0
+        for k, p in enumerate(living[turn:] + living[:turn] + [p for p in everyone if p.pid in self.ghosts]):
             self._put(p, k, late)
 
     def _line_up_late(self, p: lm.Player) -> None:

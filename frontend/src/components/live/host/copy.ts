@@ -49,7 +49,7 @@ export const ROUND_NAME: Record<Exclude<RoundPick, 'mix'>, string> = {
  * (stand/copy.ts STAND).
  */
 export const ROUND_CARD: Record<Exclude<RoundPick, 'stand'>, { name: string; about: string }> = {
-  mix: { name: 'Мини-игры', about: 'Каждый вопрос это мини-игра. Ученики бегают, бросают снежки и убегают от Дедлайна.' },
+  mix: { name: 'Мини-игры', about: 'На каждом вопросе мини-игра. Ученики бегают, бросают снежки и убегают от Дедлайна.' },
   chase: { name: ROUND_NAME.chase, about: 'Ученики убегают от Дедлайна и встают на верный ответ.' },
   track: { name: ROUND_NAME.track, about: 'Ученики бегут к воротам с верным ответом. На пути вертушки и мячи.' },
   snow: { name: ROUND_NAME.snow, about: 'Ученики бросают снежки в вагон с верным ответом. Дедлайн бросает в ответ.' },
@@ -146,6 +146,8 @@ export const SETUP = {
   opening: 'Открываем…',
   signIn: 'Войдите, чтобы провести игру.',
   back: 'К тесту',
+  /** ML008 in the battle, which takes answers in words and numbers too. */
+  noneForBattle: 'В тесте нет вопросов для игры. Нужны вопросы с вариантами или с ответом словами или числом.',
   error: {
     ML008: `В тесте нет вопросов для игры. ${NEEDED}`,
     ML009: 'У вас уже открыто 3 игры. Закончите одну из них.',

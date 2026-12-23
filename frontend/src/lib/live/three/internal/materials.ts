@@ -3,6 +3,7 @@
  * skinned characters with one draw call per body type (each one's pose is a row of a texture, see crowd.ts).
  */
 import * as THREE from 'three';
+import type { WorldId } from '../types';
 
 /** Uniforms every crowd material shares (one object each, so a change reaches every program). */
 export interface SharedUniforms {
@@ -202,24 +203,33 @@ gl_FragColor = vec4(mix(outgoingLight, vKitTint, kitEdge * 0.85), mix(diffuseCol
 export type CrowdPart = 'body' | 'acc';
 export type CrowdVariant = 'solid' | 'outline' | 'ghost' | 'depth';
 
+/** How a ghost is seen in each place: pale on the dark floor, darker than the snow, near white on the blue track. */
+const GHOSTS: Record<WorldId, { color: string; emissive: string; glow: number; opacity: number }> = {
+  arena: { color: '#9cc6ff', emissive: '#4f8dff', glow: 0.3, opacity: 0.7 },
+  track: { color: '#eef4ff', emissive: '#4f8dff', glow: 0.12, opacity: 0.88 },
+  snow: { color: '#5a6fd6', emissive: '#2c3fae', glow: 0.12, opacity: 0.88 },
+};
+
+export function ghostIn(world: WorldId, mat: THREE.MeshToonMaterial): void {
+  const { color, emissive, glow, opacity } = GHOSTS[world];
+  mat.color.set(color);
+  mat.emissive.set(emissive);
+  mat.emissiveIntensity = glow;
+  mat.opacity = opacity;
+}
+
 function crowdBase(part: CrowdPart, variant: CrowdVariant, ramp: THREE.Texture, map: THREE.Texture | null): THREE.MeshToonMaterial {
   switch (variant) {
     case 'solid':
       return new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: ramp, map: part === 'body' ? map : null });
     case 'outline':
       return new THREE.MeshToonMaterial({ color: '#15132a', side: THREE.BackSide });
-    case 'ghost':
-      return new THREE.MeshToonMaterial({
-        color: '#9cc6ff',
-        emissive: '#4f8dff',
-        emissiveIntensity: 0.3,
-        gradientMap: ramp,
-        map: part === 'body' ? map : null,
-        transparent: true,
-        opacity: 0.7,
-        // a body's own depth is already there (`depth`); a hat has no pass of its own and keeps it itself
-        depthWrite: part === 'acc',
-      });
+    case 'ghost': {
+      // a body's own depth is already there (`depth`); a hat has no pass of its own and keeps it itself
+      const mat = new THREE.MeshToonMaterial({ gradientMap: ramp, map: part === 'body' ? map : null, transparent: true, depthWrite: part === 'acc' });
+      ghostIn('arena', mat);
+      return mat;
+    }
     case 'depth':
       // set back a little, so the ghost drawn over it passes the depth test everywhere
       return new THREE.MeshToonMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });

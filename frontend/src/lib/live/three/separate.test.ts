@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from './arenaPlan';
-import { ABSENT, EDGE, FIXED, NEAR, PUSH, separate, Separation, STANDS, type Rect, type Standing } from './separate';
+import { ABSENT, EDGE, FIXED, NEAR, PUSH, ROOMY, separate, Separation, STANDS, type Rect, type Standing } from './separate';
 
 /** The room's four zones (docs/live/MODE_STAND.md §3). */
 const ZONES: Rect[] = [[80, 220, 600, 240], [920, 220, 600, 240], [80, 580, 600, 240], [920, 580, 600, 240]];
@@ -100,6 +100,19 @@ describe('separate', () => {
   });
 });
 
+describe('room for a face and a name', () => {
+  it('those in a zone get more of it and stay inside; those in none do not', () => {
+    const at = Array.from({ length: 5 }, (_, i) => ({ x: 300 + (i % 3) * 4, y: 340 + i }));
+    const s = crowd(at);
+    separate(5, s, ZONES, true);
+    expect(nearest(s, true)).toBeGreaterThan(NEAR * 1.5);
+    for (let i = 0; i < 5; i++) expect(Math.hypot(s.dx[i], s.dy[i])).toBeLessThanOrEqual(ROOMY.push + 1e-9);
+    const out = crowd([{ x: 800, y: 700 }, { x: 804, y: 700 }]);
+    separate(2, out, ZONES, true);
+    expect(nearest(out, true)).toBeLessThan(NEAR + 1);
+  });
+});
+
 describe('Separation', () => {
   it('moves them aside smoothly, and back when one leaves', () => {
     const sep = new Separation();
@@ -113,11 +126,11 @@ describe('Separation', () => {
       most = Math.max(most, Math.abs(sep.dx(7) - was));
       was = sep.dx(7);
     };
-    for (let i = 0; i < 12; i++) frame(true);
-    // nine tenths of the way in a fifth of a second
+    for (let i = 0; i < 20; i++) frame(true);
+    // nine tenths of the way in a third of a second
     expect(sep.dx(7)).toBeLessThan(-0.88 * 18);
     expect(sep.dx(9)).toBeGreaterThan(0.88 * 18);
-    for (let i = 0; i < 30; i++) frame(false);
+    for (let i = 0; i < 60; i++) frame(false);
     expect(Math.abs(sep.dx(7))).toBeLessThan(0.1);
     expect(sep.dx(9)).toBe(0);
     // units a frame: a run is 4.3

@@ -135,9 +135,10 @@ describe('the run round', () => {
     expect(w.kitLog.filter((l) => l.startsWith('paper'))).toEqual(['paper 12']);
   });
 
-  it('a battle’s second row of answers lowers the arena under it; a full game’s board has room for it', () => {
+  it('a second row of answers lowers the arena under it', () => {
     for (const mixed of [true, false]) {
-      const w = round({ mixed });
+      let second = 0;
+      const w = round({ mixed, second: () => second });
       const tops: number[] = [];
       vi.spyOn(w.ctx.view, 'framing').mockImplementation((spec) => {
         tops.push(spec.margins!.top!);
@@ -147,8 +148,9 @@ describe('the run round', () => {
       w.scene.camera(w.frame(16, state()), band);
       const five = state({ qi: 1, phase: 'countdown', q: { text: 'Кто?', options: ['a', 'b', 'c', 'd', 'e'] } });
       w.scene.change('question', five);
+      second = 0.07;
       w.scene.camera(w.frame(26, five), band);
-      expect(tops.map((t) => +t.toFixed(3))).toEqual(mixed ? [0.3, 0.38] : [0.3]);
+      expect(tops.map((t) => +t.toFixed(3))).toEqual([0.3, 0.37]);
     }
   });
 

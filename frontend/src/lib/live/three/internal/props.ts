@@ -144,7 +144,7 @@ class Batch implements PropBatch {
   }
 }
 
-/** A prop whose file did not come: the round goes on without it. */
+/** A prop its file does not have: nothing is drawn in its place. */
 class NoBatch implements PropBatch {
   constructor(readonly capacity: number) {}
   set(): void {}
@@ -169,7 +169,7 @@ export class Props {
     this.hull = hullMaterial(shared);
   }
 
-  /** The files of a world, once. A failed try is forgotten, so the next one asks again. */
+  /** The files of a world, once; false: they did not come. A failed try is forgotten, so the next one asks again. */
   load(set: PropSet): Promise<boolean> {
     const known = this.loads.get(set);
     if (known) return known;

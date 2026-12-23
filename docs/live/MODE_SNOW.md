@@ -24,7 +24,8 @@ opening: `serverNow() − state.opens`.
 
 The phone sends the option in a command's buttons (`client.press(option + 1)`, MOVE.md §3): one tap, one command.
 
-- It counts when it reached the room in `opens ≤ t < closes`; a ball still in the air at zero counts.
+- It counts when it reached the room in `opens ≤ t < closes + 250 ms` (the network's share, as for a step into a zone);
+  one after zero is timed at zero. A ball still in the air at zero counts.
 - It is dropped when the player is under the snow, or threw less than 0.85 s ago (the button waits 1.0 s; the network
   can bring two taps closer together), or is farther from that wagon than from the nearest one by more than half a gap.
   A dropped press costs nothing.

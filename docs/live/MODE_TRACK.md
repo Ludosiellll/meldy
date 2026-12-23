@@ -22,7 +22,8 @@ when the round is announced, 395–725 bytes. Times below are ms after the openi
 
 - **Gates** on the line y 600, n of them. Behind each is its pen, y 240–600: `zones[i]` is the pen of option i, 20
   units longer than the pen, so a foot over the line counts. Rails 12 wide part the pens.
-- **Start:** 20 in a row, 56 apart, rows 60 apart, the first at `L + 660`; ghosts take the last places.
+- **Start:** 20 in a row, 56 apart, rows 60 apart, the first at `L + 660`; ghosts take the last places. The order turns by
+  20 with each question, so that the back row is not the same pupils every time.
 - **Bars:** two arms of 186 on a post of radius 26, at x 200, 600, 1000, 330 before the gates; at 30 s two more at x 400
   and 800, 1150 before them. `angle(t) = start + speed × t`, 1.1 rad/s, neighbours the opposite way. They hit until
   3 s before zero (`FOLD_MS`); from then on the screens draw the arms drawn into their posts.

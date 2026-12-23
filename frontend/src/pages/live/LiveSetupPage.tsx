@@ -243,7 +243,7 @@ export default function LiveSetupPage() {
       navigate(`/live/${created.game_id}${q ? `?${q}` : ''}`);
     } catch (e) {
       const code = e instanceof LiveError ? e.code : 'other';
-      setError(SETUP.error[code] ?? SETUP.error.other);
+      setError((code === 'ML008' && mode === 'boss' ? SETUP.noneForBattle : SETUP.error[code]) ?? SETUP.error.other);
       setOpening(false);
     }
   }, [api, source, opening, tooFew, pick, kind, boss, time, speed, calm, who, names, hasChat, chosen, search, navigate, teams]);

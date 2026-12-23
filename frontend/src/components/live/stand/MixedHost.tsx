@@ -16,7 +16,7 @@
  *   the fall, «Попали N из M» and the fastest; ice breaks on the right zone at the blow and forms on the fallen when the
  *   floor brings them back. A round the room never wrote says «Мини-игра не засчитана», with no stomp.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import { resKeys, type StandResult, type StandState } from '../../../lib/live/move';
 import type { ShownPictures } from '../../../lib/live/pictures';
 import { rightKeys, type BossKind, type HostState } from '../../../lib/live/types';
@@ -31,7 +31,7 @@ import { FpsReadout, fpsWanted } from './FpsReadout';
 import { ROUND_HITS_SPREAD_MS, arenaOn, hpBefore, revealPlan, strongest } from './mixed';
 import { STALE_MS } from './plan';
 import { useStandRoom } from './room';
-import { Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
+import { countOf, Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
 import { roundOf } from './rounds/registry';
 import type { StandScene } from './scene';
 import { useStageScene } from './useStageScene';
@@ -168,13 +168,14 @@ interface BoardProps {
   countRefs: RefObject<Array<HTMLElement | null>>;
   frozenRef: RefObject<HTMLElement>;
   frozenPillRef: RefObject<HTMLElement>;
+  rowsRef?: MutableRefObject<number>;
   loading: boolean;
   failed: boolean;
   lost: boolean;
 }
 
 /** The movement round over the arena, in the stage's units (HostScreen's stage, its bar above). */
-export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, loading, failed, lost }: BoardProps) {
+export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, rowsRef, loading, failed, lost }: BoardProps) {
   const width = useStageWidth();
   const [big, setBig] = useState(false);
   // the room's picture of this question when it has one, else the database's
@@ -201,22 +202,22 @@ export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countR
   const max = shown && reveal.max ? reveal.max : s.boss.hp_max;
   const hits = phase === 'reveal' && reveal.qi === qi && (reveal.chips.length > 0 || reveal.strike);
   const counts = res?.counts ?? (phase === 'reveal' && s.result && s.result.qi === qi ? s.result.counts : null);
+  const { id: kind, words } = roundOf(own);
   const fastest = !s.calm && res?.fastest && res.fastest.id !== null ? { name: nameOf(res.fastest.id), dmg: res.fastest.pts } : null;
-  const stood = res ? { n: res.stood, of: res.of } : phase === 'reveal' && s.result && s.result.qi === qi ? { n: s.result.right, of: s.players } : null;
+  const stood = res ? { n: countOf(kind, res), of: res.of } : phase === 'reveal' && s.result && s.result.qi === qi ? { n: s.result.right, of: s.players } : null;
   const banner = reveal.qi === qi ? reveal.banner : null;
   useEffect(() => setBig(false), [qi, phase]);
   // the pictures are the database question's: only while it is this round's
   const ownPics = pics && s.question && s.qi === qi ? pics : null;
   const stem = ownPics?.stem;
-  const { words } = roundOf(own);
   return (
     <div className="lvmx" data-phase={real} data-blown={phase === 'reveal' ? '' : undefined}>
       {max > 0 ? <ArenaHp hp={hp} max={max} width={width} /> : null}
-      <div className="lvst-head lvmx-head" style={{ width: Math.min(1100, width - 700), top: BOARD_TOP }}>
+      <div className="lvst-head lvmx-head" style={{ width: Math.min(1100, width - 700), top: BOARD_TOP, ['--lvmv-w' as string]: `${width - 500}px` }}>
         <section className="lvst-board lvbt-board" aria-live="polite" data-pic={q && stem !== undefined ? '' : undefined}>
           {q && stem !== undefined ? <StemFigure stem={stem} big={big} onToggle={() => setBig((v) => !v)} /> : null}
           {q && keys ? (
-            <RightAnswer key={`r${qi}`} options={q.options} keys={keys} num={num} />
+            <RightAnswer key={`r${qi}`} text={q.text} options={q.options} keys={keys} num={num} />
           ) : q ? (
             <div className="lvst-q lvbt-q" key={`q${qi}`}>
               <span className="lvst-hint">{BATTLE_3D.mini(words.board)}</span>
@@ -229,7 +230,7 @@ export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countR
           ) : null}
         </section>
         {hits ? (
-          <ol className="lvmx-hits" key={`h${qi}-${reveal.strike ? 'top' : 'run'}`} aria-label={reveal.strike ? MIXED.strikeLabel : undefined}>
+          <ol className="lvmx-hits" data-under={banner ? '' : undefined} key={`h${qi}-${reveal.strike ? 'top' : 'run'}`} aria-label={reveal.strike ? MIXED.strikeLabel : undefined}>
             {reveal.chips.map((c) => (
               <li key={c.key}>
                 <span className="lvmx-hit-name">{c.name}</span>
@@ -238,7 +239,7 @@ export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countR
             ))}
           </ol>
         ) : q ? (
-          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={counts} pics={ownPics?.options} countRefs={countRefs} />
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={counts} pics={ownPics?.options} countRefs={countRefs} rowsRef={rowsRef} />
         ) : null}
       </div>
 
@@ -302,7 +303,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
 
   // ── the 3D arena: loaded in the lobby, drawn only during movement rounds ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, rowsRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
   useEffect(() => {
     if (on) sceneRef.current?.resume();
     else sceneRef.current?.pause();
@@ -331,6 +332,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
       countRefs={countRefs}
       frozenRef={frozenRef}
       frozenPillRef={frozenPillRef}
+      rowsRef={rowsRef}
       loading={!ready && !failed}
       failed={failed}
       lost={lost || (!view?.welcome && ready)}

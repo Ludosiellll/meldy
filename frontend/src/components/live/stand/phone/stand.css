@@ -290,6 +290,15 @@
 .sp-play[data-view='3d'] .sp-stick { background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.75); }
 .sp-play[data-view='3d'] .sp-stick[data-state='rest'], .sp-play[data-view='3d'] .sp-knob[data-state='rest'] { opacity: 0.85; }
 
+/* The answers outside the picture (track, snow): their letters at the edge they are past, on a sign that points there. */
+.sp-edges { position: absolute; top: 10px; left: -4px; right: -4px; display: flex; justify-content: space-between; pointer-events: none; }
+.sp-edges > div { display: flex; gap: 2px; }
+.sp-edges b { position: relative; display: grid; place-items: center; width: 42px; height: 34px; background: #fff; clip-path: polygon(0 50%, 13px 0, 100% 0, 100% 100%, 13px 100%); }
+.sp-edges b[hidden] { display: none; }
+.sp-edges b::before { content: ''; position: absolute; inset: 3px 3px 3px 4px; background: var(--zone); clip-path: polygon(0 50%, 11px 0, 100% 0, 100% 100%, 11px 100%); }
+.sp-edges i { position: relative; left: 4px; font: 800 18px/1 var(--ph-sans, sans-serif); font-style: normal; color: #0b121c; }
+.sp-edges b[data-side='1'], .sp-edges b[data-side='1'] i { transform: scaleX(-1); }
+
 /* A phone on its side (a laptop's short window too): the card stands beside the game. */
 @media (orientation: landscape) and (max-height: 520px) {
   .sp-play { display: grid; grid-template-columns: minmax(0, min(43%, 360px)) minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 12px; align-content: start; }

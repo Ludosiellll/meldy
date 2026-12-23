@@ -124,12 +124,18 @@ export function sweepBall(lane: number, t: number, end: number, out: DrawnBall):
   return out.y <= end + track.BALL_R * 2;
 }
 
-/** When the ball of a lane reaches a character at `y`, seconds after the blow. */
-export function sweptAt(x: number, y: number): number {
+/** Whose ball it is that bowls over a character at `x`. */
+export function laneAt(x: number): number {
   let lane = 0;
   LANES.forEach((at, i) => {
     if (Math.abs(at - x) < Math.abs(LANES[lane] - x)) lane = i;
   });
+  return lane;
+}
+
+/** When the ball of its lane reaches a character there, seconds after the blow. */
+export function sweptAt(x: number, y: number): number {
+  const lane = laneAt(x);
   const own = SWEEP_FLY_MS / 1000 + Math.max(0, y - track.BALL_R * 0.8 - track.GATE_Y - 90) / SWEEP_V;
   return own + ((lane * 5) % LANES.length) * 0.025;
 }

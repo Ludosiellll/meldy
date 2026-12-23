@@ -88,6 +88,8 @@ const SETTLE = 2.6;
 /** The blow throws the camera back this fast. */
 const BACK_OFF = 7;
 const LAST_MS = 3000;
+/** The blow has been by then: a result without one is over. */
+const LET_GO_MS = 1500;
 /** It has left the start's shot when the class has run this far. */
 const LEAVES = 420;
 /** The class comes to the gates: from here to here along the track the boss comes into the picture, map y. */
@@ -95,9 +97,9 @@ const ARRIVES_FROM = 1080;
 const ARRIVES_TO = 760;
 /** The push to the right gate after the blow: from, to (seconds after it), how fast (rad/s), how far. */
 const PUSH_FROM = 1.1;
-const PUSH_TO = 2.5;
+const PUSH_TO = 3.1;
 const PUSH_W = 4.5;
-const PUSH = 0.1;
+const PUSH = 0.2;
 /** How far aside it goes to the right gate when the whole class stands in it, a share of the way. */
 const WIN_ASIDE = 0.3;
 
@@ -259,7 +261,9 @@ export class ProjectorCamera implements TrackCamera {
     spring(this.y, running ? this.follow(shots, s.crowd) : shots.start.y, FOLLOW, dt);
     if (running) this.begins = false;
     spring(this.end, running ? this.arrival(s) : 0, SETTLE, dt);
-    spring(this.wide, s.sinceBlow === null || s.sinceBlow < 0 || !s.thrown ? 0 : 1, BACK_OFF, dt);
+    // when everyone is let go it stays back: the ghosts are where they came down
+    const back = s.sinceBlow === null ? s.toZero < -LET_GO_MS : s.sinceBlow >= 0 && s.thrown;
+    spring(this.wide, back ? 1 : 0, BACK_OFF, dt);
     let shot = mix(this.along(shots, this.y.x), mix(shots.gates, shots.blow, this.wide.x), this.end.x);
     if (this.flight !== null) {
       const k = (s.at - this.flight - LOOK_S) / BACK_S;
@@ -287,8 +291,8 @@ const LETTERS: Point3 = [600, 264, 252];
 const HALF = 650;
 /** The gates' line; how much of the track before it is seen in the last seconds, and how much from the blow on. */
 const GATE = 600;
-const BEFORE = 280;
-const BLOW_BEFORE = 600;
+const BEFORE = 150;
+const BLOW_BEFORE = 520;
 const WIN_BEFORE = 90;
 /** How much of the track the following shot shows below the letters when it has reached the gates. */
 const RUN_BEFORE = 1000;

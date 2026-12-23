@@ -156,6 +156,31 @@ describe('a round without its files', () => {
   });
 });
 
+describe('a kind lost once', () => {
+  it('is asked for again by its next question, and drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const w = make();
+    const load = vi.spyOn(ROUNDS.stand, 'load').mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+    await w.rounds.load(['stand']);
+    w.say(revealed({ qi: 0 }));
+    w.heard();
+    w.say(state({ qi: 1, phase: 'countdown' }));
+    await vi.waitFor(() => expect(log).toContain('stand enter countdown'));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(w.heard()).toContain('plain false');
+  });
+
+  it('a screen with a flat view shows it until the round’s files are here', async () => {
+    const { ctx } = fakeCtx();
+    const plain: boolean[] = [];
+    const rounds = new RoundSwitch({ ctx: () => ctx, show() {}, plain: (on) => void plain.push(on), plainMeanwhile: true });
+    rounds.state(countdown, null, 20_100);
+    expect(plain).toEqual([true]);
+    await vi.waitFor(() => expect(plain).toEqual([true, false]));
+    expect(rounds.active).not.toBeNull();
+  });
+});
+
 describe('a round whose world is still being built', () => {
   /** A promise settled by hand. */
   const pending = () => {

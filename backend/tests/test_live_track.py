@@ -127,6 +127,19 @@ def test_the_map_the_line_and_the_hold_until_the_start():
     assert w.now == w.opens and all(p.y == y - 13 for p, (_, y) in zip(ps, before))
 
 
+def test_the_start_rows_take_turns():
+    w = Lesson("track", 24)
+    first = []
+    for _ in range(4):
+        w.begin()
+        first.append({p.id for p in w.players if p.y == 1760})
+        w.play()
+        w.game.apply(w.result(0), w.now)
+        w.game.ghosts.clear()
+    assert all(len(row) == 20 for row in first) and set().union(*first[:2]) == {p.id for p in w.players}
+    assert all(sum(p.id in row for row in first) >= 3 for p in w.players)       # each once in the back at most
+
+
 def test_one_who_comes_late_starts_as_far_as_the_time_left_allows():
     w = Lesson("track", 3)
     w.begin()

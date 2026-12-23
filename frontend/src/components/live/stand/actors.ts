@@ -80,6 +80,7 @@ export function walkTo(w: Walk, x: number, y: number, dt: number, rule: WalkRule
   out.alpha = out.rate = 1;
   out.upper = null;
   out.hidden = false;
+  out.rooted = false;
 }
 
 /** After a frame: where the character was drawn. A round that moved it itself leaves it standing. */
@@ -93,7 +94,7 @@ export function walkDrawn(w: Walk, out: Readonly<ActorDraw>, moved: boolean): vo
 
 /** A draw to be filled by walkTo: one per screen, reused for every character. */
 export function newDraw(): ActorDraw {
-  return { x: 0, y: 0, z: 0, pose: 'idle', facing: null, ghost: false, ice: true, spin: 0, lean: 0, roll: 0, squash: 0, alpha: 1, rate: 1, upper: null, hidden: false };
+  return { x: 0, y: 0, z: 0, pose: 'idle', facing: null, ghost: false, ice: true, spin: 0, lean: 0, roll: 0, squash: 0, alpha: 1, rate: 1, upper: null, hidden: false, rooted: false };
 }
 
 /** A number of 0…1 for a character's id, spread evenly over neighbouring ids and the same on every screen. */

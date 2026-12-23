@@ -113,6 +113,7 @@ export class Heaps {
   draw(id: number, at: number, out: ActorDraw): boolean {
     const h = this.all.get(id);
     if (!h || at < h.from) return false;
+    out.rooted = true;
     const free = at - h.until;
     if (free >= 0) {
       const k = share(free / HOP_S);

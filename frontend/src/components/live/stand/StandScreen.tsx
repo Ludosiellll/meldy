@@ -19,8 +19,8 @@ import { qrCode, shortLink } from '../../../lib/quizzes/qr';
 import { BigPicture, StemFigure } from './figure';
 import { fastestName } from './plan';
 import { useStandRoom } from './room';
-import { Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
-import { roundOf } from './rounds/registry';
+import { countOf, Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
+import { nameOfGame, roundOf } from './rounds/registry';
 import { useStageScene } from './useStageScene';
 import { STAND } from './copy';
 import { Thumb } from './Thumb';
@@ -143,7 +143,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
 
   // ── the 3D scene ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
+  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, rowsRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
   const placesRef = useRef(3);
   placesRef.current = Math.min(3, (rs?.top ?? dbTop(s))?.length ?? 3);
 
@@ -261,7 +261,8 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const qi = rs ? rs.qi : s.qi;
   const qCount = rs?.q_count ?? s.q_count;
   const res = rs?.res ?? null;
-  const { words } = roundOf(rs);
+  const { id: kind, words } = roundOf(rs);
+  const gameName = nameOfGame(room?.client.stand.hello ?? null);
   // the round's result waits for its blow (useBlow.ts): until then the board and the pills keep the question, with 0 on
   // the clock; the teacher's buttons and the music go by the room's phase
   const shown: Phase = phase === 'reveal' && !told ? 'open' : phase;
@@ -288,12 +289,12 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   return (
     <div className="lvst" data-phase={phase} data-blown={shown === 'reveal' ? '' : undefined}>
       <canvas ref={canvasRef} className="lvst-canvas" data-plain={plain ? '' : undefined} aria-hidden="true" />
-      <Stage fit={fit} label={STAND.name}>
+      <Stage fit={fit} label={gameName}>
         <div className="lvst-brand">
           <span className="lvh-logo" aria-label="Meldy">
             Meldy<i />
           </span>
-          <b>{STAND.name}</b>
+          <b>{inQuestion ? words.name : gameName}</b>
           {inQuestion || phase === 'leaderboard' ? (
             <>
               <span>{STAND.question(qi + 1, qCount)}</span>
@@ -304,7 +305,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
           ) : null}
         </div>
 
-        <div className="lvst-head" style={{ width: Math.min(1100, width - 660) }}>
+        <div className="lvst-head" style={{ width: Math.min(1100, width - 660), ['--lvmv-w' as string]: `${width - 500}px` }}>
         <section className="lvst-board lvbt-board" aria-live="polite" data-pic={stem !== undefined ? '' : undefined}>
           {stem !== undefined ? <StemFigure stem={stem} big={big} onToggle={() => setBig((v) => !v)} /> : null}
           {phase === 'lobby' ? (
@@ -322,7 +323,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
             </div>
           ) : inQuestion && q ? (
             keys ? (
-              <RightAnswer key={`r${qi}`} options={q.options} keys={keys} num={res?.num ?? null} />
+              <RightAnswer key={`r${qi}`} text={q.text} options={q.options} keys={keys} num={res?.num ?? null} />
             ) : (
               <div className="lvst-q lvbt-q" key={`q${qi}`}>
                 <span className="lvst-hint">{words.board}</span>
@@ -346,13 +347,13 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         </section>
 
         {inQuestion && q ? (
-          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} />
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} rowsRef={rowsRef} />
         ) : null}
         </div>
 
         {shown === 'reveal' && res ? (
           <div className="lvst-result" key={`res${qi}`}>
-            <Counted words={words} n={res.stood} of={res.of} />
+            <Counted words={words} n={countOf(kind, res)} of={res.of} />
             {fastest ? <div className="lvst-fastest">{STAND.fastest(fastest.name, fastest.pts)}</div> : null}
           </div>
         ) : null}

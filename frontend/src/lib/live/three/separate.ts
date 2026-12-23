@@ -15,15 +15,16 @@
 /** x, y, width, height: a map zone's own `rect`. */
 export type Rect = readonly [number, number, number, number];
 
-/** Closer than this, standing characters are moved apart: a body's width. */
+/** Closer than this, standing characters are moved apart: a body's width; and the most anyone is moved. */
 export const NEAR = 40;
-/** The most anyone is moved. */
 export const PUSH = 22;
+/** The same for the ones in a zone while the class looks at who stands there: a face and a name for each. */
+export const ROOMY = { near: 74, push: 70 } as const;
 /** Kept free inside the edge of a zone. */
 export const EDGE = 6;
-/** A push has come, or gone, in 0.2 s (nine tenths of it). */
-const W = 4 / 0.2;
-const ROUNDS = 6;
+/** A push has come, or gone, in this long (nine tenths of it). */
+const W = 4 / 0.32;
+const ROUNDS = 20;
 /** Characters it holds (the kit draws up to 64). */
 const CAPACITY = 64;
 
@@ -47,9 +48,11 @@ export interface Standing {
 /**
  * How far to draw each of `n` characters aside. The same crowd always gives the same answer: nothing is remembered.
  * One in a zone stays in it, EDGE inside (or as near the edge as it already stands); one in no zone never gets into one.
+ * `roomy`: whoever is in a zone gets ROOMY of space.
  */
-export function separate(n: number, s: Standing, zones: readonly Rect[]): void {
-  const { x, y, role, dx, dy } = s;
+export function separate(n: number, s: Standing, zones: readonly Rect[], roomy = false): void {
+  const { x, y, zone, role, dx, dy } = s;
+  const most = roomy ? ROOMY.near : NEAR;
   dx.fill(0, 0, n);
   dy.fill(0, 0, n);
   for (let round = 0; round < ROUNDS; round++) {
@@ -60,17 +63,18 @@ export function separate(n: number, s: Standing, zones: readonly Rect[]): void {
         if (role[j] === ABSENT || (role[i] === FIXED && role[j] === FIXED)) continue;
         let ex = x[j] + dx[j] - x[i] - dx[i];
         let ey = y[j] + dy[j] - y[i] - dy[i];
-        if (ex >= NEAR || ex <= -NEAR || ey >= NEAR || ey <= -NEAR) continue;
+        if (ex >= most || ex <= -most || ey >= most || ey <= -most) continue;
         let d = Math.hypot(ex, ey);
-        if (d >= NEAR) continue;
-        let gap = NEAR - d;
+        const near = zone[i] >= 0 && zone[j] >= 0 ? most : NEAR;
+        if (d >= near) continue;
+        let gap = near - d;
         if (d < 0.5) {
           // on the very same spot: each pair parts its own way (the golden angle)
           const a = (i * 7 + j) * 2.39996;
           ex = Math.cos(a);
           ey = Math.sin(a);
           d = 1;
-          gap = NEAR;
+          gap = near;
         }
         const both = role[i] === STANDS && role[j] === STANDS ? 0.5 : 1;
         const push = (gap * both) / d;
@@ -86,17 +90,18 @@ export function separate(n: number, s: Standing, zones: readonly Rect[]): void {
       }
     }
     if (!moved) break;
-    for (let i = 0; i < n; i++) if (role[i] === STANDS) keep(i, s, zones, EDGE);
+    for (let i = 0; i < n; i++) if (role[i] === STANDS) keep(i, s, zones, EDGE, roomy);
   }
 }
 
-/** Holds one character's push within PUSH and on its side of every edge. */
-function keep(i: number, s: Standing, zones: readonly Rect[], edge: number): void {
+/** Holds one character's push within the most allowed and on its side of every edge. */
+function keep(i: number, s: Standing, zones: readonly Rect[], edge: number, roomy: boolean): void {
   const { x, y, dx, dy } = s;
+  const most = roomy && s.zone[i] >= 0 ? ROOMY.push : PUSH;
   const far = Math.hypot(dx[i], dy[i]);
-  if (far > PUSH) {
-    dx[i] *= PUSH / far;
-    dy[i] *= PUSH / far;
+  if (far > most) {
+    dx[i] *= most / far;
+    dy[i] *= most / far;
   }
   const own = s.zone[i] >= 0 ? zones[s.zone[i]] : undefined;
   if (own) {
@@ -168,7 +173,7 @@ export class Separation {
     this.s.role[i] = how === 'stands' ? STANDS : how === 'held' ? FIXED : ABSENT;
   }
 
-  solve(dt: number, zones: readonly Rect[]): void {
+  solve(dt: number, zones: readonly Rect[], roomy = false): void {
     const { s, ox, oy, vx, vy } = this;
     for (let i = 0; i < this.n; i++) {
       if (this.seen[i] || this.owner[i] < 0) continue;
@@ -176,7 +181,7 @@ export class Separation {
       this.owner[i] = -1;
       s.role[i] = ABSENT;
     }
-    separate(this.n, s, zones);
+    separate(this.n, s, zones, roomy);
     const fade = Math.exp(-W * Math.max(0, dt));
     for (let i = 0; i < this.n; i++) {
       if (this.owner[i] < 0) continue;
@@ -189,7 +194,7 @@ export class Separation {
       vx[i] = (vx[i] - W * kx * dt) * fade;
       vy[i] = (vy[i] - W * ky * dt) * fade;
       // the push may still be going back while the character already runs: its edge holds all the same
-      keep(i, s, zones, s.role[i] === STANDS ? EDGE : 1);
+      keep(i, s, zones, s.role[i] === STANDS ? EDGE : 1, true);
       ox[i] = s.dx[i];
       oy[i] = s.dy[i];
     }
@@ -204,5 +209,11 @@ export class Separation {
   dy(id: number): number {
     const i = this.slots.get(id);
     return i === undefined ? 0 : this.oy[i];
+  }
+
+  /** How fast it goes aside now, units a second: its feet walk with it. */
+  pace(id: number): number {
+    const i = this.slots.get(id);
+    return i === undefined ? 0 : Math.hypot(this.vx[i], this.vy[i]);
   }
 }

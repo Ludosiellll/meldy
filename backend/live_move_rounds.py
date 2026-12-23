@@ -28,6 +28,7 @@ import live_move as lm
 if TYPE_CHECKING:  # the games import this module
     from live_move_stand import StandGame
 
+LATE_MS = 250            # what a pupil did before zero reaches the room up to this long after it
 HOLD = 1 << 40           # frozen «until further notice» (a tick far away)
 FLOOR_MS = 3400          # from the result to the floor's return
 PLACE_HOLD_MS = 3700     # the same in a place of its own: the flight back, the avalanche and getting up take longer
@@ -332,7 +333,7 @@ GATE_Y = 600.0               # the gates' line; the pens lie behind it (smaller 
 RUN = {10: 700, 15: 1100, 20: 1500, 30: 2000}   # the round's seconds → units from the gates to the start line
 START_GAP, ROW_GAP, ROW, FILE_GAP = 60.0, 60.0, 20, 56.0    # the line-up: 20 a row
 BAR_R, BAR_HALF, POST_R = 186.0, 26.0, 26.0     # an arm's length; a hit is this near its axis; the post
-FOLD_MS = 3000               # the bars rise this long before zero and hit nobody any more
+FOLD_MS = 3000               # the bars draw in this long before zero and hit nobody any more
 BALL_R, BALL_V = 78.0, 180.0
 FLY_MS, WAVE_MS, FIRST_MS = 700, 2600, 600      # a ball's flight over the gates; between the waves; the first one
 LAST_LAND_MS = 1500          # the last ball lands this long before zero or earlier
@@ -642,12 +643,14 @@ class SnowRule(RoundRule):
             self._lob(game, self.plan.popleft())
 
     def _throw(self, game: "StandGame", p: lm.Player, option: int, at_ms: float) -> None:
-        """A press the room received at ``at_ms``. The last throw counts; a throw into the wagon that has the answer
+        """A press the room received at ``at_ms``; one made before zero may come a moment after it, as a step may
+        (``LATE_MS``), and counts as made at zero. The last throw counts; a throw into the wagon that has the answer
         already keeps its time, and one into the wagon the snow took it from brings the first time back."""
         room = game.room
-        if (option >= game.n or not game.opens_ms <= at_ms < game.closes_ms or room.frozen(p)
+        if (option >= game.n or not game.opens_ms <= at_ms < game.closes_ms + LATE_MS or room.frozen(p)
                 or at_ms < self.ready_ms.get(p.id, 0.0) or not reaches(p.x, option, game.n, at_ms - game.opens_ms)):
             return
+        at_ms = min(at_ms, game.closes_ms)
         self.ready_ms[p.id] = at_ms + COOL_MS - COOL_SLACK_MS
         zone = option + 1
         if game.track.get(p.id, (0, 0.0))[0] != zone:

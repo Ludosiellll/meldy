@@ -129,7 +129,7 @@ describe('MoveClient', () => {
     const ws = FakeSocket.all[0];
     expect(ws.url).toBe('ws://test/api/live/move/ws');
     ws.open();
-    expect(ws.json()).toEqual([{ t: 'hello', v: 1, game: GAME, token: TOKEN, role: 'player' }]);
+    expect(ws.json()).toEqual([{ t: 'hello', v: 1, game: GAME, token: TOKEN, role: 'player', worlds: 1 }]);
     expect(ws.binaryType).toBe('arraybuffer');
   });
 
@@ -140,14 +140,16 @@ describe('MoveClient', () => {
       ws.open();
       return ws.json()[0];
     };
-    expect(WORLDS).toBe(0); // flipped with the scenes of the track and the snow (release B)
+    expect(WORLDS).toBe(1); // the track and the snow are out
+    expect(hello()).toMatchObject({ t: 'hello', worlds: 1 });
+    setWorlds(0);
     expect(hello()).not.toHaveProperty('worlds');
     expect(hello({ worlds: 1 })).toMatchObject({ t: 'hello', worlds: 1 });
     setWorlds(1);
     expect([worlds(), hello()]).toEqual([1, expect.objectContaining({ worlds: 1 })]);
     expect(hello({ worlds: 0 })).not.toHaveProperty('worlds');
     setWorlds(WORLDS);
-    expect(hello()).not.toHaveProperty('worlds');
+    expect(hello()).toMatchObject({ worlds: 1 });
   });
 
   it('sends 20 commands a second in frames at ~15 Hz, consecutive seqs, nothing while the stick rests', () => {
