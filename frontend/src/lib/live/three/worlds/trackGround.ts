@@ -99,7 +99,7 @@ function park(o: Parts, p: GroundPlan): void {
     const out = 6 + random() * 26;
     const x = i % 2 ? p.width + out : -out;
     const r = 1.6 + random() * 2.8;
-    o.add(new THREE.CircleGeometry(r, 14).rotateX(-Math.PI / 2).scale(1.35, 1, 1).translate(x, -0.255 + i * 2e-4, -4 + random() * (p.end + 14)), i % 3 ? GRASS_DARK : GRASS_LIGHT);
+    o.add(new THREE.CircleGeometry(r, 11).rotateX(-Math.PI / 2).scale(1.35, 1, 1).translate(x, -0.255 + i * 2e-4, -4 + random() * (p.end + 14)), i % 3 ? GRASS_DARK : GRASS_LIGHT);
   }
   for (const side of [-1, 1]) {
     const x = mid + side * (mid + 2.3);
@@ -114,7 +114,7 @@ function park(o: Parts, p: GroundPlan): void {
     [-26, -44, 26, 6.4, 14, '#4aa76c'], [40, -46, 30, 5.6, 14, '#4aa76c'], [-72, -38, 26, 7.5, 16, '#469f66'], [94, -36, 26, 8, 16, '#469f66'],
   ];
   for (const [x, z, rx, ry, rz, colour] of hills) {
-    o.add(new THREE.SphereGeometry(1, 26, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, ry, rz).translate(x + mid - 12, -0.5, z), colour);
+    o.add(new THREE.SphereGeometry(1, 18, 4, 0, Math.PI, 0, Math.PI / 2).scale(rx, ry, rz).translate(x + mid - 12, -0.5, z), colour);
   }
 }
 
@@ -182,7 +182,7 @@ function start(o: Parts, p: GroundPlan): void {
   for (const x of [0.1, p.width - 0.1]) {
     o.post(x, 0, p.start - 0.3, 0.42, 1.25, '#ffffff');
     o.post(x, 0.45, p.start - 0.3, 0.45, 0.4, '#ff4d5e');
-    o.add(new THREE.SphereGeometry(0.42, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, 1.25, p.start - 0.3), '#ff4d5e');
+    o.add(new THREE.SphereGeometry(0.42, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, 1.25, p.start - 0.3), '#ff4d5e');
   }
 }
 
@@ -223,14 +223,14 @@ function wall(o: Parts, p: GroundPlan): void {
   for (const side of [-1, 1]) {
     const x = mid + side * (mid + 1.5);
     o.post(x, -0.3, face - 1.7, 1.75, h + 1.5, WALL_DARK, 18, 1.6);
-    o.add(new THREE.TorusGeometry(1.62, 0.3, 8, 20).rotateX(Math.PI / 2).translate(x, h + 1.2, face - 1.7), EDGE);
-    o.add(new THREE.TorusGeometry(1.7, 0.2, 6, 20).rotateX(Math.PI / 2).translate(x, h * 0.42, face - 1.7), '#5a60cc');
+    o.add(new THREE.TorusGeometry(1.62, 0.3, 6, 16).rotateX(Math.PI / 2).translate(x, h + 1.2, face - 1.7), EDGE);
+    o.add(new THREE.TorusGeometry(1.7, 0.2, 5, 16).rotateX(Math.PI / 2).translate(x, h * 0.42, face - 1.7), '#5a60cc');
     o.add(new THREE.ConeGeometry(1.75, 2.3, 18).translate(x, h + 2.35, face - 1.7), '#ff6f61');
-    o.add(new THREE.SphereGeometry(0.28, 10, 8).translate(x, h + 3.6, face - 1.7), EDGE);
+    o.add(new THREE.SphereGeometry(0.28, 8, 5).translate(x, h + 3.6, face - 1.7), EDGE);
   }
   // the boss's podium
-  o.post(p.boss.x, h - 0.1, p.boss.z, 1.8, PODIUM + 0.1, '#ff6f61', 26, 1.68);
-  o.add(new THREE.TorusGeometry(1.72, 0.12, 6, 26).rotateX(Math.PI / 2).translate(p.boss.x, h + PODIUM - 0.03, p.boss.z), EDGE);
+  o.post(p.boss.x, h - 0.1, p.boss.z, 1.8, PODIUM + 0.1, '#ff6f61', 22, 1.68);
+  o.add(new THREE.TorusGeometry(1.72, 0.12, 5, 22).rotateX(Math.PI / 2).translate(p.boss.x, h + PODIUM - 0.03, p.boss.z), EDGE);
 }
 
 /** Pennants on a cord between posts along both sides. `flag`: how far a point may swing in the wind (its corner). */
@@ -245,8 +245,8 @@ export function buntingGeometry(p: GroundPlan): THREE.BufferGeometry {
   };
   for (const x of [-1, p.width + 1]) {
     for (let z = p.gate - 1, post = 0; z < p.end + span; z += span, post++) {
-      swinging(painted(new THREE.CylinderGeometry(0.07, 0.09, top + 0.4, 6).translate(x, top / 2 - 0.2, z), '#f6f4ff'), () => 0);
-      swinging(painted(new THREE.SphereGeometry(0.16, 8, 6).translate(x, top + 0.08, z), '#ffd34d'), () => 0);
+      swinging(painted(new THREE.CylinderGeometry(0.07, 0.09, top + 0.4, 5, 1, true).translate(x, top / 2 - 0.2, z), '#f6f4ff'), () => 0);
+      swinging(painted(new THREE.SphereGeometry(0.16, 6, 4).translate(x, top + 0.08, z), '#ffd34d'), () => 0);
       const flags = 7;
       const at = (k: number) => ({ y: top - 0.75 * 4 * (k / flags) * (1 - k / flags), z: z + (k / flags) * span });
       for (let k = 0; k < flags; k++) {

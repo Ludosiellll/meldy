@@ -164,12 +164,12 @@ describe('the blow', () => {
     const all = revealed({ kind: 'track', seed: 7, res: { ...revealed().res!, stood: 2, of: 2, fell: [], back: [] } });
     const w = await film({}, all);
     w.at(20.8);
-    w.at(21.3);
+    w.at(22.6);
     expect(w.bossLog).toContain('stunned');
-    w.at(23.4);
+    w.at(24.6);
     expect(w.bossLog.slice(-2)[0]).toContain('"scale":0');
     w.scene.change('back', { ...all, floor: 'up' });
-    w.at(24.5);
+    w.at(25.6);
     expect(w.bossLog.slice(-2)[0]).toBe('body {"scale":1,"tilt":0,"roll":0}');
   });
 

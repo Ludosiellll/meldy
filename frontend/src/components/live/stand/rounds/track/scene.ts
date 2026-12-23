@@ -13,7 +13,7 @@ import { Blow } from '../blow';
 import type { ActorDraw, ActorView, Band, RoundChange, RoundCtx, RoundFrame, RoundScene } from '../types';
 import { LANES, newBall, planBall, sweepBall, sweptAt, WALL_Y, WALL_Z } from './balls';
 import {
-  bowled, CLOSE_AFTER_S, dropDelay, droppedIn, flipAngle, glad, HIT_S, knocked, landsAt, letterPop, onMarks, popIn, shaken, skittleLands, thrown, waiting, wary, type Thrown,
+  bowled, CLOSE_AFTER_S, DROP_S, DROP_SPREAD_S, dropDelay, droppedIn, flipAngle, glad, HIT_S, knocked, landsAt, letterPop, onMarks, popIn, shaken, skittleLands, thrown, waiting, wary, type Thrown,
 } from './bodies';
 import { TrackBoss } from './boss';
 import { PhoneCamera, ProjectorCamera, type Scene, type TrackCamera } from './camera';
@@ -30,6 +30,8 @@ const HOLD_S = 0.06;
 const CATCH_UP_S = 0.16;
 /** The blow is this long after zero (rounds/blow.ts). */
 const AFTER_ZERO_MS = 750;
+/** A gate sinks and rises in so long. */
+const GATE_S = 0.22;
 /** The right floor stops trembling this long before the blow. */
 const QUIET_S = 0.25;
 /** The fallen rise as ghosts from CLOSE_AFTER_S after the blow, not all at once. */
@@ -37,21 +39,23 @@ const RISE_SPREAD_S = 0.4;
 /** A battle's fallen are on their feet, and may freeze, this long after they came down. */
 const LIES_S = 0.2;
 const GETS_UP_S = 0.95;
-/** The class is let down when the camera comes back from the gates, and stands before the start. */
-const DROPS_AFTER_S = 0.9;
+/** The class is let down when the projector's camera comes back from the gates; a phone's stands there already. */
+const DROPS_AFTER_S = { projector: 0.9, phone: 0.25 } as const;
+/** The last one stands this long before the start. */
+const STANDS_S = 0.25;
 /**
- * Room ms of the characters as they are drawn less `serverNow()`. The projector draws everyone between two snapshots, a
- * little in the past (MoveClient's delayMs); the phone's own character runs ahead of the room by its command's way.
+ * Room ms of the characters as they are drawn less `serverNow()`. Others are drawn between two snapshots, a little in
+ * the past (MoveClient's delayMs); the phone's own character runs ahead of the room by its command's way. The course is
+ * drawn for the class on the projector and for the own character on the phone.
  */
-const PEOPLE_MS = { projector: -100, phone: 90 } as const;
+const CLASS_MS = -100;
+const OWN_MS = 90;
+/** The projector's board has this many answers in a row under it; a second row takes this share of the height more. */
+const ONE_ROW = 4;
+const SECOND_ROW = 0.065;
 const NOTHING = { x: 600, y: 120, z: 202 };
 
 const share = (v: number) => Math.min(1, Math.max(0, v));
-
-/** A bar's last hit, kit second and what it had turned by then. */
-interface Knock {
-  at: number;
-}
 
 /** One of `res.fell`, from the result on. */
 interface Fallen extends Thrown {
@@ -71,6 +75,7 @@ export class TrackScene implements RoundScene {
   private laidQi = -1;
   private startedQi = -1;
   private warnedQi = -1;
+  private stompedQi = -1;
   private zeroQi = -1;
   private readonly blow = new Blow();
   /** No film for this result: it was seen late. */
@@ -85,15 +90,22 @@ export class TrackScene implements RoundScene {
   private free = true;
   /** Kit second the class began to be let down; null: it just stands. */
   private dropFrom: number | null = null;
-  private readonly knocks: Knock[] = Array.from({ length: 5 }, () => ({ at: -Infinity }));
+  /** Kit second of the last hit of each bar. */
+  private readonly knocks = new Float64Array(5).fill(-Infinity);
   /** The way each one was knocked, from the kit second its flag rose. */
   private readonly hits = new Map<number, { at: number; x: number; y: number; facing: number }>();
   /** Kit second of the last bounce of each ball off a character. */
   private readonly bumps = new Map<number, number>();
+  /** The knocks and the landings of balls already heard: "question ball moment". */
+  private readonly heard = new Set<string>();
   private readonly drawn = newBall();
   private readonly camera_: TrackCamera;
+  /** How far the gate of each pen has sunk on this phone. */
+  private gates: number[] = [];
   private readonly ys = new Float64Array(256);
-  private readonly info: Scene = { at: 0, dt: 0, toStart: 0, toZero: Infinity, crowd: null, sinceBlow: null, rightX: null };
+  private readonly info: Scene = { at: 0, dt: 0, toStart: 0, toZero: Infinity, crowd: null, sinceBlow: null, thrown: false, rightX: null };
+  /** The free band less a second row of answers. */
+  private readonly band: Band = { top: 0, bottom: 1, aspect: 1 };
   /** The camera goes to its place at once in the next frame (a round entered in its middle). */
   private jumps = false;
 
@@ -141,14 +153,16 @@ export class TrackScene implements RoundScene {
     this.balls = track.ballPlan(c, st.seed ?? 0);
     const zones = c.pens.map((p, i) => ({ id: ctx.letters[i], rect: [p.x, p.y, p.w, p.h] as [number, number, number, number] }));
     world.lay({ map: { w: track.TRACK_W, h: c.h, zones }, bars: c.bars.map((b) => [b.x, b.y]), land: track.GATE_Y + c.land }, ctx.letters, ctx.colours);
+    this.gates = c.pens.map(() => 0);
     const at = ctx.kit.now();
     const now = ctx.serverNow();
     const toStart = st.opens !== null && now !== null ? st.opens - now : 0;
     this.boss?.lay(this.balls, at, !late);
     if (toStart < 0) this.boss?.skip(-toStart);
     // time for the camera to come back and for the last one to land before the start
-    const drops = !ctx.calm && !late && toStart > (DROPS_AFTER_S + 1.5) * 1000;
-    this.dropFrom = drops ? at + DROPS_AFTER_S : null;
+    const after = DROPS_AFTER_S[ctx.side];
+    const drops = !ctx.calm && !late && toStart > (after + DROP_SPREAD_S + DROP_S + STANDS_S) * 1000;
+    this.dropFrom = drops ? at + after : null;
     this.camera_.begin(at, late ? 0 : toStart);
     this.jumps = late;
     if (late && toStart < 0) this.startedQi = st.qi;
@@ -159,7 +173,7 @@ export class TrackScene implements RoundScene {
     this.fallen.clear();
     this.hits.clear();
     this.bumps.clear();
-    for (const k of this.knocks) k.at = -Infinity;
+    this.knocks.fill(-Infinity);
     this.right = this.wrong = [];
     this.sweeps = this.paper = this.still = this.riseHeard = false;
     this.free = true;
@@ -215,7 +229,7 @@ export class TrackScene implements RoundScene {
     if (timed) {
       const now = f.t! - st.opens!;
       // the bars and the balls stand where they were when the characters were where they are drawn
-      const t = now + PEOPLE_MS[this.ctx.side];
+      const t = now + (this.ctx.side === 'phone' ? OWN_MS : CLASS_MS);
       this.moments(st, f, now, st.closes! - f.t!);
       this.rope(world, now / 1000);
       this.turnBars(world, c, t, f.at);
@@ -225,6 +239,7 @@ export class TrackScene implements RoundScene {
       this.info.toZero = st.phase === 'countdown' || st.phase === 'open' || st.phase === 'reveal' ? st.closes! - f.t! : Infinity;
     }
     this.play(world, c, st, f);
+    if (this.ctx.you !== null) this.openGate(world, this.ctx.you, f.dt);
     this.crowd(f);
   }
 
@@ -241,17 +256,15 @@ export class TrackScene implements RoundScene {
       if (left > 0) ctx.cue('warn');
     }
     // the last stomp comes down with the blow
-    if (left <= ctx.boss.stompImpactS * 1000 - AFTER_ZERO_MS && this.zeroQi !== st.qi) {
-      this.zeroQi = st.qi;
+    if (left <= ctx.boss.stompImpactS * 1000 - AFTER_ZERO_MS && this.stompedQi !== st.qi) {
+      this.stompedQi = st.qi;
       if (left > -600) this.boss?.stomp(f.at + (left + AFTER_ZERO_MS) / 1000);
     }
-    if (left <= 0 && this.lockedQi !== st.qi) {
-      this.lockedQi = st.qi;
+    if (left <= 0 && this.zeroQi !== st.qi) {
+      this.zeroQi = st.qi;
       if (left > -600) ctx.cue('zero');
     }
   }
-
-  private lockedQi = -1;
 
   /** Off: dust from under everyone. */
   private start(f: RoundFrame): void {
@@ -281,7 +294,7 @@ export class TrackScene implements RoundScene {
     const fold = drawIn <= 0 || drawIn >= 1 ? drawIn : drawIn < 0.25 ? -0.05 * Math.sin((Math.PI * drawIn) / 0.25) : ((drawIn - 0.25) / 0.75) ** 2;
     c.bars.forEach((bar, i) => {
       const angle = track.barAngle(bar, Math.min(t, stop));
-      const since = at - this.knocks[i].at;
+      const since = at - this.knocks[i];
       let behind = 0;
       let bend = 0;
       if (since >= 0 && since < 0.6) {
@@ -311,7 +324,6 @@ export class TrackScene implements RoundScene {
   }
 
   /** The knock and the landing of each ball, heard once; the balls of one wave together. */
-  private readonly heard = new Set<string>();
   private sounds(i: number, since: number): void {
     if (since < 0 || since > track.FLY_MS + 300) return;
     const moment = since < track.FLY_MS ? 'throw' : 'bounce';
@@ -319,14 +331,25 @@ export class TrackScene implements RoundScene {
     if (this.heard.has(key)) return;
     this.heard.add(key);
     const ball = this.balls[i];
-    const { kit, cue } = { kit: this.ctx.kit, cue: this.ctx.cue.bind(this.ctx) };
+    const { ctx } = this;
+    const { kit } = ctx;
     if (moment === 'throw') {
-      cue('throw');
+      ctx.cue('throw');
       kit.burst('dust', { x: ball.x, y: WALL_Y, z: WALL_Z }, 3, { speed: 160, ring: 1 });
     } else {
-      cue('bounce', i % 5);
+      ctx.cue('bounce', i % 5);
       kit.burst('dust', { x: ball.x, y: track.GATE_Y + (this.course?.land ?? 0), z: 6 }, 7, { speed: 230, ring: 1 });
     }
+  }
+
+  /** The phone: the gate of the pen the own character is in sinks, and stands again when it has left. */
+  private openGate(world: TrackWorld, you: number, dt: number): void {
+    const inside = this.ctx.actors.get(you)?.zone ?? -1;
+    const step = Math.max(0, dt) / GATE_S;
+    this.gates.forEach((k, i) => {
+      this.gates[i] = share(i === inside ? k + step : k - step);
+      world.gate(i, this.gates[i] ** 2);
+    });
   }
 
   /** The trembling, the blow and what comes of it. */
@@ -371,15 +394,20 @@ export class TrackScene implements RoundScene {
       const pieces = Math.max(3, Math.round(p.w / 60));
       for (let k = 0; k < pieces; k++) kit.burst('dust', { x: p.x + ((k + 0.5) * p.w) / pieces, y: track.GATE_Y - 20, z: 6 }, 2, { speed: 210, up: 60 });
     }
-    if (calm || this.paper) return;
+    if (calm || this.paper || !st.res?.stood) return;
     this.paper = true;
-    const erred = this.fallen.size > 0;
-    for (const i of this.right) {
+    // over the right gates; over all of them when nobody erred
+    if (this.fallen.size > 0) this.confetti(c, this.right, 150);
+    else this.confetti(c, c.pens.map((_, i) => i), 210);
+  }
+
+  /** Paper from these gates, in their colours. */
+  private confetti(c: track.Course, gates: readonly number[], pieces: number): void {
+    const { kit, colours } = this.ctx;
+    for (const i of gates) {
       const p = c.pens[i];
-      if (!p) continue;
-      const pieces = Math.round((erred ? 150 : 190) / this.right.length);
-      for (const [dx, tint] of [[-0.28, ctx.colours[i]], [0.28, ctx.colours[i]], [0, '#ffffff']] as const) {
-        kit.burst('paper', { x: p.x + p.w / 2 + dx * p.w, y: track.GATE_Y - 60, z: 60 }, Math.round(pieces / 3), { tint, up: 700, speed: 260, size: 1.5 });
+      for (const [dx, tint] of [[-0.28, colours[i]], [0.28, colours[i]], [0, '#ffffff']] as const) {
+        kit.burst('paper', { x: p.x + p.w / 2 + dx * p.w, y: track.GATE_Y - 60, z: 60 }, Math.round(pieces / gates.length / 3), { tint, up: 700, speed: 260, size: 1.5 });
       }
     }
   }
@@ -397,6 +425,7 @@ export class TrackScene implements RoundScene {
     } else info.crowd = null;
     const when = this.blow.when;
     info.sinceBlow = when === null || this.free ? null : f.at - when;
+    info.thrown = this.fallen.size > 0;
     const pen = this.right.length === 1 ? this.course?.pens[this.right[0]] : undefined;
     info.rightX = pen ? pen.x + pen.w / 2 : null;
   }
@@ -420,7 +449,7 @@ export class TrackScene implements RoundScene {
   private before(a: ActorView, st: StandState, f: RoundFrame, out: ActorDraw): boolean {
     const { calm } = this.ctx;
     if (this.dropFrom !== null) {
-      const s = f.at - this.dropFrom - dropDelay(a.seed);
+      const s = f.at - this.dropFrom - (a.id === this.ctx.you ? 0 : dropDelay(a.seed));
       if (droppedIn(s, out)) return true;
     }
     onMarks(st.opens !== null && f.t !== null ? (st.opens - f.t) / 1000 : 3, a.seed, calm, out);
@@ -478,11 +507,14 @@ export class TrackScene implements RoundScene {
   private struck(a: ActorView, f: RoundFrame, st: StandState): void {
     const { ctx, course: c } = this;
     if (!c || st.opens === null || f.t === null || f.at - a.hitAt > 0.3) return;
-    const t = f.t - st.opens + PEOPLE_MS[ctx.side];
-    const by = whatHit(c, this.balls, t, a.x, a.y);
-    if (by?.by === 'bar') this.knocks[by.index].at = a.hitAt;
-    else if (by) this.bumps.set(by.index, a.hitAt);
-    if (ctx.side === 'projector' || a.id === ctx.you) ctx.cue('hit');
+    const own = a.id === ctx.you;
+    // on a phone only the own character stands in the same moment as the bars: they answer to no other
+    if (ctx.side === 'projector' || own) {
+      const by = whatHit(c, this.balls, f.t - st.opens + (own ? OWN_MS : CLASS_MS), a.x, a.y);
+      if (by?.by === 'bar') this.knocks[by.index] = a.hitAt;
+      else if (by) this.bumps.set(by.index, a.hitAt);
+      ctx.cue('hit');
+    }
     ctx.kit.burst('dust', { x: a.x, y: a.y, z: 45 }, 5, { speed: 190, up: 60 });
   }
 
@@ -538,12 +570,15 @@ export class TrackScene implements RoundScene {
     const { course: c, info } = this;
     if (!c || !this.world) return null;
     const me = this.ctx.you === null ? null : (this.ctx.actors.get(this.ctx.you) ?? null);
-    this.camera_.fit(c.length, band);
+    this.band.top = band.top + (this.ctx.side === 'projector' && c.n > ONE_ROW ? SECOND_ROW : 0);
+    this.band.bottom = band.bottom;
+    this.band.aspect = band.aspect;
+    this.camera_.fit(c.length, this.band);
     if (this.jumps) this.camera_.jump(info);
     // a page that has just come has no characters yet: it jumps until it knows where the class is
     this.jumps &&= info.crowd === null;
     const spec = this.camera_.frame(info, me);
-    this.world.seen(this.camera_.nearest() + 200);
+    this.world.seen(this.camera_.sees);
     return spec;
   }
 
@@ -556,7 +591,9 @@ export class TrackScene implements RoundScene {
   }
 
   bossBlow(defeated: boolean): boolean {
-    if (defeated) this.boss?.beat(this.ctx.kit.now());
-    return defeated;
+    if (!defeated) return false;
+    this.boss?.beat(this.ctx.kit.now());
+    if (this.course && !this.ctx.calm) this.confetti(this.course, this.course.pens.map((_, i) => i), 210);
+    return true;
   }
 }

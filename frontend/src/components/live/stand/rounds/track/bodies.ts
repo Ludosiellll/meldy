@@ -67,7 +67,7 @@ export function knocked(s: number, facing: number, calm: boolean, out: ActorDraw
 // ── the start ──
 
 const DROP_FROM = 620;
-const DROP_S = 0.5;
+export const DROP_S = 0.5;
 /** The class comes down within this long, the first ones in the middle. */
 export const DROP_SPREAD_S = 0.75;
 export const dropDelay = (seed: number) => seed * DROP_SPREAD_S;

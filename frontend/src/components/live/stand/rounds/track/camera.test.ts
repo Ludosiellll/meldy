@@ -8,14 +8,14 @@ const BATTLE: Band = { top: 306 / 900, bottom: 0.988, aspect: 16 / 9 };
 const LENGTHS = [700, 1100, 1500, 2000];
 
 const share = (p: Point3, shot: Parameters<typeof onScreen>[1], band: Band, fov?: number) => (1 - onScreen(p, shot, band.aspect, 600, fov).y) / 2;
-const scene = (over: Partial<Scene> = {}): Scene => ({ at: 0, dt: 1 / 60, toStart: -1, toZero: 10_000, crowd: 1800, sinceBlow: null, rightX: null, ...over });
+const scene = (over: Partial<Scene> = {}): Scene => ({ at: 0, dt: 1 / 60, toStart: -1, toZero: 10_000, crowd: 1800, sinceBlow: null, rightX: null, thrown: false, ...over });
 
 describe('the projector’s shots', () => {
   it.each([['in the full game', FULL], ['in a battle', BATTLE]])('%s: the boss, the letters and the track are in the band', (_, band) => {
     for (const length of LENGTHS) {
       const { gates, blow, run, start } = trackShots(length, band);
       expect(share([600, 120, 455], gates, band)).toBeGreaterThanOrEqual(band.top - 0.001);
-      expect(share([600, 990, 0], gates, band)).toBeLessThanOrEqual(band.bottom + 0.001);
+      expect(share([600, 870, 0], gates, band)).toBeLessThanOrEqual(band.bottom + 0.001);
       expect(share([600, 1200, 0], blow, band)).toBeLessThanOrEqual(band.bottom + 0.001);
       expect(share([600, 264, 250], run, band)).toBeGreaterThanOrEqual(band.top - 0.001);
       // three rows of the class at the start
@@ -46,7 +46,7 @@ describe('the projector’s shots', () => {
     };
     const { gates, blow } = trackShots(1100, FULL);
     expect(run(3, { toZero: 2900 })).toBeCloseTo(gates.y + gates.dist * Math.cos(Math.PI / 6), -1);
-    expect(run(1.1, { toZero: -800, sinceBlow: 0.5 })).toBeCloseTo(blow.y + blow.dist * Math.cos(Math.PI / 6), -1);
+    expect(run(1.1, { toZero: -800, sinceBlow: 0.5, thrown: true })).toBeCloseTo(blow.y + blow.dist * Math.cos(Math.PI / 6), -1);
   });
 
   it('with less motion it stands, and cuts once', () => {

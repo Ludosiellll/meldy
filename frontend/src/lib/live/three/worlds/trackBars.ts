@@ -45,6 +45,8 @@ export class Bars {
   private readonly hulls: THREE.InstancedMesh[] = [];
   private readonly hull: THREE.Material;
   private posts: ReadonlyArray<readonly number[]> = [];
+  /** Which bars have their arms out: when none has, there are none to draw. */
+  private readonly out: boolean[] = [];
 
   constructor(tools: WorldTools, group: THREE.Group) {
     this.hull = hullMaterial(tools.shared);
@@ -68,22 +70,20 @@ export class Bars {
     this.pieces = make(pieceGeometry(), COPIES, 'bar pieces', false, true);
     this.pieces.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.drums = make(drumGeometry(), BARS, 'bar drums', true, true);
-    this.lamps = make(new THREE.SphereGeometry(0.27, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), BARS, 'bar lamps', false, false);
+    this.lamps = make(new THREE.SphereGeometry(0.27, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), BARS, 'bar lamps', false, false);
   }
 
   /** The posts of the round's bars, `[x, y]` in map units. */
   lay(posts: ReadonlyArray<readonly number[]>): void {
     this.posts = posts.slice(0, BARS);
+    this.out.length = 0;
     const n = this.posts.length;
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < ARMS * PIECES; k++) this.pieces.setColorAt(i * ARMS * PIECES + k, _c.set(k % PIECES % 2 ? PAPER : TINTS[i]));
       this.lamps.setColorAt(i, _stop);
       this.set(i, 0, 0, 0, 0);
     }
-    this.pieces.count = n * ARMS * PIECES;
-    this.drums.count = this.lamps.count = n;
-    this.hulls[0].count = this.pieces.count;
-    this.hulls[1].count = n;
+    this.drums.count = this.lamps.count = this.hulls[1].count = n;
     for (const m of [this.pieces, this.lamps]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }
 
@@ -94,6 +94,7 @@ export class Bars {
   set(i: number, angle: number, in01: number, bend: number, jolt: number): void {
     const post = this.posts[i];
     if (!post) return;
+    this.out[i] = in01 < 1;
     const x = post[0] / UNITS;
     const z = post[1] / UNITS;
     const end = STUB + (REACH - STUB) * (1 - in01);
@@ -119,6 +120,7 @@ export class Bars {
   }
 
   commit(): void {
+    this.pieces.count = this.hulls[0].count = this.out.some(Boolean) ? this.posts.length * ARMS * PIECES : 0;
     for (const m of [this.pieces, this.drums, this.lamps]) m.instanceMatrix.needsUpdate = true;
   }
 
@@ -139,16 +141,26 @@ export class Bars {
 /** A piece of padding along x, `LONG` from end to end with its seams drawn in, radius 1. */
 function pieceGeometry(): THREE.BufferGeometry {
   const half = LONG / 2;
-  const seam = 0.075;
-  const profile = [
-    [0, -half - 0.02], [0.72, -half - 0.02], [0.93, -half + seam * 0.5], [1, -half + seam * 2], [1.03, 0], [1, half - seam * 2], [0.93, half - seam * 0.5], [0.72, half + 0.02], [0, half + 0.02],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(profile, 14).rotateZ(-Math.PI / 2);
+  const seam = 0.12;
+  const sides = 12;
+  const profile = [[0, -half], [0.8, -half], [1, -half + seam], [1, half - seam], [0.8, half], [0, half]].map(([r, y]) => new THREE.Vector2(r, y));
+  const g = new THREE.LatheGeometry(profile, sides);
+  // of the squares round both poles half is a triangle without a surface: left out
+  const index = g.index!.array;
+  const at = g.attributes.position;
+  const p = [0, 1, 2].map(() => new THREE.Vector3());
+  const kept: number[] = [];
+  for (let k = 0; k < index.length; k += 3) {
+    p.forEach((v, i) => v.fromBufferAttribute(at, index[k + i]));
+    if (p[1].sub(p[0]).cross(p[2].sub(p[0])).lengthSq() > 1e-12) kept.push(index[k], index[k + 1], index[k + 2]);
+  }
+  g.setIndex(kept);
+  return g.rotateZ(-Math.PI / 2);
 }
 
 /** The drum the arms turn on. It stands still: the room's post is solid. */
 function drumGeometry(): THREE.BufferGeometry {
-  const tube = (r0: number, r1: number, y0: number, y1: number, colour: string, sides = 18) =>
+  const tube = (r0: number, r1: number, y0: number, y1: number, colour: string, sides = 14) =>
     painted(new THREE.CylinderGeometry(r1, r0, y1 - y0, sides).translate(0, (y0 + y1) / 2, 0), colour);
   return merged([
     tube(0.74, 0.62, 0, 0.16, '#2f3480'),

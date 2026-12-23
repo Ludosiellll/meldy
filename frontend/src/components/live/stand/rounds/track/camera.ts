@@ -93,16 +93,21 @@ const LEAVES = 420;
 /** The class comes to the gates: from here to here along the track the boss comes into the picture, map y. */
 const ARRIVES_FROM = 1080;
 const ARRIVES_TO = 760;
-/** The push to the right gate after the blow, seconds from the blow, and how far. */
-const PUSH_FROM = 1.2;
-const PUSH_TO = 2.8;
+/** The push to the right gate after the blow: from, to (seconds after it), how fast (rad/s), how far. */
+const PUSH_FROM = 1.1;
+const PUSH_TO = 2.5;
+const PUSH_W = 4.5;
 const PUSH = 0.1;
+/** How far aside it goes to the right gate when the whole class stands in it, a share of the way. */
+const WIN_ASIDE = 0.3;
 
 export interface TrackShots {
   /** The boss and the gates, for the first look and the end of the run. */
   gates: Shot;
   /** The same with more of the track before the gates: whoever is thrown comes down in it. */
   blow: Shot;
+  /** The boss and the pens alone: the whole class was right. */
+  win: Shot;
   /** The class at the start; with the letters in it where the course is short enough. */
   start: Shot;
   /** Following the class: `y` goes with it down to `run.y`. */
@@ -122,6 +127,8 @@ export interface Scene {
   /** Seconds since the blow, null before it; the middle of the right gate, null: none or several. */
   sinceBlow: number | null;
   rightX: number | null;
+  /** Somebody was thrown up by the blow. */
+  thrown: boolean;
 }
 
 /** The spec with everything in it: the round moves it in place, no new one a frame. */
@@ -131,16 +138,23 @@ export interface Spec extends CameraSpec {
   shift: { x: number; y: number };
 }
 
+/** Half the width of the widest thing along the track, and the height of the tallest, map units. */
+const AROUND = 170;
+const TALL = 420;
+
 /** The one spec a camera hands out, moved in place. */
 class Stand {
   private readonly spec: Spec;
+  private readonly shot: Shot = { y: 0, dist: 1000, shift: 0 };
+  aspect = 1;
 
-  constructor(fov: number) {
+  constructor(private readonly fov: number) {
     this.spec = { eye: { x: 600, y: 0, z: 0 }, target: { x: 600, y: 0, z: 0 }, fov, shift: { x: 0, y: 0 } };
   }
 
   put(shot: Shot, x: number): Spec {
     const { spec } = this;
+    Object.assign(this.shot, shot);
     spec.eye.x = spec.target.x = x;
     spec.target.y = shot.y;
     spec.eye.y = shot.y + shot.dist * Math.cos(TILT);
@@ -149,10 +163,13 @@ class Stand {
     return spec;
   }
 
-  /** The map y the camera stands over: nothing nearer is seen. */
-  get y(): number {
-    return this.spec.eye.y;
-  }
+  /** Whether a tree or a rail standing here is in the picture. */
+  readonly sees = (x: number, y: number): boolean => {
+    const { spec, shot, aspect, fov } = this;
+    const aside = Math.max(0, Math.abs(x - spec.eye.x) - AROUND);
+    const top = onScreen([aside, y, TALL], shot, aspect, 0, fov);
+    return y < spec.eye.y && top.y > -1 && Math.min(top.x, onScreen([aside, y, 0], shot, aspect, 0, fov).x) < 1;
+  };
 }
 
 /** What a round asks of its camera, on either screen. `me`: the phone's own character. */
@@ -161,7 +178,8 @@ export interface TrackCamera {
   begin(at: number, toStart: number): void;
   jump(s: Scene): void;
   frame(s: Scene, me: { x: number; y: number } | null): Spec | null;
-  nearest(): number;
+  /** Whether a thing of the park at this place of the map is in the picture. */
+  readonly sees: (x: number, y: number) => boolean;
 }
 
 /** The projector's camera over a round. */
@@ -176,8 +194,12 @@ export class ProjectorCamera implements TrackCamera {
   private readonly end = { x: 0, v: 0 };
   /** 0: near the gates, 1: back for the thrown ones. */
   private readonly wide = { x: 0, v: 0 };
+  /** The push to the right gate, 0…1, and where it goes: the way back is the same when the round is over. */
+  private readonly push = { x: 0, v: 0 };
+  private aside: { shot: Shot | null; x: number } = { shot: null, x: 0 };
   private readonly y = { x: 0, v: 0 };
   private readonly stand = new Stand(FOV);
+  readonly sees = this.stand.sees;
 
   /** `calm`: less motion: it stands so that the whole track is seen, then cuts to the gates. */
   constructor(private readonly calm: boolean) {}
@@ -187,6 +209,7 @@ export class ProjectorCamera implements TrackCamera {
     const key = `${length} ${band.top.toFixed(4)} ${band.bottom.toFixed(4)} ${band.aspect.toFixed(4)}`;
     if (key === this.key) return;
     this.key = key;
+    this.stand.aspect = band.aspect;
     this.shots = trackShots(length, band, this.calm);
     if (this.begins) this.y.x = this.shots.start.y;
   }
@@ -194,7 +217,7 @@ export class ProjectorCamera implements TrackCamera {
   /** A question is laid; `toStart`: ms before the start. */
   begin(at: number, toStart: number): void {
     this.flight = !this.calm && toStart >= FLIGHT_MS ? at : null;
-    this.end.x = this.end.v = this.wide.x = this.wide.v = this.y.v = 0;
+    this.end.x = this.end.v = this.wide.x = this.wide.v = this.push.x = this.push.v = this.y.v = 0;
     this.y.x = this.shots?.start.y ?? 0;
     this.begins = true;
   }
@@ -204,7 +227,7 @@ export class ProjectorCamera implements TrackCamera {
     this.flight = null;
     this.begins = false;
     this.end.x = this.arrival(s);
-    this.wide.x = s.sinceBlow === null ? 0 : 1;
+    this.wide.x = s.sinceBlow === null || !s.thrown ? 0 : 1;
     this.end.v = this.wide.v = this.y.v = 0;
     if (this.shots) this.y.x = this.follow(this.shots, s.crowd);
   }
@@ -234,7 +257,7 @@ export class ProjectorCamera implements TrackCamera {
     spring(this.y, running ? this.follow(shots, s.crowd) : shots.start.y, FOLLOW, dt);
     if (running) this.begins = false;
     spring(this.end, running ? this.arrival(s) : 0, SETTLE, dt);
-    spring(this.wide, s.sinceBlow === null || s.sinceBlow < 0 ? 0 : 1, BACK_OFF, dt);
+    spring(this.wide, s.sinceBlow === null || s.sinceBlow < 0 || !s.thrown ? 0 : 1, BACK_OFF, dt);
     let shot = mix(this.along(shots, this.y.x), mix(shots.gates, shots.blow, this.wide.x), this.end.x);
     if (this.flight !== null) {
       const k = (s.at - this.flight - LOOK_S) / BACK_S;
@@ -242,16 +265,17 @@ export class ProjectorCamera implements TrackCamera {
       else this.flight = null;
     }
     let x = 600;
-    if (s.sinceBlow !== null && s.rightX !== null) {
-      const k = smooth((s.sinceBlow - PUSH_FROM) / 0.7) * (1 - smooth((s.sinceBlow - PUSH_TO + 0.5) / 0.6));
-      shot = { ...shot, dist: shot.dist * (1 - PUSH * k) };
-      x += (s.rightX - 600) * PUSH * 1.6 * k;
+    // to the right ones: over the thrown ones a little, when nobody was thrown all the way
+    const since = s.sinceBlow ?? -1;
+    const looks = since >= PUSH_FROM && (!s.thrown || since < PUSH_TO);
+    spring(this.push, looks ? 1 : 0, PUSH_W, dt);
+    const near = this.push.x;
+    if (near > 0.001) {
+      if (s.sinceBlow !== null) this.aside = s.thrown ? { shot: null, x: ((s.rightX ?? 600) - 600) * PUSH * 1.6 } : { shot: shots.win, x: ((s.rightX ?? 600) - 600) * WIN_ASIDE };
+      shot = this.aside.shot ? mix(shot, this.aside.shot, near) : { ...shot, dist: shot.dist * (1 - PUSH * near) };
+      x += this.aside.x * near;
     }
     return this.stand.put(shot, x);
-  }
-
-  nearest(): number {
-    return this.stand.y;
   }
 }
 
@@ -261,26 +285,28 @@ const LETTERS: Point3 = [600, 264, 252];
 const HALF = 650;
 /** The gates' line; how much of the track before it is seen in the last seconds, and how much from the blow on. */
 const GATE = 600;
-const BEFORE = 400;
+const BEFORE = 280;
 const BLOW_BEFORE = 600;
+const WIN_BEFORE = 90;
 /** How much of the track the following shot shows below the letters when it has reached the gates. */
 const RUN_BEFORE = 1000;
 
 /** The start is shown from no farther than this: the class before the letters. */
-const START_FAR = 2050;
+const START_FAR = 2400;
 
 /** The shots for a course of this length on a screen of this shape; `whole`: the start's shot shows all of it. */
 export function trackShots(length: number, band: Band, whole = false): TrackShots {
   const start = GATE + length + 60;
   const gates = fitShot(BOSS_TOP, [600, GATE + BEFORE, 0], HALF, GATE, band);
   const blow = fitShot(BOSS_TOP, [600, GATE + BLOW_BEFORE, 0], HALF, GATE, band);
+  const win = fitShot(BOSS_TOP, [600, GATE + WIN_BEFORE, 0], HALF, GATE, band);
   const run = fitShot(LETTERS, [600, GATE + RUN_BEFORE, 0], HALF, GATE + 600, band);
   // three rows of the class above the bottom edge
   const last: Point3 = [600, start + 140, 0];
   const all = fitShot(LETTERS, last, HALF, last[1] - 500, band);
   const from = { ...run, y: Math.max(run.y, last[1] - (GATE + RUN_BEFORE - run.y)) };
   // the shortest course is seen whole from the start: nothing to follow
-  return { gates, blow, run: all.y <= run.y ? all : run, start: whole || all.dist <= START_FAR ? all : from };
+  return { gates, blow, win, run: all.y <= run.y ? all : run, start: whole || all.dist <= START_FAR ? all : from };
 }
 
 // ── the phone ──
@@ -308,11 +334,13 @@ export class PhoneCamera implements TrackCamera {
   private readonly y = { x: GATE, v: 0 };
   private placed = false;
   private readonly stand = new Stand(PHONE_FOV);
+  readonly sees = this.stand.sees;
 
   fit(length: number, band: Band): void {
     const key = `${length} ${band.top.toFixed(4)} ${band.bottom.toFixed(4)} ${band.aspect.toFixed(4)}`;
     if (key === this.key) return;
     this.key = key;
+    this.stand.aspect = band.aspect;
     this.shots = [];
     for (let y = PEN_TOP; y <= GATE + length + 200; y += STEP) this.shots.push(phoneShot(y, band));
   }
@@ -340,10 +368,6 @@ export class PhoneCamera implements TrackCamera {
     const k = Math.min(this.shots.length - 1.001, Math.max(0, (this.y.x - PEN_TOP) / STEP));
     const i = Math.floor(k);
     return this.stand.put(mix(this.shots[i], this.shots[i + 1], k - i), 600 + (this.x.x - 600) * ASIDE);
-  }
-
-  nearest(): number {
-    return this.stand.y;
   }
 }
 

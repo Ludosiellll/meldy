@@ -9,10 +9,11 @@ import type { RoundCtx } from '../types';
 
 /** After the blow of a stomp he stands so long before he may do another thing, seconds. */
 const STOMP_OUT_S = 0.6;
-/** From the blow to what he makes of it. */
+/** From the blow to what he makes of it; to his fall: the floors that hid him are on their way down again. */
 const ANSWER_S = 1.6;
+const FALLS_S = 1.75;
 /** The fall over the wall: he sways, goes over, is gone; and how long he climbs back. */
-const SWAY_S = 0.7;
+const SWAY_S = 0.6;
 const OVER_S = 0.55;
 const CLIMB_S = 0.7;
 /** The wall's back edge, map y; how deep he lies behind it. */
@@ -104,7 +105,7 @@ export class TrackBoss {
 
   /** The result is here, its blow is at kit second `blow`. */
   end(how: Outcome, blow: number): void {
-    this.outcome = { how, at: blow + (how === 'over' ? 0.45 : ANSWER_S), told: false };
+    this.outcome = { how, at: blow + (how === 'over' ? FALLS_S : ANSWER_S), told: false };
   }
 
   private answer(at: number): void {

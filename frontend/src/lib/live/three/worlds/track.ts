@@ -28,8 +28,10 @@ const MARKS = 6;
 const RAILS = 96;
 /** Radius of a ball, map units. */
 const BALL_R = 78;
-/** From a pen's far end to its gate, map units. */
+/** From a pen's far end to its gate, map units; how high a gate is; up to so many pens have the wide one. */
 const PEN = 360;
+const GATE_UP = 200;
+const WIDE = 3;
 export const WALL_TOP = 185;
 const BOSS = { x: 600, y: 120 };
 /** The letters hang on the wall's edge, each over its pen: whoever stands in the pen is under it, not behind it. */
@@ -81,10 +83,12 @@ export class TrackWorld extends Place implements World {
   private readonly rails: PropBatch;
   private readonly flags: PropBatch;
   private readonly nature: { batch: PropBatch; capacity: number; near: number; far: number }[];
-  /** The things along the sides by their y, the far ones first: those behind the camera are not drawn. */
-  private readonly rows = new Map<PropBatch, { ys: number[]; drawn: number }>();
-  private seenTo = Infinity;
+  /** The things along the sides, and which of them are in the picture: the others are not drawn. */
+  private readonly rows = new Map<PropBatch, { spots: PropSpot[]; seen: boolean[] }>();
   private pens: { x: number; w: number; y: number }[] = [];
+  private colours: readonly string[] = [];
+  /** How far each gate has sunk into its slot, 0…1. */
+  private readonly sunk = new Float32Array(LETTERS);
   private readonly flip = new Float32Array(LETTERS);
   private readonly shake = new Float32Array(LETTERS);
   private readonly cross_ = new Float32Array(LETTERS);
@@ -149,24 +153,21 @@ export class TrackWorld extends Place implements World {
     this.replace(this.plates, plateGeometry((this.pens[0]?.w ?? 200) / UNITS, PEN / UNITS));
     this.rope_.position.set(map.w / 2 / UNITS, ROPE.up, plan.start - 0.3);
     this.letters.lay(letters.slice(0, n), colours);
-    this.plates.count = this.crosses.count = n;
-    const wide = n <= 3;
+    this.plates.count = n;
+    this.colours = colours;
     this.pens.forEach((pen, i) => {
       this.tints[i].set(colours[i % colours.length]);
-      const arch = { x: pen.x, y: gate, tint: colours[i % colours.length] };
-      if (wide) this.wide.set(i, arch);
-      else this.narrow.set(i, arch);
+      this.sunk[i] = NaN;
+      this.gate(i, 0);
       this.flip[i] = this.shake[i] = this.cross_[i] = 0;
       this.glow(i, 0);
       this.letter(i, 1);
     });
-    this.wide.commit(wide ? n : 0);
-    this.narrow.commit(wide ? 0 : n);
+    (n <= WIDE ? this.narrow : this.wide).commit(0);
     this.bars.lay(course.bars);
     this.rows.clear();
     this.layRails(map, gate);
     this.layNature(map, gate);
-    this.seenTo = Infinity;
     this.rope(0);
   }
 
@@ -214,23 +215,26 @@ export class TrackWorld extends Place implements World {
     }
   }
 
-  /** Puts a batch down in the order of y and remembers it: seen() then draws only what is before the camera. */
+  /** Puts a batch down and remembers it for seen(). */
   private stand(batch: PropBatch, spots: PropSpot[]): void {
-    spots.sort((a, b) => a.y - b.y);
     spots.forEach((s, i) => batch.set(i, s));
     batch.commit(spots.length);
-    this.rows.set(batch, { ys: spots.map((s) => s.y), drawn: spots.length });
+    this.rows.set(batch, { spots, seen: spots.map(() => true) });
   }
 
-  /** What stands nearer to the viewer than this map y is behind the camera: not drawn. */
-  seen(toY: number): void {
-    const to = Math.ceil(toY / 50) * 50;
-    if (to === this.seenTo) return;
-    this.seenTo = to;
-    for (const [batch, row] of this.rows) {
-      let n = row.ys.length;
-      while (n > 0 && row.ys[n - 1] > to) n--;
-      if (n !== row.drawn) batch.commit((row.drawn = n));
+  /** What the camera does not see of the rails and the park is not drawn. */
+  seen(sees: (x: number, y: number) => boolean): void {
+    for (const [batch, { spots, seen }] of this.rows) {
+      let changed = false;
+      spots.forEach((s, i) => {
+        const now = sees(s.x, s.y);
+        changed ||= now !== seen[i];
+        seen[i] = now;
+      });
+      if (!changed) continue;
+      let n = 0;
+      spots.forEach((s, i) => seen[i] && batch.set(n++, s));
+      batch.commit(n);
     }
   }
 
@@ -272,6 +276,17 @@ export class TrackWorld extends Place implements World {
     this.rope_.visible = k < 2;
   }
 
+  /** The gate of a pen sunk into the track, 0…1: a phone's own character in the pen is not seen through it. */
+  gate(i: number, k: number): void {
+    const pen = this.pens[i];
+    if (!pen || this.sunk[i] === k) return;
+    this.sunk[i] = k;
+    const n = this.pens.length;
+    const batch = n <= WIDE ? this.wide : this.narrow;
+    batch.set(i, { x: pen.x, y: pen.y + PEN, z: -GATE_UP * k, tint: this.colours[i % this.colours.length] });
+    batch.commit(n);
+  }
+
   /** The floor of a pen turned up about its front edge by `angle` radians, trembling by `shake01`. */
   plate(i: number, angle: number, shake01: number): void {
     this.flip[i] = angle;
@@ -305,6 +320,7 @@ export class TrackWorld extends Place implements World {
       _m.multiply(_pivot.makeScale(this.cross_[i], this.cross_[i], this.cross_[i]).setPosition(0, 0.03, (-PEN / UNITS) * CROSS_UP));
       this.crosses.setMatrixAt(i, _m);
     });
+    this.crosses.count = this.cross_.some((k) => k > 0) ? this.pens.length : 0;
     this.plates.instanceMatrix.needsUpdate = this.crosses.instanceMatrix.needsUpdate = true;
     this.bars.commit();
     this.balls.commit(this.drawnBalls);
@@ -336,12 +352,12 @@ function inTheWind(material: THREE.MeshToonMaterial, shared: SharedUniforms): TH
   return material;
 }
 
-/** The barrier: a padded beam in eight pieces, red and white. */
+/** The barrier: a padded beam in twelve pieces, red and white. */
 function ropeGeometry(): THREE.BufferGeometry {
   const pieces = 12;
   const long = 23.2 / pieces;
   return merged(Array.from({ length: pieces }, (_, i) =>
-    painted(new THREE.CapsuleGeometry(0.2, long - 0.34, 3, 10).rotateZ(Math.PI / 2).translate((i + 0.5 - pieces / 2) * long, 0, 0), i % 2 ? '#ffffff' : '#ff4d5e')));
+    painted(new THREE.CapsuleGeometry(0.2, long - 0.34, 1, 8).rotateZ(Math.PI / 2).translate((i + 0.5 - pieces / 2) * long, 0, 0), i % 2 ? '#ffffff' : '#ff4d5e')));
 }
 
 /** A pen's floor with its hinge at the origin: a padded frame in a darker shade, the field in the option's colour. */
