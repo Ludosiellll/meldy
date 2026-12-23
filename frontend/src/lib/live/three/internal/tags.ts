@@ -1,13 +1,15 @@
 /**
  * Name tags: every name drawn once into one canvas atlas, all tags drawn in one call as screen-sized quads (the same
- * size on screen wherever the player stands, readable on a projector). No DOM per frame.
+ * size on screen wherever the player stands, readable on a projector). No DOM per frame. The atlas holds the name and
+ * the dot in the clothes' colour; the pill behind them is drawn by the shader, so it changes colour without a new upload:
+ * dark, a team's colour, or a ghost's own dark one that keeps the name readable on the light floor.
  *
  * In a crowd tags would cover each other: each frame a tag that would overlap one already placed is left out (no tag
  * is ever cut by another). Tags shown in the last frame are placed first, so a name does not blink as people pass;
  * then the living before ghosts, nearer before farther.
  */
 import * as THREE from 'three';
-import { FONT, roundRect } from './materials';
+import { FONT } from './materials';
 import { uploadFirst } from './upload';
 import { declutter, type DeclutterBuffers } from '../declutter';
 
@@ -26,32 +28,61 @@ const VERT = /* glsl */ `
 attribute vec3 tagPos;
 attribute vec4 tagCell;
 attribute vec2 tagSize;
-attribute float tagGhost;
+attribute vec4 tagPill;
+attribute float tagAlpha;
 uniform vec2 tagPx;
 varying vec2 vUv;
-varying float vGhost;
+varying vec2 vAt;
+varying vec2 vSize;
+varying vec4 vPill;
+varying float vAlpha;
 void main() {
   vec4 clip = projectionMatrix * viewMatrix * vec4(tagPos, 1.0);
   vec2 px = vec2(position.x * tagSize.x, (position.y + 0.5) * tagSize.y);
   clip.xy += px * tagPx * clip.w;
   gl_Position = clip;
   vUv = vec2(mix(tagCell.x, tagCell.z, uv.x), mix(tagCell.w, tagCell.y, uv.y));
-  vGhost = tagGhost;
+  vAt = vec2(uv.x, 1.0 - uv.y) * tagSize;
+  vSize = tagSize;
+  vPill = tagPill;
+  vAlpha = tagAlpha;
 }
 `;
 
+/** Everything here is in the screen's own colours, as a canvas would put it together. */
 const FRAG = /* glsl */ `
 uniform sampler2D tagAtlas;
 varying vec2 vUv;
-varying float vGhost;
+varying vec2 vAt;
+varying vec2 vSize;
+varying vec4 vPill;
+varying float vAlpha;
 void main() {
-  vec4 c = texture2D(tagAtlas, vUv);
-  if (vGhost > 0.5) c = vec4(mix(c.rgb, vec3(0.36, 0.56, 1.0), 0.45), c.a * 0.62);
-  if (c.a < 0.01) discard;
-  gl_FragColor = c;
-  #include <colorspace_fragment>
+  const float R = ${((CELL_H - 10) / 2).toFixed(1)};
+  vec2 q = abs(vAt - vec2(vSize.x * 0.5, 4.0 + R)) - vec2(vSize.x * 0.5 - 2.0 - R, 0.0);
+  float edge = length(max(q, 0.0)) - R;
+  float pill = vPill.a * clamp(0.5 - edge / max(fwidth(vAt.y), 1e-3), 0.0, 1.0);
+  vec4 c = texture2D(tagAtlas, vUv); // premultiplied
+  float a = c.a + pill * (1.0 - c.a);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4((c.rgb + vPill.rgb * pill * (1.0 - c.a)) / a, a * vAlpha);
 }
 `;
+
+/** Whose tag it is: ghosts and phones that went away give way to the others in a crowd. */
+export const TAG_LIVING = 0;
+export const TAG_GHOST = 1;
+export const TAG_AWAY = 2;
+export type TagState = typeof TAG_LIVING | typeof TAG_GHOST | typeof TAG_AWAY;
+
+type Pill = readonly [number, number, number, number];
+const DARK_PILL: Pill = [17 / 255, 19 / 255, 38 / 255, 0.84];
+/** White on it, over any floor: at least 7:1 (tags.test.ts). */
+export const GHOST_PILL: Pill = [29 / 255, 27 / 255, 46 / 255, 0.92];
+const AWAY_ALPHA = 0.6;
+
+const _colour = new THREE.Color();
+const _rgb = { r: 0, g: 0, b: 0 };
 
 export class Tags {
   readonly mesh: THREE.Mesh;
@@ -62,18 +93,20 @@ export class Tags {
   private readonly pos: Float32Array;
   private readonly cell: Float32Array;
   private readonly size: Float32Array;
-  private readonly ghost: Float32Array;
+  private readonly pill: Float32Array;
+  private readonly alpha: Float32Array;
   private readonly attrs: THREE.InstancedBufferAttribute[];
   private readonly free: number[] = [];
-  /** Width of the drawn pill per cell, px. */
+  /** Width of the pill per cell, px, and its colour. */
   private readonly widths = new Float32Array(TAG_CAPACITY);
+  private readonly pills = new Float32Array(TAG_CAPACITY * 4);
   private readonly uniforms: { tagAtlas: { value: THREE.Texture }; tagPx: { value: THREE.Vector2 } };
   // per-frame lists, allocated once
   private readonly fCell = new Int32Array(TAG_CAPACITY);
   private readonly fX = new Float32Array(TAG_CAPACITY);
   private readonly fY = new Float32Array(TAG_CAPACITY);
   private readonly fZ = new Float32Array(TAG_CAPACITY);
-  private readonly fGhost = new Uint8Array(TAG_CAPACITY);
+  private readonly fState = new Uint8Array(TAG_CAPACITY);
   private readonly fDepth = new Float32Array(TAG_CAPACITY);
   private readonly order = new Int32Array(TAG_CAPACITY);
   // decluttering: screen boxes, the order they are placed in, who is left out, who was shown in the last frame
@@ -109,7 +142,7 @@ export class Tags {
     this.g = g;
     for (let i = TAG_CAPACITY - 1; i >= 0; i--) this.free.push(i);
     this.texture = new THREE.CanvasTexture(this.canvas);
-    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.premultiplyAlpha = true;
     this.texture.flipY = false;
     this.texture.generateMipmaps = false;
     this.texture.minFilter = THREE.LinearFilter;
@@ -122,14 +155,16 @@ export class Tags {
     this.pos = new Float32Array(TAG_CAPACITY * 3);
     this.cell = new Float32Array(TAG_CAPACITY * 4);
     this.size = new Float32Array(TAG_CAPACITY * 2);
-    this.ghost = new Float32Array(TAG_CAPACITY);
+    this.pill = new Float32Array(TAG_CAPACITY * 4);
+    this.alpha = new Float32Array(TAG_CAPACITY);
     this.attrs = [
       new THREE.InstancedBufferAttribute(this.pos, 3),
       new THREE.InstancedBufferAttribute(this.cell, 4),
       new THREE.InstancedBufferAttribute(this.size, 2),
-      new THREE.InstancedBufferAttribute(this.ghost, 1),
+      new THREE.InstancedBufferAttribute(this.pill, 4),
+      new THREE.InstancedBufferAttribute(this.alpha, 1),
     ];
-    ['tagPos', 'tagCell', 'tagSize', 'tagGhost'].forEach((name, i) => {
+    ['tagPos', 'tagCell', 'tagSize', 'tagPill', 'tagAlpha'].forEach((name, i) => {
       this.attrs[i].setUsage(THREE.DynamicDrawUsage);
       this.geometry.setAttribute(name, this.attrs[i]);
     });
@@ -149,11 +184,8 @@ export class Tags {
     this.mesh.name = 'name tags';
   }
 
-  /**
-   * Draws a tag into a free cell; -1 when the atlas is full (the player then has no tag). `pillHex`: the tag's own
-   * colour (a team's), else the dark pill.
-   */
-  add(name: string, colourHex: string, pillHex?: string): number {
+  /** Draws a tag into a free cell; -1 when the atlas is full (the player then has no tag). */
+  add(name: string, colourHex: string): number {
     const id = this.free.pop();
     if (id === undefined) return -1;
     const g = this.g;
@@ -170,10 +202,6 @@ export class Tags {
       g.font = `700 ${font}px ${FONT}`;
       w = Math.min(room, g.measureText(text).width);
     }
-    const pill = Math.ceil(w + 58);
-    roundRect(g, x0 + 2, y0 + 4, pill - 4, CELL_H - 10, (CELL_H - 10) / 2);
-    g.fillStyle = pillHex ?? 'rgba(17, 19, 38, 0.84)';
-    g.fill();
     g.beginPath();
     g.arc(x0 + 26, y0 + CELL_H / 2 - 1, 10, 0, Math.PI * 2);
     g.fillStyle = colourHex;
@@ -185,9 +213,21 @@ export class Tags {
     g.textBaseline = 'middle';
     g.textAlign = 'left';
     g.fillText(text, x0 + 44, y0 + CELL_H / 2, room);
-    this.widths[id] = pill;
+    this.widths[id] = Math.ceil(w + 58);
+    this.setPill(id, null);
     this.dirty = true;
     return id;
+  }
+
+  /** The tag's own colour (a team's); null: the dark pill. */
+  setPill(id: number, hex: string | null): void {
+    if (id < 0) return;
+    if (hex) {
+      _colour.set(hex).getRGB(_rgb, THREE.SRGBColorSpace);
+      this.pills.set([_rgb.r, _rgb.g, _rgb.b, 1], id * 4);
+    } else {
+      this.pills.set(DARK_PILL, id * 4);
+    }
   }
 
   remove(id: number): void {
@@ -207,14 +247,14 @@ export class Tags {
     this.n = 0;
   }
 
-  push(id: number, x: number, y: number, z: number, ghost: boolean): void {
+  push(id: number, x: number, y: number, z: number, state: TagState): void {
     if (id < 0 || this.n >= TAG_CAPACITY) return;
     const i = this.n++;
     this.fCell[i] = id;
     this.fX[i] = x;
     this.fY[i] = y;
     this.fZ[i] = z;
-    this.fGhost[i] = ghost ? 1 : 0;
+    this.fState[i] = state;
   }
 
   /** Sorts far to near (near tags drawn last, on top) and fills the instance buffers. */
@@ -251,7 +291,9 @@ export class Tags {
       this.cell[k * 4 + 3] = (y0 + CELL_H) / ATLAS_H;
       this.size[k * 2] = w;
       this.size[k * 2 + 1] = CELL_H;
-      this.ghost[k] = this.fGhost[i];
+      const state = this.fState[i];
+      for (let c = 0; c < 4; c++) this.pill[k * 4 + c] = state === TAG_GHOST ? GHOST_PILL[c] : this.pills[id * 4 + c];
+      this.alpha[k] = state === TAG_AWAY ? AWAY_ALPHA : 1;
     }
     this.geometry.instanceCount = m;
     this.mesh.visible = m > 0 && this.enabled;
@@ -292,7 +334,7 @@ export class Tags {
       b.y1[i] = sy - lift;
       b.y0[i] = sy - lift - h;
       // smaller is placed first: shown last frame, alive, near (view depth is negative, nearer is bigger)
-      b.rank[i] = (this.shownLast[this.fCell[i]] ? 0 : 2e6) + (this.fGhost[i] ? 1e6 : 0) - this.fDepth[i];
+      b.rank[i] = (this.shownLast[this.fCell[i]] ? 0 : 2e6) + (this.fState[i] !== TAG_LIVING ? 1e6 : 0) - this.fDepth[i];
     }
     declutter(n, b);
     for (let i = 0; i < n; i++) this.shownLast[this.fCell[i]] = this.hidden[i] ? 0 : 1;
