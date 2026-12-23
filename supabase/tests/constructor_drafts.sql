@@ -7,7 +7,7 @@
 -- container_items_delete, container_items_people, test_doc_save with p_drafts) SECURITY DEFINER with an empty
 -- search_path, for authenticated and not for anon; the functions of two and three parameters still there beside them, and
 -- no default that would let a call of the live site mean either; the functions of the rule private; the rule tells lines
--- that moved from lines that changed; quiz_answer_for names what it left out; a blank of the palette is not drawn.
+-- that moved from lines that changed, by their words and by their pictures; quiz_answer_for names what it left out.
 -- The behaviour is rehearsed locally: supabase/tests/local/constructor_drafts_run.sh.
 DO $check$
 DECLARE
@@ -71,13 +71,12 @@ BEGIN
   FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = v_role);
     FOREACH v_fn IN ARRAY ARRAY['meldy_private.bump_content_rev()', 'meldy_private.quiz_others(uuid,uuid)', 'meldy_private.item_people(uuid,uuid,integer)',
-                                'meldy_private.quizzes_hold(uuid)', 'meldy_private.lines_map(text[],text[])',
+                                'meldy_private.quizzes_hold(uuid)', 'meldy_private.lines_map(text[],text[],text[],text[])',
+                                'meldy_private.item_lines(public.test_items)',
                                 'meldy_private.item_change(public.test_items,public.test_items)',
                                 'meldy_private.item_change_held(public.test_items,public.test_items,boolean)',
                                 'meldy_private.answers_follow(public.test_items,public.test_items)',
-                                'meldy_private.quiz_answer_foreign(text,jsonb)', 'meldy_private.item_blank(public.test_items)',
-                                'meldy_private.quiz_pool(uuid,uuid[])', 'meldy_private.quiz_doc_items(uuid)',
-                                'meldy_private.quiz_answer_for(uuid,uuid,text,jsonb)'] LOOP
+                                'meldy_private.quiz_answer_foreign(text,jsonb)', 'meldy_private.quiz_answer_for(uuid,uuid,text,jsonb)'] LOOP
       IF pg_catalog.to_regprocedure(v_fn) IS NULL THEN
         RAISE EXCEPTION 'function_missing: %', v_fn;
       END IF;
@@ -99,14 +98,24 @@ BEGIN
 
   -- 4. The rule tells a line that moved from a line that changed.
   FOR v_case IN SELECT * FROM (VALUES
-      ('{а,б,в}', '{в,б,а}', '{2,1,0}'), ('{а,б,в}', '{а,бэ,в}', '{0,1,2}'), ('{а,б,в}', '{а,в}', '{0,NULL,1}'),
-      ('{а,б}', '{в,а,б}', '{1,2}'), ('{Co,CO}', '{CO,Co}', '{1,0}'), ('{а,б,в,г}', '{бэ,в,г}', NULL)) AS t(was, now, want) LOOP
-    IF meldy_private.lines_map(v_case.was::text[], v_case.now::text[]) IS DISTINCT FROM v_case.want::smallint[] THEN
-      RAISE EXCEPTION 'lines_map: % to %', v_case.was, v_case.now;
+      ('{а,б,в}', '{в,б,а}', '{}', '{}', '{2,1,0}'), ('{а,б,в}', '{а,бэ,в}', '{}', '{}', '{0,1,2}'),
+      ('{а,б,в}', '{а,в}', '{}', '{}', '{0,NULL,1}'), ('{а,б}', '{в,а,б}', '{}', '{}', '{1,2}'),
+      ('{Co,CO}', '{CO,Co}', '{}', '{}', '{1,0}'), ('{а,б,в,г}', '{бэ,в,г}', '{}', '{}', NULL),
+      ('{NULL,NULL,NULL}', '{NULL,NULL}', '{a,b,c}', '{b,c}', '{NULL,0,1}'), ('{см,см}', '{см,см}', '{a,b}', '{b,a}', '{1,0}'),
+      ('{вход,выход}', '{вход,выход}', '{a,b}', '{b,a}', '{0,1}')) AS t(was, now, was_pictures, now_pictures, want) LOOP
+    IF meldy_private.lines_map(v_case.was::text[], v_case.now::text[], v_case.was_pictures::text[], v_case.now_pictures::text[])
+       IS DISTINCT FROM v_case.want::smallint[] THEN
+      RAISE EXCEPTION 'lines_map: % to %, % to %', v_case.was, v_case.now, v_case.was_pictures, v_case.now_pictures;
     END IF;
   END LOOP;
+  IF (SELECT pg_catalog.array_to_string(l.o_words, ';', '-') || ' ' || pg_catalog.array_to_string(l.o_pictures, ';', '-')
+        FROM meldy_private.item_lines(pg_catalog.jsonb_populate_record(NULL::public.test_items,
+               '{"options": ["Рисунок А", "вход", "Рисунок В"], "images": {"stem": [], "options": [["a"], ["b"], []]}}'::jsonb)) l)
+     IS DISTINCT FROM '-;вход;Рисунок В ["a"];["b"];-' THEN
+    RAISE EXCEPTION 'item_lines: a line that is only a picture has no words';
+  END IF;
 
-  -- 5. The pupil's answers and what is drawn.
+  -- 5. The pupil's answers.
   FOR v_case IN SELECT * FROM (VALUES
       ('short', '{"chosen": [0]}', true), ('short', '{"chosen": [0], "text": null}', true), ('single', '{"text": null}', true),
       ('short', '{"text": null}', false), ('single', '{"chosen": []}', false), ('cloze', '{"text": "а"}', true),
@@ -119,10 +128,5 @@ BEGIN
   IF pg_catalog.strpos(v_answer, 'jsonb_build_object(''skipped'', v_skipped)') = 0 OR pg_catalog.strpos(v_answer, 'for key share') = 0 THEN
     RAISE EXCEPTION 'answers_are_skipped_not_refused';
   END IF;
-  FOREACH v_fn IN ARRAY ARRAY['meldy_private.quiz_pool(uuid,uuid[])', 'meldy_private.quiz_doc_items(uuid)'] LOOP
-    IF pg_catalog.strpos(pg_catalog.pg_get_functiondef(v_fn::regprocedure), 'and not (i.stem like ''Нов%'' and meldy_private.item_blank(i))') = 0 THEN
-      RAISE EXCEPTION 'blanks_are_not_drawn: %', v_fn;
-    END IF;
-  END LOOP;
 END
 $check$;

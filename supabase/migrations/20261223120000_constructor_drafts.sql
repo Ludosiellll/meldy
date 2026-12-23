@@ -2,9 +2,7 @@
 -- переделать по-удобнее и понятнее?»). Repo file: supabase/migrations/20261223120000_constructor_drafts.sql. Base: the
 -- live order up to 20261109090100_bot_support.sql (20261223090000_live_round_kind.sql may come before or after: the two
 -- share nothing). Replaced here, each its newest earlier body with this file's change: public.test_doc_get
--- (20261019100000_test_docs.sql), meldy_private.quiz_pool (20261101090200_question_kinds_quiz.sql),
--- meldy_private.quiz_doc_items (20261107090500_studio_pages.sql), meldy_private.quiz_answer_for
--- (20261101090200_question_kinds_quiz.sql).
+-- (20261019100000_test_docs.sql), meldy_private.quiz_answer_for (20261101090200_question_kinds_quiz.sql).
 -- Check after the apply: supabase/tests/constructor_drafts.sql (read-only). Local rehearsal (never live):
 -- supabase/tests/local/constructor_drafts_run.sh. Rollback: supabase/rollback/20261223120000_constructor_drafts_down.sql.
 --
@@ -27,10 +25,10 @@
 --    The new container_item_update calls the one of two parameters for the write itself, judges what came out and takes
 --    it back when it is held, so the checks of a patch stay in one place. The old one stays callable, unchanged, until
 --    no open tab uses it; then its grant goes, and with it the policy «Test items: delete own».
--- 4. meldy_private.answers_follow: when lines of a question change places, the saved answers go with their lines.
+-- 4. meldy_private.answers_follow: when lines of a question change places, the saved answers go with their lines. A line
+--    is known by its words, one that is only a picture by the picture (meldy_private.lines_map, meldy_private.item_lines).
 -- 5. meldy_private.quiz_answer_for: an answer that no longer fits its question is left out and named in «skipped»; the
 --    others are saved, and what was saved for it before stays.
--- 6. meldy_private.item_blank: a question still holding only the palette's words is not given to pupils.
 --
 -- Locks: a change that can matter to pupils takes the exam's quizzes FOR SHARE before the question, so an attempt starts
 -- either before the count (and is counted) or after the change (and shows the new question). quiz_answer_for takes the
@@ -59,20 +57,9 @@ begin
 end;
 $do$;
 
--- 1. The columns.
-alter table public.test_docs add column if not exists drafts jsonb not null default '{}'::jsonb;
-do $do$
-begin
-  if not exists (select 1 from pg_catalog.pg_constraint k
-                  where k.conrelid = 'public.test_docs'::regclass and k.conname = 'test_docs_drafts_check') then
-    alter table public.test_docs add constraint test_docs_drafts_check
-      check (jsonb_typeof(drafts) = 'object' and octet_length(drafts::text) <= 262144);
-  end if;
-end;
-$do$;
-comment on column public.test_docs.drafts is
-  'The author''s unfinished work: questions and parts of the page the server would refuse. Read by test_doc_get only; no pupil, game or export sees it. {}: nothing unfinished. 20261223120000_constructor_drafts.';
-
+-- 1. The columns. test_items first: a pupil who goes on with an attempt reads the questions, then the page, and the other
+--    order made a deadlock of the two whenever they met. A start of a studio quiz reads both the other way round within
+--    one statement: the meeting is rare, and then one of the two is refused and may be repeated.
 alter table public.test_items add column if not exists content_rev integer not null default 1;
 comment on column public.test_items.content_rev is
   'Grows with every change of what a person wrote in the question (rev grows with the key only). A page sends the one it saw, and a change made in another tab is noticed. 20261223120000_constructor_drafts.';
@@ -97,10 +84,25 @@ create or replace trigger test_items_content_rev
          new.keep_order, new.explanation, new.material_ids, new.points, new.file_no, new.topic))
   execute function meldy_private.bump_content_rev();
 
+alter table public.test_docs add column if not exists drafts jsonb not null default '{}'::jsonb;
+do $do$
+begin
+  if not exists (select 1 from pg_catalog.pg_constraint k
+                  where k.conrelid = 'public.test_docs'::regclass and k.conname = 'test_docs_drafts_check') then
+    alter table public.test_docs add constraint test_docs_drafts_check
+      check (jsonb_typeof(drafts) = 'object' and octet_length(drafts::text) <= 262144);
+  end if;
+end;
+$do$;
+comment on column public.test_docs.drafts is
+  'The author''s unfinished work: questions and parts of the page the server would refuse. Read by test_doc_get only; no pupil, game or export sees it. {}: nothing unfinished. 20261223120000_constructor_drafts.';
+
 -- 2. Who meets a question. The author's own trial attempts never count.
 -- 2a. The attempts of other people at the quizzes of an exam (p_item null: all of them; else those that hold it).
---     writes: not handed in, and begun or answered within the last hour. An attempt without a time limit that was left
---     open would otherwise keep the question closed to its author until the link ends.
+--     writes: not handed in, and its time limit still runs (to the 20 seconds its last answers are taken after it), or
+--     begun or answered within the last hour. An attempt without a time limit that was left open would otherwise keep the
+--     question closed to its author until the link ends; with one, somebody may well think, or write without a network,
+--     for longer than an hour. deadline_at alone does not say it: a link that closes some day sets it too.
 --     who: the person, numbered within the answer (a number groups 60 000 answers in memory, a guest's hash does not).
 create or replace function meldy_private.quiz_others(p_container uuid, p_item uuid)
 returns table (attempt_id uuid, item_ids uuid[], who bigint, done boolean, writes boolean)
@@ -110,8 +112,9 @@ set search_path = ''
 as $fn$
   select t.id, t.item_ids, pg_catalog.dense_rank() over (order by coalesce(t.user_id::text, t.guest_hash)), t.finished_at is not null,
          t.finished_at is null
-         and greatest(t.started_at, (select pg_catalog.max(w.answered_at) from public.quiz_answers w where w.attempt_id = t.id))
-             > pg_catalog.now() - interval '60 minutes'
+         and ((q.time_limit_s is not null and t.deadline_at > pg_catalog.now() - interval '20 seconds')
+              or greatest(t.started_at, (select pg_catalog.max(w.answered_at) from public.quiz_answers w where w.attempt_id = t.id))
+                 > pg_catalog.now() - interval '60 minutes')
     from public.quizzes q
     join public.quiz_attempts t on t.quiz_id = q.id
    where q.container_id = p_container and t.user_id is distinct from q.owner_id
@@ -180,33 +183,35 @@ $fn$;
 
 -- 3. The rule.
 -- 3a. Where each old line of a question went: map[old + 1] = its new index, null inside = the line is gone; null as a
---     whole = it cannot be told. Lines are known by their words, first exactly (Co and CO are two options), then without
---     case and spaces; as many lines unknown on both sides are the same lines with their words corrected, in their order.
-create or replace function meldy_private.lines_map(p_old text[], p_new text[])
+--     whole = it cannot be told. A line is known by its words and its pictures together, then by its words (exactly: Co
+--     and CO are two options; then without case and spaces), then by its pictures, each time in its own place before any
+--     other. As many lines unknown on both sides are the same lines corrected, in their order. A null in the words: the
+--     line has none of its own (3b).
+create or replace function meldy_private.lines_map(p_old text[], p_new text[], p_old_pictures text[] default '{}', p_new_pictures text[] default '{}')
 returns smallint[]
 language plpgsql
 immutable
 set search_path = ''
 as $fn$
 declare
-  v_old text[] := p_old;
-  v_new text[] := p_new;
   v_map smallint[] := pg_catalog.array_fill(null::smallint, array[pg_catalog.cardinality(p_old)]);
   v_lost integer[];
   v_free integer[] := array(select pg_catalog.generate_series(1, pg_catalog.cardinality(p_new)));
   i integer;
   j integer;
 begin
-  for v_pass in 1..4 loop
-    if v_pass = 3 then
-      v_old := array(select public.meldy_short_norm(x) from pg_catalog.unnest(p_old) with ordinality as u(x, n) order by n);
-      v_new := array(select public.meldy_short_norm(x) from pg_catalog.unnest(p_new) with ordinality as u(x, n) order by n);
-    end if;
+  for v_pass in 1..8 loop
+    exit when pg_catalog.array_position(v_map, null) is null;
     for i in 1..pg_catalog.cardinality(p_old) loop
       continue when v_map[i] is not null;
-      -- passes 1 and 3: in its own place; 2 and 4: the first such line anywhere
+      -- odd passes: in its own place; even ones: the first such line anywhere
       select f into j from pg_catalog.unnest(v_free) f
-       where v_new[f] = v_old[i] and (f = i or v_pass in (2, 4))
+       where (f = i or v_pass % 2 = 0)
+         and case (v_pass + 1) / 2
+               when 1 then p_new[f] is not distinct from p_old[i] and p_new_pictures[f] is not distinct from p_old_pictures[i]
+               when 2 then p_new[f] = p_old[i]
+               when 3 then public.meldy_short_norm(p_new[f]) = public.meldy_short_norm(p_old[i])
+               else p_new_pictures[f] = p_old_pictures[i] end
        order by f limit 1;
       if found then
         v_map[i] := j - 1;
@@ -226,11 +231,25 @@ begin
 end;
 $fn$;
 
--- 3b. What a change of a question is.
+-- 3b. The lines of a question for 3a. A line that is only a picture is stored under words the page makes from its place
+--     («Рисунок Б», frontend/src/types/container.ts pictureOption): they stay where they are when the picture moves, so
+--     they are no words of the line.
+create or replace function meldy_private.item_lines(p_i public.test_items, out o_words text[], out o_pictures text[])
+language sql
+immutable
+set search_path = ''
+as $fn$
+  select coalesce(pg_catalog.array_agg(case when l.pictures is null or l.x !~ '^Рисунок [А-Я0-9]{1,2}$' then l.x end order by l.n), '{}'),
+         coalesce(pg_catalog.array_agg(l.pictures order by l.n), '{}')
+    from (select u.x, u.n, nullif(p_i.images -> 'options' -> (u.n - 1)::integer, '[]'::jsonb)::text as pictures
+            from pg_catalog.jsonb_array_elements_text(p_i.options) with ordinality as u(x, n)) l
+$fn$;
+
+-- 3c. What a change of a question is.
 --     o_shape: what it does to the lines or the kind, or null: kind, no_key (the right answer taken off), added, removed,
 --     moved, count (lines of another number, and it cannot be told which).
 --     o_score: what it does to the results of saved answers, or null: key, partial.
---     o_left, o_right: where the lines went (3a); o_right: the right-hand lines of a match.
+--     o_left, o_right: where the lines went (3a); o_right: the right-hand lines of a match, which are words only.
 create or replace function meldy_private.item_change(p_old public.test_items, p_new public.test_items,
                                                      out o_shape text, out o_score text, out o_left smallint[], out o_right smallint[])
 language plpgsql
@@ -239,8 +258,8 @@ set search_path = ''
 as $fn$
 declare
   v_choice boolean := p_new.kind in ('single', 'multiple');
-  v_old text[] := array(select x from pg_catalog.jsonb_array_elements_text(p_old.options) with ordinality as u(x, n) order by n);
-  v_new text[] := array(select x from pg_catalog.jsonb_array_elements_text(p_new.options) with ordinality as u(x, n) order by n);
+  v_old integer := pg_catalog.jsonb_array_length(p_old.options);
+  v_new integer := pg_catalog.jsonb_array_length(p_new.options);
   v_key boolean;
 begin
   if p_new.kind <> p_old.kind then
@@ -251,19 +270,20 @@ begin
     o_shape := 'no_key';
     return;
   end if;
-  o_left := meldy_private.lines_map(v_old, v_new);
+  select meldy_private.lines_map(a.o_words, b.o_words, a.o_pictures, b.o_pictures) into o_left
+    from meldy_private.item_lines(p_old) a, meldy_private.item_lines(p_new) b;
   if p_new.kind = 'match' then
     o_right := meldy_private.lines_map(p_old.answers, p_new.answers);
   end if;
   if o_left is null
-     or (not v_choice and pg_catalog.cardinality(v_new) <> pg_catalog.cardinality(v_old))
+     or (not v_choice and v_new <> v_old)
      or (p_new.kind in ('match', 'cloze') and pg_catalog.cardinality(p_new.answers) <> pg_catalog.cardinality(p_old.answers)) then
     o_shape := 'count';
     return;
   end if;
   o_shape := case
     when pg_catalog.array_position(o_left, null) is not null then 'removed'
-    when pg_catalog.cardinality(v_new) > pg_catalog.cardinality(v_old) then 'added'
+    when v_new > v_old then 'added'
     when exists (select 1 from pg_catalog.unnest(o_left) with ordinality as u(x, n) where x <> n - 1)
       or exists (select 1 from pg_catalog.unnest(o_right) with ordinality as u(x, n) where x <> n - 1) then 'moved' end;
   v_key := case
@@ -278,7 +298,7 @@ begin
 end;
 $fn$;
 
--- 3c. Must this change wait? null: it is saved. Else {status, what, shown, answered, writing, members, chosen}:
+-- 3d. Must this change wait? null: it is saved. Else {status, what, shown, answered, writing, members, chosen}:
 --     closed: not while they write, or not any more, whatever the author says; ask: only with the author's yes.
 --     members: those whose learning of the question starts anew with this change. chosen: people who chose an option that
 --     is being removed.
@@ -331,9 +351,10 @@ begin
 end;
 $fn$;
 
--- 3d. The saved answers go with their lines, in finished attempts too: their page shows what was chosen. An option that
---     is gone becomes 9, which no option can be (only the author's own trial attempt can hold one: 3c). An open doubt of a
---     member names options as well.
+-- 3e. The saved answers go with their lines, in finished attempts too: their page shows what was chosen. An option that
+--     is gone becomes 9, which no option can be (only the author's own trial attempt can hold one: 3d). An open doubt of a
+--     member names options as well. So do the answers members gave day by day; while the key is the same they still
+--     count, and container_doubts names the most chosen wrong option by them.
 create or replace function meldy_private.answers_follow(p_old public.test_items, p_new public.test_items)
 returns void
 language plpgsql
@@ -348,6 +369,11 @@ begin
     return;
   end if;
   if p_new.kind in ('single', 'multiple') then
+    -- the same rev: no option came or went, so each has its place
+    update public.test_answers a
+       set chosen = array(select v_c.o_left[k + 1] as at from pg_catalog.unnest(a.chosen) k order by at),
+           shown_order = (select pg_catalog.array_agg(v_c.o_left[k + 1] order by n) from pg_catalog.unnest(a.shown_order) with ordinality as u(k, n))
+     where a.item_id = p_old.id and p_new.rev = p_old.rev and a.item_rev = p_old.rev;
     update public.quiz_answers w set chosen = x.chosen
       from (select a.attempt_id, (select pg_catalog.array_agg(coalesce(v_c.o_left[k + 1], 9)::smallint
                                                               order by coalesce(v_c.o_left[k + 1], 9))
@@ -376,7 +402,7 @@ $fn$;
 -- 4a. A change of one question. p_yes: false asks, true is the author's «Поменять» (it answers an ask, never a closed).
 --     p_seen: the content_rev the page saw, null for none. Answers
 --       {status: 'saved', content_rev, …everything the function of two parameters answers},
---       {status: 'ask' | 'closed', …} of 3c, or {status: 'changed', row}: another tab changed the question. With any but
+--       {status: 'ask' | 'closed', …} of 3d, or {status: 'changed', row}: another tab changed the question. With any but
 --     «saved» nothing is written. A repeated call whose answer was lost finds its own words there: that is «saved», with
 --     the row, because the page may be behind in other fields.
 create or replace function public.container_item_update(p_item_id uuid, p_patch jsonb, p_yes boolean, p_seen integer default null)
@@ -398,7 +424,7 @@ begin
   if v_user is null then
     raise exception 'not authenticated' using errcode = '28000';
   end if;
-  if p_patch ?| array['kind', 'options', 'correct', 'answers', 'tolerance', 'unit', 'partial'] then
+  if p_patch ?| array['kind', 'options', 'correct', 'answers', 'tolerance', 'unit', 'partial', 'images'] then
     perform meldy_private.quizzes_hold(i.container_id)
        from public.test_items i join public.containers c on c.id = i.container_id
       where i.id = p_item_id and c.owner_id = v_user;
@@ -416,13 +442,23 @@ begin
     if v_new.content_rev <> v_old.content_rev then
       select * into v_c from meldy_private.item_change(v_old, v_new);
       if v_c.o_score = 'key' and v_new.rev = v_old.rev then
-        -- Options moved and another one marked in one patch, and the new right one stands where the former stood:
-        -- test_items_guard compares places, so rev stayed. Said in two steps, the former one in its new place first, it
-        -- is a new answer like any other: learning starts anew, doubts are settled, the history has it.
-        v_saved := public.container_item_update(p_item_id, pg_catalog.jsonb_build_object(
-          'correct', array(select v_c.o_left[k + 1] from pg_catalog.unnest(v_old.correct) k)));
-        v_saved := public.container_item_update(p_item_id, pg_catalog.jsonb_build_object('correct', v_new.correct))
-                   || pg_catalog.jsonb_build_object('doubts_resolved', v_saved -> 'doubts_resolved');
+        -- A new answer that test_items_guard did not see, because it compares places and words, so rev stayed. Said in two
+        -- steps it is a new answer like any other: learning starts anew, doubts are settled, the history has it.
+        if v_new.kind in ('single', 'multiple') then
+          -- options moved and another one marked in one patch, and the new right one stands where the former stood: first
+          -- the former one in its new place
+          v_saved := public.container_item_update(p_item_id, pg_catalog.jsonb_build_object(
+            'correct', array(select v_c.o_left[k + 1] from pg_catalog.unnest(v_old.correct) k)));
+          v_saved := public.container_item_update(p_item_id, pg_catalog.jsonb_build_object('correct', v_new.correct))
+                     || pg_catalog.jsonb_build_object('doubts_resolved', v_saved -> 'doubts_resolved');
+        else
+          -- the pictures of an order or of pairs changed places under the same words: first other words
+          update public.test_items i
+             set options = (select pg_catalog.jsonb_agg(n::text || ' ' || pg_catalog.md5(x) order by n)
+                              from pg_catalog.jsonb_array_elements_text(v_new.options) with ordinality as u(x, n))
+           where i.id = p_item_id;
+          v_saved := public.container_item_update(p_item_id, pg_catalog.jsonb_build_object('options', v_new.options));
+        end if;
         select i.* into v_new from public.test_items i where i.id = p_item_id;
       end if;
       if not v_stale then
@@ -467,7 +503,8 @@ begin
   if v_user is null then
     raise exception 'not authenticated' using errcode = '28000';
   end if;
-  perform 1 from public.containers c where c.id = p_container_id and c.owner_id = v_user for update;
+  -- no key: a new right answer on its way holds its question and then needs this row by a foreign key (the history of keys)
+  perform 1 from public.containers c where c.id = p_container_id and c.owner_id = v_user for no key update;
   if not found then
     raise exception 'container not found' using errcode = 'P0002', detail = 'container';
   end if;
@@ -698,69 +735,14 @@ begin
 end;
 $fn$;
 
--- 6. A question nobody wrote.
--- 6a. It still holds only the words the studio's palette starts a question with (frontend/src/components/studio/
---     newQuestion.ts). One word, one picture or an explanation of the author's makes it a real question. Its callers
---     look at the first letters themselves: called for each of 960 questions it doubles the time of a pupil's start.
-create or replace function meldy_private.item_blank(p_i public.test_items)
-returns boolean
-language sql
-immutable
-set search_path = ''
-as $fn$
-  select p_i.stem in ('Новый вопрос', 'Новое утверждение', 'Новый вопрос ___')
-         and p_i.images = '{}'::jsonb and p_i.explanation = '' and p_i.unit is null and p_i.tolerance is null
-         and not exists (select 1 from pg_catalog.jsonb_array_elements_text(p_i.options) o
-                          where o !~ '^(Вариант [0-9]{1,2}|Верно|Неверно)$')
-         and not exists (select 1 from pg_catalog.unnest(p_i.answers) a
-                          where a !~ case when p_i.kind = 'number' then '^0$' else '^ответ( [0-9]{1,2})?$' end)
-$fn$;
-
--- 6b. The questions of a quiz of the exam's subjects (meldy_private.quiz_pool (20261101090200_question_kinds_quiz.sql)).
-create or replace function meldy_private.quiz_pool(p_container uuid, p_subjects uuid[])
-returns uuid[]
-language sql
-stable
-set search_path = ''
-as $fn$
-  select coalesce(pg_catalog.array_agg(i.id order by s.position, s.created_at, i.position, i.id), '{}'::uuid[])
-    from public.test_items i
-    join public.container_subjects s on s.id = i.subject_id
-   where i.container_id = p_container and i.subject_id = any (p_subjects)
-     and (i.keyed or i.kind = 'essay') and not (i.stem like 'Нов%' and meldy_private.item_blank(i))
-$fn$;
-
--- 6c. The questions of a quiz «как в студии», in the page's order (meldy_private.quiz_doc_items
---     (20261107090500_studio_pages.sql)).
-create or replace function meldy_private.quiz_doc_items(p_container uuid)
-returns uuid[]
-language sql
-stable
-set search_path = ''
-as $fn$
-  select coalesce(pg_catalog.array_agg(x.id order by x.ord), '{}'::uuid[])
-    from (select i.id, pg_catalog.min(b.ord) as ord
-            from public.test_docs d
-           cross join lateral pg_catalog.jsonb_array_elements(
-                   case when pg_catalog.jsonb_typeof(d.doc -> 'blocks') = 'array' then d.doc -> 'blocks' else '[]'::jsonb end)
-                   with ordinality as b(x, ord)
-            join public.test_items i
-              on i.id = case when pg_catalog.jsonb_typeof(b.x) = 'object' and b.x ->> 'type' = 'question'
-                                  and (b.x ->> 'item_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                             then (b.x ->> 'item_id')::uuid end
-             and i.container_id = d.container_id and (i.keyed or i.kind = 'essay') and not (i.stem like 'Нов%' and meldy_private.item_blank(i))
-           where d.container_id = p_container
-           group by i.id) x
-$fn$;
-
--- 7. Grants (re-runnable). Supabase gives new public functions to anon and authenticated, PostgreSQL gives every new
+-- 6. Grants (re-runnable). Supabase gives new public functions to anon and authenticated, PostgreSQL gives every new
 --    function to PUBLIC: taken back. The replaced functions keep theirs.
 revoke all on function meldy_private.bump_content_rev(), meldy_private.quiz_others(uuid, uuid), meldy_private.item_people(uuid, uuid, integer),
-  meldy_private.quizzes_hold(uuid), meldy_private.lines_map(text[], text[]),
+  meldy_private.quizzes_hold(uuid), meldy_private.lines_map(text[], text[], text[], text[]), meldy_private.item_lines(public.test_items),
   meldy_private.item_change(public.test_items, public.test_items),
   meldy_private.item_change_held(public.test_items, public.test_items, boolean),
-  meldy_private.answers_follow(public.test_items, public.test_items), meldy_private.quiz_answer_foreign(text, jsonb),
-  meldy_private.item_blank(public.test_items) from public, anon, authenticated;
+  meldy_private.answers_follow(public.test_items, public.test_items), meldy_private.quiz_answer_foreign(text, jsonb)
+  from public, anon, authenticated;
 revoke all on function public.container_item_update(uuid, jsonb, boolean, integer), public.container_items_delete(uuid, uuid[], boolean),
   public.container_items_people(uuid), public.test_doc_save(uuid, jsonb, integer, jsonb) from public, anon;
 grant execute on function public.container_item_update(uuid, jsonb, boolean, integer), public.container_items_delete(uuid, uuid[], boolean),
