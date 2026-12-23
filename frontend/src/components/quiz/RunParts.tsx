@@ -86,7 +86,8 @@ export function TimeStrip({ run }: { run: AttemptRun }) {
 
 /**
  * An answer the server did not take, under the top line until it is read: which question, why, and what to do. The other
- * answers are saved. A new page brings the question as it is now; it is offered while that question can still be reached.
+ * answers are saved. A new page brings the question as it is now; it is offered while that question can still be reached and
+ * the new page goes on with the attempt.
  */
 export function RefusedNote({ run, numbers, reachable = () => true }: { run: AttemptRun; numbers: ReadonlyMap<string, number>; reachable?: (itemId: string) => boolean }) {
   const [seen, setSeen] = useState<AttemptRun['refused'] | null>(null);
@@ -94,7 +95,7 @@ export function RefusedNote({ run, numbers, reachable = () => true }: { run: Att
   const changed = of('changed');
   const gone = of('gone');
   if (changed.length + gone.length === 0 || seen === run.refused) return null;
-  const again = changed.some(reachable);
+  const again = run.canReload && changed.some(reachable);
   const inOrder = (ids: string[]) => ids.map((itemId) => numbers.get(itemId) as number).sort((a, b) => a - b);
   return (
     <div className="qt-refused" role="alert">

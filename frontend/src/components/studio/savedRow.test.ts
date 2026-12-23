@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TestItem } from '../../types/container';
-import { draftOf, patchOf, switchKind, type Draft } from '../containers/keys/editorModel';
+import { draftOf, patchedRow, patchOf, switchKind, type Draft } from '../containers/keys/editorModel';
 import { EVERY_KIND } from '../containers/testkit/kinds';
-import { patchedRow } from './useStudio';
 
 /* A question is «saved» when its editor finds nothing left to send (patchOf is null): so the row kept after a save must
    hold every field the save sent. A number's tolerance and unit were left out, and it stayed «не сохранён» for ever. */
