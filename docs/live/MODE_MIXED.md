@@ -287,7 +287,8 @@ flat HostScreen takes over (and `?flat=1` keeps it: a weak projector laptop); th
    round, and the ice on their character (others' from `F_ICE`). On the leaderboard after the round the battle's sheet
    repeats it in the same words («Не встали на ответ», «Мимо», «Мини-игра не засчитана»; `missWords` in `Battle.tsx`).
 5. «Нет связи с ареной» while the socket is not open during a movement round; «Связь пропала. Подключаемся» while it
-   reconnects. The review marks the movement rounds («Мини-игра», «вы стояли тут», «Не встали на ответ»).
+   reconnects. The review marks the movement rounds («Мини-игра») and names their answers as any other («ваш
+   ответ», «Без ответа»): it does not know whether the player stood in a zone, ran through a gate or filled a wagon.
 
 **Both:** equal points share the place number on every list (`rules.ts` `sharedPlaces`, `shownPlace`): the order stays
 the server's, the place shown is «1, 2, 2, 4». The phone's own place past the five best stays the server's (it does not
