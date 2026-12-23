@@ -20,10 +20,10 @@ function plural(n: number, forms: readonly [string, string, string]): string {
 }
 
 /**
- * Whether the page shows «Полоса препятствий» and «Снежки». Off until each of the five games has its real frame
- * (frames.ts): a card without a picture, or with a drawn one, never goes out.
+ * Whether the page shows «Полоса препятствий» and «Снежки»: the landing's own switch. On only when each of the five
+ * games has its real frame (frames.ts): a card without a picture, or with a drawn one, never goes out.
  */
-export const NEW_GAMES_READY: boolean = false;
+export { NEW_GAMES_READY } from '../../lib/live/newGames';
 
 export type GameId = 'battle' | 'stand' | 'chase' | 'track' | 'snow';
 export interface GameMode {
