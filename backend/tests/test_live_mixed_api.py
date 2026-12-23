@@ -8,7 +8,6 @@ import asyncio
 import contextlib
 import json
 import math
-import random
 import sys
 from pathlib import Path
 
@@ -25,7 +24,7 @@ import live_move_api as api  # noqa: E402
 import live_move_mixed as mixed  # noqa: E402
 import live_move_rounds as rounds  # noqa: E402
 from live_mixed_fake import FakeMixedDb  # noqa: E402
-from live_rounds_fake import Phone as Runner, Pupil  # noqa: E402
+from live_rounds_fake import Phone as PupilPhone  # noqa: E402
 
 GAME = "11111111-2222-4333-8444-555555555555"
 HOST = "H" * 43
@@ -98,6 +97,7 @@ class Phone:
         self.msgs: list[dict] = []
         self.events: list[dict] = []
         self.closed: int | None = None
+        self.tap = None                                     # who else reads every message (live_rounds_fake.Phone)
         self.target: int | None = None
         self.seq = 0
         loop = asyncio.get_running_loop()
@@ -107,6 +107,8 @@ class Phone:
     async def _read(self):
         try:
             async for msg in self.ws:
+                if self.tap is not None:
+                    self.tap(msg)
                 if isinstance(msg, bytes):
                     self.snap = lm.decode_snapshot(msg)
                     self.snaps += 1
@@ -375,8 +377,7 @@ def test_the_movement_rounds_of_a_battle_go_by_turns_to_the_track_and_into_the_s
             host = await join(url, HOST, "host", worlds=1)
             phones = [await join(url, token(i), worlds=1) for i in range(n)]
             wants = {(qi, i): None if i % 8 == 7 else i % db.questions[qi]["n"] for qi in (1, 3) for i in range(n)}
-            pupils = [Runner(p, Pupil(random.Random(i), keen=True, sees=400), lambda qi, i=i: wants[qi, i])
-                      for i, p in enumerate(phones)]
+            pupils = [PupilPhone(p, i, lambda qi, i=i: wants[qi, i]) for i, p in enumerate(phones)]
             await host.wait(lambda c: bool(c.stand("hello")), what="hello")
             assert host.stand("hello")[0]["mixed"]["rounds"] == [1, 3]
             turn = [rounds.kind_of(i, "mix", GAME, True) for i in (0, 1)]

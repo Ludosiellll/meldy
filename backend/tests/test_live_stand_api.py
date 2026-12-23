@@ -7,7 +7,6 @@ import asyncio
 import contextlib
 import json
 import math
-import random
 import sys
 from pathlib import Path
 
@@ -23,7 +22,7 @@ import live_move as lm  # noqa: E402
 import live_move_api as api  # noqa: E402
 import live_move_rounds as rounds  # noqa: E402
 import live_move_stand as stand  # noqa: E402
-from live_rounds_fake import Phone, Pupil  # noqa: E402
+from live_rounds_fake import Phone  # noqa: E402
 from live_stand_fake import FakeLiveDb  # noqa: E402
 
 GAME = "11111111-2222-4333-8444-555555555555"
@@ -101,11 +100,14 @@ class Client:
         self.msgs: list[dict] = []
         self.events: list[dict] = []
         self.closed: int | None = None
+        self.tap = None                                     # who else reads every message (live_rounds_fake.Phone)
         self.task = asyncio.get_running_loop().create_task(self._read())
 
     async def _read(self):
         try:
             async for msg in self.ws:
+                if self.tap is not None:
+                    self.tap(msg)
                 if isinstance(msg, bytes):
                     self.snap = lm.decode_snapshot(msg)
                 else:
@@ -424,7 +426,7 @@ def test_a_round_in_a_new_place_with_30_pupils_over_the_socket(kind):
             assert host.welcome["world"] == "arena"
             wants = {i: None if i % 10 == 9 else i % options for i in range(n)}
             clients = [await join(url, token(i), worlds=1) for i in range(n)]
-            phones = [Phone(c, Pupil(random.Random(i), keen=True, sees=400), lambda _qi, i=i: wants[i]) for i, c in enumerate(clients)]
+            phones = [Phone(c, i, lambda _qi, i=i: wants[i]) for i, c in enumerate(clients)]
             pinger = Bot(host)
             await host.wait(lambda c: bool(c.stand("hello")), what="hello")
             assert host.stand("hello")[0]["kinds"] == [kind]

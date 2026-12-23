@@ -4,7 +4,6 @@ room's clock is its ticks. ``Phone`` puts one of those pupils behind a real sock
 from __future__ import annotations
 
 import asyncio
-import json
 import random
 import sys
 from pathlib import Path
@@ -16,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import live_move as lm  # noqa: E402
 import live_move_stand as stand  # noqa: E402
-from live_bots import Pupil, Seen  # noqa: E402
+from live_bots import BotPhone, Pupil, Seen, drive  # noqa: E402
 
 GAME = "0b1e3c1e-0000-4000-8000-000000000001"
 
@@ -119,48 +118,15 @@ class Lesson:
         return {"qi": self.game.qi, "key": key, "counts": [], "active": len(rows), "rows": rows}
 
 
+
 class Phone:
-    """One pupil behind a socket: sees what the room sent it and answers with real input messages, 20 commands a
-    second, as MoveClient does. ``client`` keeps the latest snapshot (``snap``), its own entity (``you``) and the
-    room's other messages (``events``); ``kept`` is the state of the round it plays."""
+    """A pupil that plays over the test's socket (``client`` reads it and hands every message to ``tap``)."""
 
-    def __init__(self, client: Any, pupil: Pupil, choose: Any) -> None:
-        self.client = client
-        self.pupil = pupil
-        self.choose = choose                                # qi -> the option this pupil goes for, or None
-        self.qi = -1
-        self.seq = 0
-        self.task = asyncio.get_running_loop().create_task(self._play())
-
-    def seen(self) -> Seen | None:
-        snap = self.client.snap
-        if snap is None:
-            return None
-        me = next((e for e in snap["ents"] if e[0] == self.client.you), None)
-        if me is None:
-            return None
-        return Seen(snap["t"], me[1] / lm.Q, me[2] / lm.Q, bool(me[3] & lm.F_FROZEN),
-                    [(e[1] / lm.Q, e[2] / lm.Q) for e in snap["ents"] if e[3] & 0b11 == lm.KIND_NPC],
-                    [e for e in self.client.events if e.get("k") == "lob"])
-
-    async def _play(self) -> None:
-        loop = asyncio.get_running_loop()
-        last_ping = loop.time()
-        while self.client.closed is None:
-            await asyncio.sleep(0.05)
-            if loop.time() - last_ping > 2.0:               # a socket silent for 15 s is dropped
-                last_ping = loop.time()
-                await self.client.ws.send(json.dumps({"t": "ping", "c": 0}))
-            st, seen = self.client.state(), self.seen()
-            if st is None or seen is None or st["phase"] not in ("countdown", "open") or st.get("q") is None:
-                continue
-            if st["qi"] != self.qi:
-                self.qi = st["qi"]
-                self.pupil.begin(st, self.choose(self.qi), seen.t)
-            cmd = self.pupil.command(seen)
-            if cmd is not None:
-                self.seq += 1
-                await self.client.ws.send(lm.encode_input(self.seq, [cmd]))
+    def __init__(self, client: Any, i: int, choice: Any) -> None:
+        self.phone = BotPhone(random.Random(i), lambda st: choice(st["qi"]), keen=True)
+        self.phone.you = client.you
+        client.tap = self.phone.take
+        self.task = asyncio.get_running_loop().create_task(drive(client.ws, self.phone))
 
     def stop(self) -> None:
         self.task.cancel()
