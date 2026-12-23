@@ -27,11 +27,13 @@ const KEY_DIRS: Readonly<Record<string, readonly [number, number]>> = {
   KeyD: [1, 0],
 };
 
-function typingIn(target: EventTarget | null): boolean {
+/** A key pressed there belongs to a text field. */
+export function typingIn(target: EventTarget | null): boolean {
   if (!target || typeof (target as Element).closest !== 'function') return false;
   const el = target as HTMLElement;
   return el.isContentEditable || el.closest('input, textarea, select, [contenteditable="true"]') !== null;
 }
+
 export interface StickOptions {
   /** The stick's reach in CSS px: a pull this long is full speed. */
   radius?: number;

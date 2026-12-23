@@ -1,8 +1,9 @@
 /**
- * The phone's arena behind a question (docs/live/KIT_3D.md, MODE_STAND.md §8): the 3D scene, loaded and warmed up
- * while the player waits (the lobby) and drawn lighter on a weak phone (scene3d.ts, quality.ts), or the flat view.
- * Shared by «Встань на ответ» (StandGame) and a battle's movement rounds (MixedPhone): the canvases stay mounted for
- * the whole game, so the models are loaded once.
+ * The phone's picture behind a question (docs/live/KIT_3D.md, MODE_STAND.md §8): the 3D scene with the worlds of every
+ * round this game can come to, loaded and warmed up while the player waits (the lobby) and drawn lighter on a weak
+ * phone (scene3d.ts, quality.ts), or the flat view. Shared by «Встань на ответ» (StandGame) and a battle's movement
+ * rounds (MixedPhone): the canvases stay mounted for the whole game, so the models are loaded once and a reconnect or
+ * another world never asks for a second WebGL context.
  *
  * The flat view plays while the 3D is not in: on a phone without WebGL 2 for good, else while it loads or between
  * tries after a failure (arenaLoader.ts). The 3D comes in once it is ready, between questions. Why the 3D is not
@@ -10,9 +11,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readStore } from '../../player/platform';
-import { mapFromJson } from '../../../../lib/live/move/sim';
+import type { StandState } from '../../../../lib/live/move/protocol';
+import { kindsOf } from '../rounds/registry';
+import { useBlow } from '../useBlow';
 import { ArenaLoader, type Arena3dTrace } from './arenaLoader';
-import { PhoneScene } from './scene3d';
+import { PhoneScene, type PhoneHud } from './scene3d';
 import { SpriteView, type Backdrop } from './sprites';
 import type { StandSession, StandView } from './session';
 
@@ -33,10 +36,12 @@ export interface PhoneArena {
   spritesRef: React.RefObject<HTMLCanvasElement>;
   scene: PhoneScene | null;
   sprites: SpriteView | null;
-  /** The flat view plays (no 3D on this phone, or the 3D is not in yet). */
+  /** The flat view plays (no 3D on this phone, the 3D is not in yet, or this round's picture did not load). */
   flat: boolean;
   /** What draws the arena now: the 3D scene or the flat view (null until one is ready). */
   backdrop: Backdrop | null;
+  /** The result may be told: the picture has shown it reach the own character, or nothing is played for it. */
+  told: boolean;
   /** `on` while the 3D draws; else loading, retry (between tries), ready (comes in between questions) or off. */
   view3d: Arena3dView;
   /** Why the 3D is not drawing: no WebGL 2, the device's pin, the last failed try. Null when nothing went wrong. */
@@ -44,25 +49,37 @@ export interface PhoneArena {
 }
 
 const PINNED_FLAT = 'the device pinned the flat view (meldy.live.view = 2d)';
+/** The result is told this long after it came, whatever the picture does: the last tile falls 1.7 s after zero. */
+const TOLD_AT_LATEST_MS = 2000;
 
-/**
- * `showing`: the arena is on the screen now (a question's countdown, time or reveal). The 3D that gets ready then
- * comes in after the question: the player who started on the flat view keeps it until the question ends.
- */
-export function usePhoneArena(session: StandSession, v: StandView, showing: boolean): PhoneArena {
+export interface PhoneArenaOptions {
+  /** The round to play: the room's state, or the database's until the room speaks. */
+  state: StandState | null;
+  /**
+   * The arena is on the screen now (a question's countdown, time or reveal). The 3D that gets ready then comes in after
+   * the question: the player who started on the flat view keeps it until the question ends.
+   */
+  showing: boolean;
+  /** The own hero as it looks now: the room keeps the look it was joined with. */
+  look: unknown;
+  /** A battle's movement rounds. */
+  mixed?: boolean;
+  /** The clock of the state's times; the room's by default. */
+  clock?: () => number | null;
+}
+
+export function usePhoneArena(session: StandSession, v: StandView, { state, showing, look, mixed = false, clock }: PhoneArenaOptions): PhoneArena {
   const [pinned] = useState(() => readStore('local', VIEW_KEY));
   const [webgl2] = useState(() => typeof WebGL2RenderingContext !== 'undefined');
   const off = pinned === '2d' ? PINNED_FLAT : !webgl2 ? 'no WebGL 2' : null;
-  const bossKind = v.hello?.boss ?? null;
-  const roomMap = v.ready ? (session.client.welcome?.map ?? null) : null;
-  // A reconnect brings a new welcome with the same map: the arena stays as it is (it used to be built anew on the
-  // same canvas, whose context the old scene had lost, and the phone went flat for the rest of the game).
-  const mapKey = useMemo(() => (roomMap ? JSON.stringify(roomMap) : null), [roomMap]);
-  const mapRef = useRef(roomMap);
-  mapRef.current = roomMap;
-  // the hello's floor grid and stage: the 3D floor is the server's, the boss on the stage in the middle
-  const helloRef = useRef(v.hello);
-  helloRef.current = v.hello;
+  // What the 3D is built for: the boss and the rounds of this game. Never the welcome's map: a reconnect brings a new
+  // welcome, and in the middle of a race it has the course's.
+  const { hello } = v;
+  const game = hello && v.ready ? [hello.boss, ...kindsOf(hello)].join() : null;
+  const helloRef = useRef(hello);
+  helloRef.current = hello;
+  const roomClock = useCallback(() => session.client.serverNow(), [session]);
+  const now = clock ?? roomClock;
 
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const loaderRef = useRef<ArenaLoader<PhoneScene> | null>(null);
@@ -75,19 +92,21 @@ export function usePhoneArena(session: StandSession, v: StandView, showing: bool
   const [ready, setReady] = useState<PhoneScene | null>(null);
   /** Drawing the arena. */
   const [scene, setScene] = useState<PhoneScene | null>(null);
+  const [plain, setPlain] = useState(false);
   const [trace, setTrace] = useState<Arena3dTrace>({ state: 'loading', tries: 0, why: null });
+  const flat = !scene || plain;
+  const [sprites, setSprites] = useState<SpriteView | null>(null);
+  const backdrop = flat ? sprites : scene;
+  const { told, blow } = useBlow(state, showing && backdrop !== null, now, TOLD_AT_LATEST_MS);
 
   useEffect(() => {
-    if (!bossKind || !mapKey || off) return undefined;
-    const map = mapRef.current!;
+    if (!game || off) return undefined;
+    const hud: PhoneHud = { blow, plain: setPlain };
     const loader = new ArenaLoader<PhoneScene>({
-      load: () => PhoneScene.load(bossKind, pinned === '3d' || pinned === 'light' ? pinned : 'auto'),
+      load: () => PhoneScene.load(session, helloRef.current!.boss, { pin: pinned === '3d' || pinned === 'light' ? pinned : 'auto', mixed, hud }),
       canvas: () => canvasEl.current,
       renewCanvas: () => setCanvasKey((k) => k + 1),
-      prepare: (sc) => {
-        const hello = helloRef.current;
-        sc.setMap(map, hello ? { floor: hello.floor, stage: hello.stage } : undefined);
-      },
+      prepare: (sc) => sc.build(),
       onReady: setReady,
       onTrace: setTrace,
     });
@@ -98,8 +117,9 @@ export function usePhoneArena(session: StandSession, v: StandView, showing: bool
       if (loaderRef.current === loader) loaderRef.current = null;
       setReady(null);
       setScene(null);
+      setPlain(false);
     };
-  }, [bossKind, mapKey, pinned, off]);
+  }, [session, game, pinned, off, mixed, blow]);
 
   // the 3D comes in between questions (in the lobby at once)
   useEffect(() => {
@@ -109,30 +129,36 @@ export function usePhoneArena(session: StandSession, v: StandView, showing: bool
   }, [ready, showing, scene]);
 
   // no 3D on this phone at all: said once, when the arena is first needed
-  const told = useRef(false);
+  const said = useRef(false);
   useEffect(() => {
-    if (!off || !mapKey || told.current) return;
-    told.current = true;
+    if (!off || !game || said.current) return;
+    said.current = true;
     console.warn(`live: phone 3D off (${off}): the flat view plays`);
-  }, [off, mapKey]);
+  }, [off, game]);
 
-  // The flat view: while the 3D is not drawing (none on this phone, or not in yet).
-  const flat = !scene;
-  const [sprites, setSprites] = useState<SpriteView | null>(null);
+  // The flat view: while the 3D is not drawing.
   const spritesRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = spritesRef.current;
-    const map = mapRef.current;
-    if (!flat || !mapKey || !map || !canvas) return undefined;
-    const view = new SpriteView(canvas, mapFromJson(map));
+    if (!flat || !game || !canvas) return undefined;
+    const view = new SpriteView(canvas, session, { blow });
     setSprites(view);
     return () => {
       view.dispose();
       setSprites(null);
     };
-  }, [flat, mapKey]);
+  }, [flat, game, session, blow]);
+
+  // Both hear the room, also the one that does not draw: the 3D says there when it can play again.
+  useEffect(() => {
+    if (state) scene?.setState(state, now());
+  }, [scene, state, now]);
+  useEffect(() => {
+    if (state) sprites?.setState(state, now());
+  }, [sprites, state, now]);
+  useEffect(() => scene?.wear(look), [scene, look]);
 
   const view3d: Arena3dView = off ? 'off' : scene ? 'on' : trace.state;
   const why = off ?? (scene ? null : trace.why);
-  return { canvasRef, canvasKey, spritesRef, scene, sprites, flat, backdrop: flat ? sprites : scene, view3d, why };
+  return { canvasRef, canvasKey, spritesRef, scene, sprites, flat, backdrop, told, view3d, why };
 }
