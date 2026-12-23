@@ -18,9 +18,9 @@ describe('the right ones', () => {
     expect(a.top).toBeCloseTo(20, 0);
     expect(a.frames.map((f) => f.z)).not.toEqual(b.frames.map((f) => f.z));
     for (const { frames } of [a, b]) {
-      const last = frames.filter((f) => f.on).at(-1)!;
+      const last = frames.filter((f) => f.on).pop()!;
       expect(last.z).toBeLessThan(6);
-      expect(frames.at(-1)!.on).toBe(false);
+      expect(frames[frames.length - 1].on).toBe(false);
     }
   });
 

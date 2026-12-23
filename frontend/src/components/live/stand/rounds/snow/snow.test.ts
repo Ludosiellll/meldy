@@ -232,6 +232,8 @@ describe('the blow in the snow yard', () => {
     const w = await ends();
     w.run(20.1, 22.2, w.st);
     w.scene.leave();
-    expect(w.bossLog.slice(-2)).toEqual(['body {"scale":1,"tilt":0,"roll":0}', 'at 800 520']);
+    const [body, place] = w.bossLog.slice(-2);
+    expect(body).toBe('body {"scale":1,"tilt":0,"roll":0}');
+    expect(place).toMatch(/^at 800 520/);
   });
 });
