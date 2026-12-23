@@ -83,11 +83,6 @@ export class FlatTrack implements FlatRound {
     return { x: this.eyeX(), y: eye.y - AHEAD, w: ACROSS };
   }
 
-  answerX(option: number): number | null {
-    const pen = this.course?.pens[option];
-    return pen ? pen.x + pen.w / 2 : null;
-  }
-
   /** The middle of the screen across the track: a little of the grass is seen, no more. */
   private eyeX(): number {
     const edge = ACROSS / 2 - 40;

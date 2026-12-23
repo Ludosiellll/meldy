@@ -210,7 +210,7 @@ export interface FlatRound {
   event(e: RoundEvent, t: number): void;
   /** Where a character is on its way through the air or on the ground; null, or no such part: as the room has it. */
   actor?(id: number, p: EntityPose, st: StandState, t: number): FlatActor | null;
-  /** Where an answer is across the map in the last frame. */
+  /** Where an answer is across the map in the last frame. None: the round keeps the letters in the picture itself. */
   answerX?(option: number): number | null;
 }
 
