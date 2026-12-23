@@ -64,13 +64,13 @@ function passed(mark: number, before: number, now: number): boolean {
   return before <= now ? before < mark && mark <= now : mark > before || mark <= now;
 }
 
-/** One step of a critically damped spring; the new speed is left in `rate`. */
-let rate = 0;
+/** One step of a critically damped spring; the new speed is left in `_v` (a plain variable would be a new number each time). */
+const _v = new Float64Array(1);
 function settle(x: number, v: number, to: number, w: number, dt: number): number {
   const e = x - to;
   const k = v + w * e;
   const d = Math.exp(-w * dt);
-  rate = (v - w * k * dt) * d;
+  _v[0] = (v - w * k * dt) * d;
   return to + (e + k * dt) * d;
 }
 
@@ -128,7 +128,7 @@ export class BodyMotion {
     // the short way round
     this.yawTo -= Math.round((this.yawTo - this.yaw) / (Math.PI * 2)) * Math.PI * 2;
     this.yaw = settle(this.yaw, this.yawV, this.yawTo, STIFF, dt);
-    this.yawV = rate;
+    this.yawV = _v[0];
     if (this.calm) return;
     this.air(z);
     this.fall(dt, falling && z < 0);
@@ -147,9 +147,9 @@ export class BodyMotion {
       }
     }
     this.lean = settle(this.lean, this.leanV, lean, STIFF, dt);
-    this.leanV = rate;
+    this.leanV = _v[0];
     this.roll = settle(this.roll, this.rollV, roll, STIFF, dt);
-    this.rollV = rate;
+    this.rollV = _v[0];
     this.spring(dt);
   }
 

@@ -91,8 +91,10 @@ const ACTS: Record<string, { from: number; every: number; act: Act }> = {
     from: 0.55,
     every: 1 / 25,
     act: (a, t) => {
-      a.player.setPose(t < 0.6 ? 'fall' : 'idle');
+      const u = Math.max(0, t - 0.1);
       a.player.setGhost(t >= 0.6);
+      a.player.setPose(t < 0.6 ? 'fall' : 'idle');
+      a.z = t < 0.6 ? -490 * u * u : 0;
     },
   },
   throw: {

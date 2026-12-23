@@ -74,7 +74,7 @@ const ACC_VERT_PARS = /* glsl */ `
 uniform vec4 kitPlace[KIT_MODELS];
 uniform int kitHead;
 attribute vec4 kitColor;
-attribute float kitSpin;
+attribute float kitPart;
 varying vec4 vKitColor;
 `;
 
@@ -113,16 +113,20 @@ transformed = vec3(dot(kitR0, kitP), dot(kitR1, kitP), dot(kitR2, kitP));
 if (kitBones.w > 0.5 && kitTint.w > 0.5) transformed = vec3(0.0, -9999.0, 0.0);
 `;
 
+/** kitTint.w: the body that wears the hat, plus eight times the hat's place in its pair. */
 const ACC_SKIN_POS = /* glsl */ `
 vec4 kitP = vec4(transformed, 1.0);
-if (kitSpin > 0.5) {
+int kitWho = int(kitTint.w + 0.5);
+int kitIs = int(kitPart + 0.5);
+if (kitIs % 2 == 1) {
   float kitA = kitTime * 17.0;
   float kitC = cos(kitA), kitS = sin(kitA);
   kitP.xz = vec2(kitC * kitP.x - kitS * kitP.z, kitS * kitP.x + kitC * kitP.z);
 }
-vec4 kitPl = kitPlace[int(kitTint.w + 0.5)];
+vec4 kitPl = kitPlace[kitWho % 8];
 kitP.xyz = kitPl.xyz + kitPl.w * kitP.xyz;
 transformed = vec3(dot(kitR0, kitP), dot(kitR1, kitP), dot(kitR2, kitP));
+if (kitWho / 8 != kitIs / 2) transformed = vec3(0.0, -9999.0, 0.0);
 `;
 
 /** Pushes the hull's vertices out along the normal, a constant width on screen (as three's OutlineEffect does). */
@@ -180,7 +184,7 @@ const GHOST_MAP = /* glsl */ `
 
 const GHOST_OUT = /* glsl */ `
 float kitEdge = 1.0 - abs(dot(normalize(vViewPosition), normal));
-kitEdge = smoothstep(0.42, 0.85, kitEdge);
+kitEdge = smoothstep(0.35, 0.75, kitEdge);
 gl_FragColor = vec4(mix(outgoingLight, vKitTint, kitEdge * 0.85), mix(diffuseColor.a, 0.96, kitEdge) * vKitAlpha);
 `;
 
@@ -195,13 +199,13 @@ function crowdBase(part: CrowdPart, variant: CrowdVariant, ramp: THREE.Texture, 
       return new THREE.MeshToonMaterial({ color: '#15132a', side: THREE.BackSide });
     case 'ghost':
       return new THREE.MeshToonMaterial({
-        color: '#c4e4ff',
-        emissive: '#5f9cff',
+        color: '#9cc6ff',
+        emissive: '#4f8dff',
         emissiveIntensity: 0.3,
         gradientMap: ramp,
         map: part === 'body' ? map : null,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.7,
         // a body's own depth is already there (`depth`); a hat has no pass of its own and keeps it itself
         depthWrite: part === 'acc',
       });

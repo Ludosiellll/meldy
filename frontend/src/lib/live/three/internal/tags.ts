@@ -107,6 +107,7 @@ export class Tags {
   private readonly fY = new Float32Array(TAG_CAPACITY);
   private readonly fZ = new Float32Array(TAG_CAPACITY);
   private readonly fState = new Uint8Array(TAG_CAPACITY);
+  private readonly fAlpha = new Float32Array(TAG_CAPACITY);
   private readonly fDepth = new Float32Array(TAG_CAPACITY);
   private readonly order = new Int32Array(TAG_CAPACITY);
   // decluttering: screen boxes, the order they are placed in, who is left out, who was shown in the last frame
@@ -247,7 +248,7 @@ export class Tags {
     this.n = 0;
   }
 
-  push(id: number, x: number, y: number, z: number, state: TagState): void {
+  push(id: number, x: number, y: number, z: number, state: TagState, alpha = 1): void {
     if (id < 0 || this.n >= TAG_CAPACITY) return;
     const i = this.n++;
     this.fCell[i] = id;
@@ -255,6 +256,7 @@ export class Tags {
     this.fY[i] = y;
     this.fZ[i] = z;
     this.fState[i] = state;
+    this.fAlpha[i] = alpha;
   }
 
   /** Sorts far to near (near tags drawn last, on top) and fills the instance buffers. */
@@ -293,7 +295,7 @@ export class Tags {
       this.size[k * 2 + 1] = CELL_H;
       const state = this.fState[i];
       for (let c = 0; c < 4; c++) this.pill[k * 4 + c] = state === TAG_GHOST ? GHOST_PILL[c] : this.pills[id * 4 + c];
-      this.alpha[k] = state === TAG_AWAY ? AWAY_ALPHA : 1;
+      this.alpha[k] = this.fAlpha[i] * (state === TAG_AWAY ? AWAY_ALPHA : 1);
     }
     this.geometry.instanceCount = m;
     this.mesh.visible = m > 0 && this.enabled;

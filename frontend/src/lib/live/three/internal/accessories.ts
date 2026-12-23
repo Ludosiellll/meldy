@@ -1,7 +1,8 @@
 /**
  * The accessories (our own, built from primitives on the style board), each merged into one geometry with its
- * colours per vertex: `kitColor.rgb` the part's colour (linear), `kitColor.a` 1 where the player's colour goes,
- * `kitSpin` 1 on the propeller's blades. Units: metres for a head 0.62 m wide, origin at the top of the head.
+ * colours per vertex: `kitColor.rgb` the part's colour (linear), `kitColor.a` 1 where the player's colour goes. `kitPart`:
+ * 1 on the propeller's blades, plus twice the hat's place in its pair. Units: metres for a head 0.62 m wide, origin at
+ * the top of the head.
  *
  * A hat is drawn twice (its outline) for each of 40 players and is 40 to 90 pixels wide: sixteen sides are round there,
  * and the outline hides the rest. None has more than 400 triangles.
@@ -54,8 +55,8 @@ function parts(id: AccId): { list: Part[]; dy: number; tilt?: number; shiftX?: n
       add(place(new THREE.SphereGeometry(0.04, 8, 5), 0, 0.29, 0), WHITE);
       return { list: L, dy: -0.13 };
     case 'beanie':
-      add(place(hemi(0.28), 0, -0.04, 0, 0, 0, 0, [1, 1.1, 1]), PLAYER);
-      add(place(new THREE.TorusGeometry(0.27, 0.05, 5, ROUND), 0, -0.03, 0, Math.PI / 2, 0, 0), WHITE);
+      add(place(hemi(0.3), 0, -0.04, 0, 0, 0, 0, [1, 1.1, 1]), PLAYER);
+      add(place(new THREE.TorusGeometry(0.285, 0.05, 5, ROUND), 0, -0.03, 0, Math.PI / 2, 0, 0), WHITE);
       add(place(new THREE.SphereGeometry(0.09, 9, 6), 0, 0.29, 0), WHITE);
       return { list: L, dy: -0.13 };
     case 'phones':
@@ -98,7 +99,7 @@ function parts(id: AccId): { list: Part[]; dy: number; tilt?: number; shiftX?: n
       add(place(new THREE.SphereGeometry(0.03, 6, 4), 0, 0.13, 0), GOLD);
       add(place(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), 0.24, 0.02, 0, 0, 0, 0.1), GOLD);
       add(place(new THREE.SphereGeometry(0.04, 6, 4), 0.25, -0.08, 0), GOLD);
-      return { list: L, dy: -0.1 };
+      return { list: L, dy: 0 };
     case 'horns':
       for (const sx of [-1, 1]) {
         add(place(new THREE.ConeGeometry(0.075, 0.26, 12), sx * 0.17, 0.1, 0.02, 0, 0, -sx * 0.45), '#fff3df');
@@ -114,7 +115,7 @@ function parts(id: AccId): { list: Part[]; dy: number; tilt?: number; shiftX?: n
       return { list: L, dy: -0.07, tilt: 0.12 };
     }
     case 'propeller':
-      add(place(hemi(0.27), 0, -0.04, 0), PLAYER);
+      add(place(hemi(0.3), 0, -0.04, 0), PLAYER);
       add(place(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), 0, 0.27, 0), DARK);
       add(place(new THREE.BoxGeometry(0.42, 0.012, 0.07), 0, 0.34, 0), '#ff4f5a', true);
       add(place(new THREE.BoxGeometry(0.07, 0.012, 0.42), 0, 0.34, 0), '#3d8bff', true);
@@ -127,15 +128,14 @@ function parts(id: AccId): { list: Part[]; dy: number; tilt?: number; shiftX?: n
   }
 }
 
-/** One accessory as a single geometry (position, normal, kitColor, kitSpin), origin at the top of the head. */
-export function accessoryGeometry(id: AccId): THREE.BufferGeometry {
+function build(id: AccId, place: number): THREE.BufferGeometry {
   const { list, dy, tilt, shiftX } = parts(id);
   const color = new THREE.Color();
   const geos = list.map(({ geo: g, paint, spin }) => {
     g.deleteAttribute('uv');
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 4);
-    const sp = new Float32Array(n);
+    const part = new Float32Array(n);
     if (paint === PLAYER) color.set('#ffffff');
     else color.set(paint);
     for (let i = 0; i < n; i++) {
@@ -143,10 +143,10 @@ export function accessoryGeometry(id: AccId): THREE.BufferGeometry {
       col[i * 4 + 1] = color.g;
       col[i * 4 + 2] = color.b;
       col[i * 4 + 3] = paint === PLAYER ? 1 : 0;
-      sp[i] = spin ? 1 : 0;
+      part[i] = place * 2 + (spin ? 1 : 0);
     }
     g.setAttribute('kitColor', new THREE.BufferAttribute(col, 4));
-    g.setAttribute('kitSpin', new THREE.BufferAttribute(sp, 1));
+    g.setAttribute('kitPart', new THREE.BufferAttribute(part, 1));
     return g;
   });
   const indexed = geos.map((g) => (g.index ? g : withIndex(g)));
@@ -157,8 +157,20 @@ export function accessoryGeometry(id: AccId): THREE.BufferGeometry {
   // a spinning blade turns about its own axis: keep it centred on x/z, only lift it
   if (!list.some((p) => p.spin)) merged.applyMatrix4(m);
   else merged.translate(0, dy, 0);
-  merged.computeBoundingSphere();
   return merged;
+}
+
+/**
+ * Two hats in one geometry (position, normal, kitColor, kitPart); the shader folds up the one a player does not wear.
+ * A class wears nearly all of them at once, living and ghosts: drawn one by one they would be half of the frame's draw
+ * calls, all in one they would double the crowd's triangles.
+ */
+export function accessoryPair(ids: readonly AccId[]): THREE.BufferGeometry {
+  const hats = ids.map(build);
+  const pair = mergeGeometries(hats, false);
+  if (!pair) throw new Error(`accessories ${ids.join(', ')} did not merge`);
+  hats.forEach((g) => g.dispose());
+  return pair;
 }
 
 function withIndex(g: THREE.BufferGeometry): THREE.BufferGeometry {
