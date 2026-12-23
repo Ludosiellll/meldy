@@ -2,6 +2,7 @@
  * The words of the teacher's screen in «Битва с монстром» (docs/live/CONTRACT.md; prototype host.js, 20.10). Plain
  * Russian: names of actions and facts, no slogans. Numbers keep a no-break space between thousands («7 920»).
  */
+import type { RoundPick } from '../../../lib/live/types';
 
 const NBSP = ' ';
 
@@ -35,6 +36,37 @@ export const MODE = {
   about: `${BATTLE_LEAD} За ошибку игрок замерзает.`,
 };
 
+/** The movement games by name: the setup's «Какая» and the page «Игры» say the same. */
+export const ROUND_NAME: Record<Exclude<RoundPick, 'mix'>, string> = {
+  stand: 'Встань на ответ',
+  chase: 'Убеги от Дедлайна',
+  track: 'Полоса препятствий',
+  snow: 'Снежки',
+};
+
+/**
+ * «Все вопросы» as the setup's card tells it, by the pick of «Какая»; «Встань на ответ» has its own words
+ * (stand/copy.ts STAND).
+ */
+export const ROUND_CARD: Record<Exclude<RoundPick, 'stand'>, { name: string; about: string }> = {
+  mix: { name: 'Мини-игры', about: 'Каждый вопрос это мини-игра. Ученики бегают, бросают снежки и убегают от Дедлайна.' },
+  chase: { name: ROUND_NAME.chase, about: 'Ученики убегают от Дедлайна и встают на верный ответ.' },
+  track: { name: ROUND_NAME.track, about: 'Ученики бегут к воротам с верным ответом. На пути вертушки и мячи.' },
+  snow: { name: ROUND_NAME.snow, about: 'Ученики бросают снежки в вагон с верным ответом. Дедлайн бросает в ответ.' },
+};
+
+/** What the class does on a battle's movement question, after «На вопросе 5». */
+const ROUND_TAIL: Record<RoundPick, string> = {
+  mix: 'будет мини-игра.',
+  stand: 'ученики бегут на верный ответ.',
+  chase: 'ученики убегают от Дедлайна.',
+  track: 'ученики бегут к воротам через препятствия.',
+  snow: 'ученики бросают снежки в вагоны.',
+};
+
+/** What a test must have to be played: the setup's refusal and its line about the skipped questions. */
+const NEEDED = 'Нужны вопросы с 2–6 вариантами.';
+
 export const SETUP = {
   top: 'Провести игру',
   title: (name: string) => `Игра по тесту «${name}»`,
@@ -48,16 +80,20 @@ export const SETUP = {
   /** The setup's one choice of the game (docs/live/MODE_MIXED.md §1): none, every Nth question, or all of them. */
   mini: 'Мини-игра с движением',
   miniOption: { none: 'Нет', 3: 'Каждые 3 вопроса', 5: 'Каждые 5 вопросов', 10: 'Каждые 10 вопросов', all: 'Все вопросы' } as Record<string, string>,
+  /** Which movement game it is (`RoundPick`), under the pills: the word on the page and the name a screen reader says. */
+  kind: 'Какая',
+  kindName: 'Какая мини-игра',
+  kindOption: { mix: 'Все по очереди', ...ROUND_NAME } as Record<RoundPick, string>,
   /**
    * The battle with movement rounds, told by its questions (`standRounds`): «На вопросах 3 и 6 ученики бегут на
-   * верный ответ.»; more than four rounds by the rule instead.
+   * верный ответ.»; more than four rounds by the rule instead. `kind`: which movement game they play.
    */
-  mixedAbout: (every: number, rounds: readonly number[]) => {
-    const run = 'ученики бегут на верный ответ.';
-    if (rounds.length === 0 || rounds.length > 4) return `${BATTLE_LEAD} На каждом ${every}-м вопросе ${run}`;
+  mixedAbout: (every: number, rounds: readonly number[], kind: RoundPick = 'stand') => {
+    const tail = ROUND_TAIL[kind];
+    if (rounds.length === 0 || rounds.length > 4) return `${BATTLE_LEAD} На каждом ${every}-м вопросе ${tail}`;
     const n = rounds.map((qi) => qi + 1);
     const list = n.length === 1 ? `вопросе ${n[0]}` : `вопросах ${n.slice(0, -1).join(', ')} и ${n[n.length - 1]}`;
-    return `${BATTLE_LEAD} На ${list} ${run}`;
+    return `${BATTLE_LEAD} На ${list} ${tail}`;
   },
   boss: 'Босс',
   time: 'Время на вопрос',
@@ -84,6 +120,8 @@ export const SETUP = {
   /** 20261102090000_live_kinds_teams.sql: several right answers and text answers play too. */
   skippedWhyKinds: 'В игру идут вопросы с 2–6 вариантами и вопросы с ответом словами или числом.',
   skippedWhyStand: 'В «Встань на ответ» идут вопросы с 2–6 вариантами. Ответ словами или числом на арене не дать.',
+  /** «Все вопросы» with another movement game than «Встань на ответ». */
+  skippedWhyRounds: NEEDED,
   teams: 'Команды',
   teamsHint: 'Новый игрок попадает в команду, где меньше людей. Счёт команды — средний урон её игроков.',
   teamsOption: (n: number) => (n === 0 ? 'Нет' : `${n}`),
@@ -109,7 +147,7 @@ export const SETUP = {
   signIn: 'Войдите, чтобы провести игру.',
   back: 'К тесту',
   error: {
-    ML008: 'В тесте нет вопросов для игры. Нужны вопросы с одним верным ответом и 2–6 вариантами (с мини-игрой — 2–4, без картинок).',
+    ML008: `В тесте нет вопросов для игры. ${NEEDED}`,
     ML009: 'У вас уже открыто 3 игры. Закончите одну из них.',
     ML005: 'Слишком много игр за час. Попробуйте позже.',
     '42501': 'Провести игру может только автор теста.',
