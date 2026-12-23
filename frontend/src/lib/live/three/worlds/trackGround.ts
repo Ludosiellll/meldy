@@ -89,10 +89,11 @@ export function groundGeometry(p: GroundPlan): THREE.BufferGeometry {
 /** Grass in mown strips with worn patches, a path down both sides, hills behind the wall in place of a bare horizon. */
 function park(o: Parts, p: GroundPlan): void {
   const mid = p.width / 2;
-  // so far that the haze ends it, not an edge
+  // so far and so wide that the haze ends it, not an edge; a phone looks over its end: there the haze stands up as the sky
   const far = -400;
   const near = p.end + 40;
-  o.flat(mid, (far + near) / 2, 240, near - far, -0.27, GRASS);
+  o.flat(mid, (far + near) / 2, 1000, near - far, -0.27, GRASS);
+  o.add(new THREE.PlaneGeometry(1000, 160).translate(mid, 79, far), GRASS);
   for (let z = -20; z < near; z += 11) o.flat(mid, z, 240, 5.5, -0.262, GRASS_LIGHT);
   const random = rng(21);
   for (let i = 0; i < 26; i++) {

@@ -44,6 +44,7 @@ const ROPE = { up: 0.98, floor: 0.2, slot: -0.32 };
 const CROSS = 2.9;
 const CROSS_UP = 0.66;
 
+const SKY_TOP = '#2f56b8';
 /** Trees, rocks and bushes: how many, how near to the track and how far out, the radius of their shade. */
 const NATURE: readonly (readonly [PropId, number, number, number, number])[] = [
   ['tree-round', 12, 300, 1100, 1.9],
@@ -111,7 +112,7 @@ export class TrackWorld extends Place implements World {
       this.group.add(mesh);
       return mesh;
     };
-    this.ground = this.add(new THREE.BufferGeometry(), toon('#ffffff', ramp, { vertexColors: true }), 'ground');
+    this.ground = this.add(new THREE.BufferGeometry(), intoTheSky(toon('#ffffff', ramp, { vertexColors: true })), 'ground');
     this.bunting = this.add(new THREE.BufferGeometry(), inTheWind(toon('#ffffff', ramp, { vertexColors: true, side: THREE.DoubleSide }), tools.shared), 'bunting');
     this.rope_ = this.add(ropeGeometry(), toon('#ffffff', ramp, { vertexColors: true }), 'rope', true);
     this.plates = copies(new THREE.BufferGeometry(), toon('#ffffff', ramp, { vertexColors: true }), LETTERS, 'plates');
@@ -338,6 +339,27 @@ export class TrackWorld extends Place implements World {
     super.dispose();
     for (const mesh of [this.ground, this.bunting, this.plates]) mesh.geometry.dispose();
   }
+}
+
+/**
+ * The far grass goes over into the sky without an edge: its haze is pale over the hills and as deep as the sky (light.ts,
+ * `day`) at the top of the picture, where white names and numbers stand on it.
+ */
+function intoTheSky(material: THREE.MeshToonMaterial): THREE.MeshToonMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.skyTop = { value: new THREE.Color(SKY_TOP).convertLinearToSRGB() };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vHeight;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvHeight = gl_Position.yw;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vHeight;\nuniform vec3 skyTop;')
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        vec3 haze = mix(fogColor, skyTop, smoothstep(0.35, 1.0, vHeight.x / vHeight.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, smoothstep(fogNear, fogFar, vFogDepth));
+      #endif`);
+  };
+  material.customProgramCacheKey = () => 'meldy-into-the-sky';
+  return material;
 }
 
 /** The pennants' loose corners swing; the geometry says which they are (`flag`). */
