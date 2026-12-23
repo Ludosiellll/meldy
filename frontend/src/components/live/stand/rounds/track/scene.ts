@@ -239,7 +239,7 @@ export class TrackScene implements RoundScene {
       this.info.toZero = st.phase === 'countdown' || st.phase === 'open' || st.phase === 'reveal' ? st.closes! - f.t! : Infinity;
     }
     this.play(world, c, st, f);
-    if (this.ctx.you !== null) this.openGate(world, this.ctx.you, f.dt);
+    if (this.ctx.you !== null) this.openGate(world, this.ctx.you, f);
     this.crowd(f);
   }
 
@@ -343,9 +343,12 @@ export class TrackScene implements RoundScene {
   }
 
   /** The phone: the gate of the pen the own character is in sinks, and stands again when it has left. */
-  private openGate(world: TrackWorld, you: number, dt: number): void {
+  private openGate(world: TrackWorld, you: number, f: RoundFrame): void {
+    // from zero to the blow it stays: the room takes who erred out of the pen before that, and the gate would tell it
+    const { when } = this.blow;
+    if (this.info.toZero <= 0 && !this.still && !this.free && (when === null || f.at < when)) return;
     const inside = this.ctx.actors.get(you)?.zone ?? -1;
-    const step = Math.max(0, dt) / GATE_S;
+    const step = Math.max(0, f.dt) / GATE_S;
     this.gates.forEach((k, i) => {
       this.gates[i] = share(i === inside ? k + step : k - step);
       world.gate(i, this.gates[i] ** 2);

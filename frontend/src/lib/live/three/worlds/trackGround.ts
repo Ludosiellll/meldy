@@ -31,6 +31,9 @@ export const LANDING_R = 1.55;
 /** Height of the podium over the wall. */
 export const PODIUM = 0.35;
 
+/** The longest piece of the ground, metres. */
+const PIECE = 12;
+
 const GRASS = '#56b56a';
 const GRASS_LIGHT = '#62c074';
 const GRASS_DARK = '#4aa761';
@@ -53,9 +56,12 @@ class Parts {
     this.list.push(painted(part, colour));
   }
 
-  /** A rectangle lying at height `y`: its middle and its sides. */
+  /**
+   * A rectangle lying at height `y`: its middle and its sides. A long one is cut across: a triangle that reaches far
+   * behind the camera loses its depth there, and the path came out in front of the rails for a frame.
+   */
   flat(x: number, z: number, w: number, d: number, y: number, colour: string): void {
-    this.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, y, z), colour);
+    this.add(new THREE.PlaneGeometry(w, d, 1, Math.ceil(d / PIECE)).rotateX(-Math.PI / 2).translate(x, y, z), colour);
   }
 
   box(x: number, y: number, z: number, w: number, h: number, d: number, colour: string, round = 0): void {

@@ -152,6 +152,18 @@ describe('the blow', () => {
     expect((w.told.get('plate 0') as number[])[2]).toBeGreaterThan(0.5);
   });
 
+  it('the gate the own character stands behind stays down until the blow, though the room has taken it away', async () => {
+    const w = await film({ you: 2 });
+    const down = () => (w.told.get('gate 0') as number[])[1];
+    w.scene.frame({ ...w.frame(19.5, race()), dt: 1 });
+    expect(down()).toBe(1);
+    w.place(2, 160, 1000, flagsIn(-1, F_GHOST));
+    w.at(20.7);
+    expect(down()).toBe(1);
+    w.scene.frame({ ...w.frame(21, revealed({ kind: 'track', seed: 7 })), dt: 1 });
+    expect(down()).toBe(0);
+  });
+
   it('a battle: whoever fell gets up, and its ice waits for that', async () => {
     const w = await film({ mixed: true });
     w.at(20.8);
