@@ -45,6 +45,8 @@ export interface Hint {
   level: HintLevel;
   message: string;
   fix?: Fix;
+  /** What the message counted or named, for a page that says it in its own words: «в 5 из 8», the other question, forms. */
+  about?: { times?: number; of?: number; letter?: string; other?: number; forms?: string[] };
 }
 
 /** Options that point at other options («все перечисленные», «нет верного», «а и б»): shuffled, they lie. */
@@ -223,6 +225,7 @@ function questionHints(entry: OnPage, firstByStem: Map<string, OnPage>, out: Fou
       ...where,
       id: `short_number:${item.id}`,
       level: 'think',
+      about: { forms },
       message:
         forms.length > 0
           ? `${head}ответ ${only} записан цифрами. Добавьте и ${forms.length > 1 ? 'другие записи' : 'другую запись'}: ${forms.map((form) => `«${form}»`).join(', ')}.`
@@ -246,10 +249,11 @@ function questionHints(entry: OnPage, firstByStem: Map<string, OnPage>, out: Fou
           ...where,
           id: `repeat:${item.id}`,
           level: 'fix',
+          about: { other: first.n },
           message: `${head}повторяет вопрос ${first.n}. Удалите повтор.`,
           fix: { kind: 'delete_question', itemId: item.id, blockId: block.id },
         }
-      : { ...where, id: `repeat:${item.id}`, level: 'think', message: `${head}такой же текст, как у вопроса ${first.n}. Проверьте, не повтор ли это.` },
+      : { ...where, id: `repeat:${item.id}`, level: 'think', about: { other: first.n }, message: `${head}такой же текст, как у вопроса ${first.n}. Проверьте, не повтор ли это.` },
   );
 }
 
@@ -266,6 +270,7 @@ function longestHint(questions: readonly OnPage[], out: Found[]): void {
       id: 'longest',
       level: 'think',
       at: Number.MAX_SAFE_INTEGER,
+      about: { times: hits, of: eligible.length },
       message: `В ${hits} из ${ofQuestions(eligible.length)} верный ответ самый длинный, его можно угадать. Допишите неверные варианты.`,
     });
   }
@@ -285,6 +290,7 @@ function letterHint(questions: readonly OnPage[], out: Found[]): void {
     id: 'letter',
     level: 'think',
     at: Number.MAX_SAFE_INTEGER,
+    about: { times, of: keys.length, letter: letter(top) },
     message: `В ${times} из ${ofQuestions(keys.length)} верный ответ под буквой «${letter(top)}». Поменяйте варианты местами.`,
   });
 }

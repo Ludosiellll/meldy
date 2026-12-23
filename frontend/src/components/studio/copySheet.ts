@@ -227,6 +227,7 @@ function build(exam: boolean) {
       undo: 'Отменить (Ctrl + Z)',
       redo: 'Вернуть (Ctrl + Shift + Z)',
       save: 'Сохранить',
+      savedNow: 'Сохранено',
       view: 'Посмотреть',
       viewHint: `Посмотреть, как видит ${one}`,
       more: 'Ещё',
@@ -234,6 +235,7 @@ function build(exam: boolean) {
       sendShort: 'Отправить',
       reload: 'Обновить',
       again: 'Ещё раз',
+      opening: 'Открываем…',
     },
     start: {
       ask: 'Какой будет первый вопрос?',
@@ -241,6 +243,7 @@ function build(exam: boolean) {
       example: 'Взять готовый пример', exampleNote: 'Контрольная, викторина, входной тест',
       kinds: 'Выбрать другой вид вопроса', kindsNote: 'Число, порядок, пары, пропуски',
       lecture: 'Meldy составит вопросы', lectureNote: 'Из вашей лекции, текста или файла',
+      examples: 'Готовый пример', exampleOf: (n: number, lead: string) => `${questions(n)}. ${lead}`,
       exampleTaken: (title: string) => `Пример «${title}»: поменяйте вопросы на свои`,
     },
     head: {
@@ -272,6 +275,8 @@ function build(exam: boolean) {
       checks: 'Кто проверяет:', checksMe: 'Я сам', checksMeldy: 'Meldy по лекции', checksCost: 'Проверка тратит ваш дневной лимит.',
       essay: `${One} пишет ответ сам.`, essayMeldy: 'Проверит Meldy по лекции.', essayMe: 'Проверяете вы.',
       drag: 'Перетащить', dragQuestion: 'Перетащить вопрос', below: 'Индекс внизу', above: 'Степень',
+      /** The words of the editor's own list of lectures (keys/KindFields.tsx), kept the same here. */
+      lectures: 'Лекции для проверки', noLectures: 'У вас пока нет лекций. Ответы проверите сами.', lecturesLoading: 'Загружаем лекции…', lecturesFailed: 'Не удалось загрузить лекции.', lectureNoName: 'Лекция без названия',
       left20: (n: number) => `${plural(n, 'Остался', 'Осталось', 'Осталось')} ${count(n, 'знак', 'знака', 'знаков')}`, noRoom: 'Больше не поместится.',
       markOne: 'Нажмите на букву верного ответа', markMany: 'Нажмите на буквы верных ответов', markTrue: 'Нажмите на верный ответ',
       behind: `Пока вопрос не дописан, ${Many.toLowerCase()} видят его прежним.`,
@@ -292,7 +297,7 @@ function build(exam: boolean) {
       place: exam ? 'Место в экзамене' : 'Место в тесте', placeOf: (n: number) => `из ${n}`, placeLabel: 'Номер места', placeDone: 'Готово',
       addAfter: 'Добавить вопрос после этого',
       up: 'Выше', down: 'Ниже', copy: 'Копия', remove: 'Удалить',
-      upKeys: 'Alt ↑', downKeys: 'Alt ↓', copyKeys: 'Ctrl D', removeKeys: 'Delete',
+      upKeys: 'Alt ↑', downKeys: 'Alt ↓', copyKeys: 'Ctrl D', removeKeys: 'Delete', afterKeys: 'Ctrl Enter',
     },
     add: {
       question: 'Вопрос', other: 'Вопрос другого вида', part: 'Текст или картинка', here: 'Вставить сюда', what: 'Что добавить', otherShort: 'Другой вид',
@@ -316,6 +321,7 @@ function build(exam: boolean) {
       page: `На этой странице уже ${count(DOC_PAGE_BLOCKS, 'вопрос', 'вопроса', 'вопросов')}, текстов и картинок. Добавьте на новую.`,
       pageNew: 'Начать новую страницу',
       join: `Страницы не объединить: вместе на них больше ${count(DOC_PAGE_BLOCKS, 'вопроса', 'вопросов', 'вопросов')}, текстов и картинок.`,
+      drafts: 'Слишком много недописанных вопросов. Допишите часть из них или удалите лишние.',
       move: `Не переставить: на той странице уже ${count(DOC_PAGE_BLOCKS, 'вопрос', 'вопроса', 'вопросов')}, текстов и картинок.`,
     },
     contents: {
@@ -335,13 +341,14 @@ function build(exam: boolean) {
       how: 'Верный вариант отметьте звёздочкой или строкой «Ответ: б».', reading: 'Читаем вопросы…',
       found: (n: number) => `Нашли ${questions(n)}.`, bare: (n: number) => `Без верного ответа: ${n}. Отметите на листе.`,
       skipped: (n: number) => `Не добавим ${count(n, 'строку', 'строки', 'строк')}, это не вопросы`,
+      pictures: 'Картинки из файла добавьте на листе сами.',
       none: 'Вопросов не видно. Начните вопрос с номера «1.», вариант с буквы «а)».',
       offline: 'Нет связи. Текст останется здесь.', retry: 'Прочитать ещё раз', offlineKept: 'Нет связи. Текст остался в этом окне.',
       label: 'Текст с вопросами', file: 'Взять из файла', addNone: 'Добавить вопросы', add: (n: number) => `Добавить ${questions(n)}`,
     },
     text: {
       title: `Весь ${test} текстом`, found: (n: number) => questions(n), odd: (line: number) => `строка ${line} не похожа на вопрос`, how: 'Как писать',
-      howText: 'Вопрос начинайте с номера, вариант с буквы. Верный вариант отметьте звёздочкой или строкой «Ответ: б». Картинки, баллы и оформление останутся.',
+      howText: 'Можно писать и так: вопрос с номера, вариант с буквы, верный со звёздочкой или строкой «Ответ: б». Картинки, баллы и оформление останутся.',
       oddMore: (n: number) => ` и ещё ${n}`,
       apply: 'Применить и вернуться', drop: 'Не применять правки', check: 'Проверьте правки',
       removes: (numbers: readonly number[], answered: number) => {
@@ -349,19 +356,26 @@ function build(exam: boolean) {
         const goes = `${plural(numbers.length, 'Удалится', 'Удалятся', 'Удалятся')} ${questions(numbers.length)}: ${list}.`;
         return answered ? `${goes} На ${numbers.length === 1 ? 'него' : 'них'} ${verb(answered, 'ответил', 'ответили')} ${who.people(answered)}, ${lone(answered, 'этот ответ пропадёт', 'эти ответы пропадут')}, баллы пересчитаются.` : goes;
       },
-      oddNote: (words: string) => `Не похоже на вопрос: «${words}». Этого в ${test}е не будет.`,
+      /** What is no question stays, as a text part of the page. */
+      oddNote: (words: string, more = 0) => `Не похоже на вопрос: «${words}»${more ? ` и ещё ${count(more, 'строка', 'строки', 'строк')}` : ''}. Останется на листе обычным текстом.`,
       asks: (numbers: readonly number[]) => (numbers.length === 1 ? `Новый верный ответ в вопросе ${numbers[0]} подтвердите на листе.` : `Новые верные ответы в вопросах ${numbers.join(', ')} подтвердите на листе.`),
-      back: 'Вернуться к тексту', go: 'Применить', closed: 'Так поменять не получится.',
+      back: 'Вернуться к тексту', go: 'Применить', closed: 'Так поменять не получится',
+      held: 'Текст не применён', heldNote: 'Если не применить, правки текста пропадут.',
     },
     check: {
       title: `Проверить ${test}`, sum: (n: number, all: number) => `${questions(n)}, ${points(all)}`, noReady: 'Готовых вопросов пока нет', empty: 'Вопросов пока нет',
       unseen: (n: number) => `${Many} не увидят ${questions(n)}:`, finish: 'Дописать', look: 'Стоит посмотреть:', open: 'Открыть', answer: 'Ответить', all: (n: number) => `Показать все ${n}`,
       good: 'Во всех вопросах есть верный ответ', answers: 'Таблица ответов', answersCut: (shown: number, all: number) => `Показаны первые ${shown}. Все ${all} есть в «Скачать файлом».`,
-      twin: (n: number) => `Такой же, как вопрос ${n}`, twinFix: 'Удалить повтор',
+      twin: (n: number) => `Такой же, как вопрос ${n}`, twinFix: 'Удалить повтор', twinWords: (n: number) => `Текст тот же, что в вопросе ${n}`,
       same: (words: string) => `Два одинаковых варианта «${words}»`, sameFix: 'Убрать лишний',
       allOf: 'Есть «все перечисленные», а варианты перемешаются', allOfFix: 'Не перемешивать',
       oneOfMany: 'Верный ответ один, а вид «Несколько ответов»', oneOfManyFix: 'Сделать «Один ответ»',
-      comma: (is: string, other: string) => `Ответ «${is}» могут записать и как «${other}»`, commaFix: 'Засчитать оба',
+      manyOfOne: 'Просят отметить все верные, а выбрать можно один', manyOfOneFix: 'Сделать «Несколько ответов»',
+      mixed: (a: string, b: string) => `Варианты «${a}» и «${b}» перемешаются`,
+      comma: (is: string, other: string) => `Ответ «${is}» могут записать и как «${other}»`, commaFix: 'Засчитать оба', commaFixAll: 'Засчитать все', inWords: (is: string) => `Ответ «${is}» могут написать и словом`,
+      longest: (n: number, of: number) => `Верный ответ самый длинный в ${count(n, 'вопросе', 'вопросах', 'вопросах')} из ${of}, его легко угадать`,
+      letter: (n: number, of: number, at: string) => `Верный ответ под буквой ${at} в ${count(n, 'вопросе', 'вопросах', 'вопросах')} из ${of}, поменяйте варианты местами`,
+      noTitle: exam ? 'У экзамена нет названия' : 'У теста нет названия', roughTitle: (title: string) => `${Many} увидят название «${title}»`, coverTitle: (title: string) => `На обложке осталось «${title}»`, name: 'Назвать',
       page: (title: string) => `Страница «${title.trim() || 'без названия'}» пустая`, pageFix: 'Удалить страницу',
       noPicture: 'Место для картинки пустое', noVideo: 'Место для видео пустое', emptyFix: 'Убрать',
       light: 'Свой цвет светлый, надписи на кнопках плохо видно', lightFix: 'Сделать темнее',
@@ -386,7 +400,7 @@ function build(exam: boolean) {
       title: 'Заголовок', words: exam ? 'Что сказать участнику' : 'Что сказать ученику', add: 'Добавить сообщение', off: 'Убрать сообщение',
       button: 'Кнопка со ссылкой', buttonName: 'Надпись, например «К материалам»', buttonNameLabel: 'Надпись на кнопке', buttonUrl: 'Ссылка кнопки',
     },
-    view: { title: `Так ${test} видит ${one}`, back: exam ? 'Вернуться к экзамену' : 'Вернуться к тесту' },
+    view: { title: `Так ${test} видит ${one}`, back: exam ? 'Вернуться к экзамену' : 'Вернуться к тесту', nothing: 'Здесь пока нет ни одного готового вопроса.' },
     keys: {
       title: 'Горячие клавиши',
       list: [
@@ -404,6 +418,12 @@ function build(exam: boolean) {
         ['Сохранить', 'Ctrl S'],
         ['Вставить картинку или готовые вопросы', 'Ctrl V'],
       ],
+    },
+    leave: {
+      unsaved: exam ? 'Экзамен не сохранён' : 'Тест не сохранён', slow: `Сохраняем ${test}`, slowMore: 'Связь медленная, подождите немного.',
+      offline: 'Нет связи.', stale: 'Страницу поменяли в другой вкладке.',
+      kept: `Последние правки останутся в этом браузере. Они сохранятся, когда вы снова откроете ${test} здесь.`, lost: 'Если выйти, последние правки пропадут.',
+      save: 'Сохранить и выйти', apply: 'Применить и выйти', go: 'Выйти', stay: 'Остаться',
     },
     menu: { close: 'Закрыть', cancel: 'Отмена' },
   });

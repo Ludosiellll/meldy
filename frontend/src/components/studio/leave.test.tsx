@@ -7,24 +7,26 @@ import type { SheetData } from '../../types/sheet';
 import { openSheet } from './data/openSheet';
 import { onServer, TEST_ID } from './data/testkit/onServer';
 import LeaveSheet from './data/LeaveSheet';
-import { useSheetLeave } from './leave';
+import { useSheetLeave, type HeldText } from './leave';
 import { EXAMPLES } from './testkit/examples';
 
 /** Leaving the constructor: what was written goes first, and only what cannot go is asked about. */
 const rest = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 const dialog = () => screen.queryByRole('dialog')?.textContent ?? null;
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** The words are set with spaces that do not break. */
+const named = (name: string) => ({ name: (words: string) => words.replace(/\u00a0/g, ' ') === name });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', named(name)));
 
-function Page({ data, went }: { data: SheetData; went: (to: string) => void }) {
+function Page({ data, went, held = null }: { data: SheetData; went: (to: string) => void; held?: HeldText | null }) {
   const navigate = useNavigate();
-  const question = useSheetLeave(data, (to) => { went(to); navigate(to); });
+  const question = useSheetLeave(data, (to) => { went(to); navigate(to); }, held);
   return <><a href="/exams">К тестам</a>{question ? <LeaveSheet {...question} /> : null}</>;
 }
-async function open({ copies = true } = {}) {
+async function open({ copies = true, held = null as HeldText | null } = {}) {
   const { server, meta } = onServer(EXAMPLES.chemistry5());
   const { data } = await openSheet({ server, meta, copies: copies ? sheetCopies('user', TEST_ID) : null });
   const went = vi.fn();
-  render(<MemoryRouter initialEntries={['/exams/c/1/studio']}><Page data={data} went={went} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/exams/c/1/studio']}><Page data={data} went={went} held={held} /></MemoryRouter>);
   await rest();
   const title = (words: string) => act(() => data.setHead({ title: words }, 'title'));
   const leave = async () => { fireEvent.click(screen.getByText('К тестам')); await rest(); };
@@ -88,7 +90,7 @@ describe('leaving the constructor', () => {
     expect(dialog()).toBeNull();
     await rest(1100);
     expect(dialog()).toContain('Сохраняем тест');
-    expect(screen.queryByRole('button', { name: 'Сохранить и выйти' })).toBeNull();
+    expect(screen.queryByRole('button', named('Сохранить и выйти'))).toBeNull();
     await rest(6000);
     expect([dialog(), went.mock.calls.length]).toEqual([null, 1]);
   });
@@ -105,5 +107,27 @@ describe('leaving the constructor', () => {
     await rest();
     press('Остаться');
     expect(await gone).toBe(false);
+  });
+  it('asks about a text that is not on the sheet yet: it is put there, or left behind on purpose', async () => {
+    const drop = vi.fn();
+    const apply = vi.fn(async () => true);
+    const { went, leave, server, title } = await open({ held: { apply, drop } });
+    expect(holdsTab()).toBe(true);
+    await leave();
+    expect(dialog()?.replace(/\u00a0/g, ' ')).toContain('Текст не применён');
+    press('Остаться');
+    expect([dialog(), went.mock.calls.length]).toEqual([null, 0]);
+    apply.mockResolvedValueOnce(false);
+    await leave();
+    press('Применить и выйти');
+    await rest();
+    // The text could not be put: its own page says why.
+    expect([dialog(), went.mock.calls.length]).toEqual([null, 0]);
+    title('Кислоты');
+    await leave();
+    press('Применить и выйти');
+    await rest();
+    expect([dialog(), went.mock.calls.length, server.stored?.doc.title]).toEqual([null, 1, 'Кислоты']);
+    expect(apply).toHaveBeenCalledTimes(2);
   });
 });

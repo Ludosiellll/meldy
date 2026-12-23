@@ -99,6 +99,26 @@ describe('where the lines went', () => {
   });
 });
 
+describe('a line that is only a picture (server.md §2)', () => {
+  const none = [null, null, null];
+  it('is known by the picture, and by its words before it', () => {
+    expect(linesMap(none, none, ['a', 'b', 'c'], ['c', 'b', 'a'])).toEqual([2, 1, 0]);
+    expect(linesMap(none, [null, null], ['a', 'b', 'c'], ['b', 'c'])).toEqual([null, 0, 1]);
+    expect(linesMap(['см', 'см', 'см'], ['см', 'см', 'см'], ['a', 'b', 'c'], ['c', 'b', 'a'])).toEqual([2, 1, 0]);
+    expect(linesMap(['вход', 'выход'], ['вход', 'выход'], ['a', 'b'], ['b', 'a'])).toEqual([0, 1]);
+    expect(linesMap([null, null, 'х'], ['х', null, 'у'], ['a', 'b', null], [null, 'a', 'b'])).toEqual([1, 2, 0]);
+    expect(linesMap([null, null], [null, null], ['a', 'b'], ['b', 'd'])).toEqual([1, 0]);
+  });
+  it('takes its answer with it: pictures in another order are «moved», one taken away is «removed»', () => {
+    const picture = (path: string) => ({ text: '', pictures: [path] });
+    const maps = { ...single, options: ['a', 'b', 'c'].map(picture), correct: [0] };
+    expect(says(maps, { ...maps, options: ['b', 'a', 'c'].map(picture) }, WRITING)).toBe('closed moved');
+    expect(says(maps, { ...maps, options: ['b', 'a', 'c'].map(picture) }, ANSWERED)).toBe('ask key');
+    expect(says(maps, { ...maps, options: ['a', 'b'].map(picture) }, ANSWERED, (at) => (at === 2 ? 3 : 0))).toBe('closed removed');
+    expect(says(maps, { ...maps, options: ['a', 'b', 'd'].map(picture) }, ANSWERED)).toBe('saved');
+  });
+});
+
 describe('«Вернуть прежний ответ»', () => {
   it('puts back the answer and keeps the words written since', () => {
     const now = typed({ ...single, correct: [2], stem: 'Где слитно?' }, 'opt:0', 'узнал');

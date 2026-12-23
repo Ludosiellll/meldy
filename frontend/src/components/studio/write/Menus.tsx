@@ -10,9 +10,6 @@ import { createActs, topOf } from './acts';
 import { pictureIcon } from './Picture';
 import { useRoom, type MenuAsk } from './room';
 
-/** Beside «Добавить вопрос после этого», as «Ctrl D» stands beside «Копия» (copySheet.ts foot.copyKeys). */
-const AFTER_KEYS = 'Ctrl Enter';
-
 const kinds = (act: (kind: QuestionType) => void, now?: QuestionType): MenuItem[] =>
   KIND_ORDER.map((kind) => ({ key: kind, words: KIND_WORDS[kind].name, note: KIND_WORDS[kind].does, icon: <QuestionIcon type={kind} />, ...(now ? { chosen: kind === now } : {}), act: () => act(kind) }));
 const parts = (act: (type: Exclude<DocBlockType, 'question' | 'cover'>) => void): MenuItem[] =>
@@ -98,7 +95,7 @@ function QuestionMenu({ id, anchor, onClose }: { id: string; anchor: HTMLElement
     item('code', foot.code, () => data.edit(id, (now) => ({ ...now, code: !now.code })), { note: foot.codeNote, on: draft.code }),
   ];
   const moves: MenuItem[] = [
-    item('after', foot.addAfter, () => acts.next(id, true), size.phone ? { icon: uiIcon('plus') } : { keys: AFTER_KEYS }),
+    item('after', foot.addAfter, () => acts.next(id, true), size.phone ? { icon: uiIcon('plus') } : { keys: foot.afterKeys }),
     ...(!size.phone ? [] : [
       item('up', foot.up, () => acts.step(id, -1), { icon: uiIcon('up'), off: at === top }),
       item('down', foot.down, () => acts.step(id, 1), { icon: uiIcon('down'), off: at === last }),
@@ -118,11 +115,6 @@ export function Menus({ hear }: { hear: (open: (ask: MenuAsk) => void) => void }
   useEffect(() => {
     if (!anchor) return undefined;
     anchor.setAttribute('aria-expanded', 'true');
-    // The menu is drawn unseen until it is measured, and what is unseen takes no focus: it gets it right after.
-    queueMicrotask(() => {
-      const menu = document.querySelector('[role="menu"]');
-      if (menu && !menu.contains(document.activeElement)) (menu.querySelector<HTMLElement>('[aria-checked="true"][role="menuitemradio"]') ?? menu.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)'))?.focus({ preventScroll: true });
-    });
     return () => anchor.removeAttribute('aria-expanded');
   }, [anchor]);
   if (!ask) return null;

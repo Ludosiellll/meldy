@@ -17,14 +17,12 @@ import type { ItemInput } from '../../../types/container';
 import { errorText } from '../../containers/copyImport';
 import { inputOf } from '../../containers/keys/editorModel';
 import { numbered } from '../../test/buildModel';
-import { RULE } from '../copySheet';
+import { RULE, sheetWords } from '../copySheet';
 import { STUDIO } from '../copyStudio';
 import { meet, meetRow } from './opening';
 import { refreshPeople } from './people';
 import { originOf, storedText, withOrigin, type Core } from './sheetCore';
 
-/** Too many unfinished questions for their place on the server. */
-const DRAFTS_FULL = 'Слишком много недописанных вопросов. Допишите часть из них или удалите лишние.';
 const codeOf = (error: unknown): string => String((error as { code?: unknown } | null)?.code ?? '');
 /** The server said no to these very words: they are not sent again until they are others. */
 const isRefusal = (error: unknown) => ['22023', 'P0002', 'MC007'].includes(codeOf(error));
@@ -319,7 +317,7 @@ export function createOutbox(core: Core): Outbox {
     const stamp = JSON.stringify(work.doc) + drafts;
     if (refused.get('page')?.stamp === stamp) return null;
     if (draftsGo && jsonbTextBytes(work.drafts) > DRAFTS_STOP_BYTES) {
-      refuse('page', stamp, DRAFTS_FULL);
+      refuse('page', stamp, sheetWords(core.meta.exam).full.drafts);
       return null;
     }
     const view = core.state.doc;

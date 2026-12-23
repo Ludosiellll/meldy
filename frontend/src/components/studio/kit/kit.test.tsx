@@ -49,6 +49,17 @@ describe('the menu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('takes the focus once it is seen: what is hidden cannot hold it', () => {
+    const unseen: string[] = [];
+    const onFocus = (event: FocusEvent) => unseen.push((event.target as HTMLElement).closest<HTMLElement>('[role="menu"]')?.style.visibility ?? '');
+    render(<Opened parts={[[item('Копия')]]} />);
+    document.addEventListener('focusin', onFocus);
+    fireEvent.click(screen.getByRole('button', { name: 'Ещё' }));
+    document.removeEventListener('focusin', onFocus);
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Копия' }));
+    expect(unseen).not.toContain('hidden');
+  });
+
   it('starts at the kind the question is of', () => {
     render(<Opened parts={[[item('Один ответ', { chosen: false }), item('Число', { chosen: true })]]} phone />);
     fireEvent.click(screen.getByRole('button', { name: 'Ещё' }));

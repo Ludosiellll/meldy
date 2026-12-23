@@ -43,7 +43,12 @@ export function createReading(core: Core, acts: Changing): Pick<SheetData, 'seen
     if (last?.doc === doc && last.questions === questions) return last;
     const asked = doc.blocks.filter((block): block is QuestionBlock => block.type === 'question');
     const named = { ...doc, title: doc.title.trim() ? doc.title : DEFAULT_TITLE };
-    const whole = new Map(asked.flatMap((block) => { const row = core.rows.get(block.id); return row && !lackOf(row.draft) ? [[block.id, row.draft] as const] : []; }));
+    // A question met before stands in the words of its row; one just finished is on its way there.
+    const whole = new Map(asked.flatMap((block) => {
+      const row = core.rows.get(block.id);
+      const { draft, lack } = questions.get(block.id)!;
+      return row ? (lackOf(row.draft) ? [] : [[block.id, row.draft] as const]) : lack ? [] : [[block.id, draft] as const];
+    }));
     last = {
       doc, questions,
       written: { doc: named, items: asked.map((block) => itemOf(block, numbers.get(block.id)!, questions.get(block.id)!.draft)) },

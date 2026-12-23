@@ -52,10 +52,12 @@ export function Menu({ anchor, title, parts, wide = false, phone, onClose }: Men
     const top = opensUp(button, menu.offsetHeight, height) ? button.top - menu.offsetHeight - 8 : button.bottom + 8;
     setAt({ left: Math.max(EDGE, Math.min(button.left, window.innerWidth - menu.offsetWidth - EDGE)), top: Math.max(EDGE, Math.min(top, height - menu.offsetHeight - EDGE)) });
   }, [anchor, phone]);
+  // Not before it has its place: what is still unseen takes no focus.
+  const drawn = phone || at !== null;
   useEffect(() => {
     const menu = box.current;
-    (menu?.querySelector<HTMLElement>('[aria-checked="true"][role="menuitemradio"]') ?? menu?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true });
-  }, []);
+    if (drawn) (menu?.querySelector<HTMLElement>('[aria-checked="true"][role="menuitemradio"]') ?? menu?.querySelector<HTMLElement>(ITEMS))?.focus({ preventScroll: true });
+  }, [drawn]);
 
   const close = (back: boolean) => {
     onClose();

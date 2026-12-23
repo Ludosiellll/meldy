@@ -118,6 +118,7 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
     const doc = patch.doc ?? state.doc;
     const ids = new Set(changed);
     let { questions, numbers } = state;
+    if (doc !== state.doc) pages = null;
     if (doc.blocks !== state.doc.blocks) numbers = numbersIn(doc);
     if (ids.size || doc.blocks !== state.doc.blocks) {
       questions = new Map(doc.blocks.flatMap((block) => {
@@ -140,6 +141,7 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
   // — the history —
   function record(key: string | null = null) {
     const at = Date.now();
+    if (state.toast?.back) state = { ...state, toast: null };
     if (key !== null && key === step.key && at - step.at < STEP_PAUSE) { step.at = at; return; }
     past.push({ doc: state.doc, drafts: new Map(drafts) });
     future.length = 0;
@@ -271,9 +273,10 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
     if (pages) return pages;
     const asked = state.doc.blocks.filter((entry) => entry.type === 'question');
     const doc = { ...state.doc, title: state.doc.title || DEFAULT_TITLE };
+    const whole = (id: string) => rows.get(id) ?? (lackOf(drafts.get(id)!) ? undefined : drafts.get(id));
     pages = {
       written: { doc, items: asked.map((entry) => itemOf(entry.id, drafts.get(entry.id)!, entry.points)) },
-      seen: { doc: { ...doc, blocks: doc.blocks.filter((entry) => entry.type !== 'question' || rows.has(entry.id)) }, items: asked.flatMap((entry) => { const row = rows.get(entry.id); return row ? [itemOf(entry.id, row, entry.points)] : []; }) },
+      seen: { doc: { ...doc, blocks: doc.blocks.filter((entry) => entry.type !== 'question' || whole(entry.id)) }, items: asked.flatMap((entry) => { const draft = whole(entry.id); return draft ? [itemOf(entry.id, draft, entry.points)] : []; }) },
     };
     return pages;
   }

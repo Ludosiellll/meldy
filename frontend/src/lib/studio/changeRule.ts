@@ -15,18 +15,26 @@ import { cleanDraft, sharedOf, sheetKind, wordsOf } from './sheetModel';
 export type LinesMap = Array<number | null>;
 
 /**
- * Where each old line went. Lines are known by their words, in their own place before any other, exactly before without
- * case and spaces; as many unknown on both sides are the same lines corrected. Null: it cannot be told.
+ * Where each old line went. A line is known by its words and its picture together, then by its words, then by them
+ * without case and spaces, then by its picture alone; each time in its own place before any other. As many unknown on
+ * both sides are the same lines corrected. Null: it cannot be told. Words are null where a picture has none of its own.
  */
-export function linesMap(was: readonly string[], now: readonly string[]): LinesMap | null {
+export function linesMap(was: ReadonlyArray<string | null>, now: ReadonlyArray<string | null>, wasPictures: ReadonlyArray<string | null> = [], nowPictures: ReadonlyArray<string | null> = []): LinesMap | null {
   const map: LinesMap = was.map(() => null);
   const free = new Set(now.keys());
-  const norm = [was, now].map((list) => list.map(shortNorm));
-  for (const [a, b] of [[was, now], norm] as Array<[readonly string[], readonly string[]]>) {
+  const picture = (list: ReadonlyArray<string | null>, at: number) => list[at] ?? null;
+  const [wasNorm, nowNorm] = [was, now].map((list) => list.map((line) => line && shortNorm(line)));
+  const alike: Array<(i: number, j: number) => boolean> = [
+    (i, j) => was[i] === now[j] && picture(wasPictures, i) === picture(nowPictures, j),
+    (i, j) => was[i] !== null && was[i] === now[j],
+    (i, j) => was[i] !== null && wasNorm[i] === nowNorm[j],
+    (i, j) => picture(wasPictures, i) !== null && picture(wasPictures, i) === picture(nowPictures, j),
+  ];
+  for (const sameLine of alike) {
     for (const anywhere of [false, true]) {
-      a.forEach((line, i) => {
+      was.forEach((_, i) => {
         if (map[i] !== null) return;
-        const j = [...free].find((at) => b[at] === line && (anywhere || at === i));
+        const j = [...free].find((at) => (anywhere || at === i) && sameLine(i, at));
         if (j === undefined) return;
         map[i] = j;
         free.delete(j);
@@ -39,6 +47,13 @@ export function linesMap(was: readonly string[], now: readonly string[]): LinesM
     lost.forEach((i, k) => { map[i] = left[k]; });
   } else if (lost.length && free.size) return null;
   return map;
+}
+/** «Рисунок Б» is written by the page from the place of a picture: it stays there when the picture moves. */
+const PLACE_WORDS = /^Рисунок [А-Я0-9]{1,2}$/;
+/** The options of a question for linesMap: their own words, and their pictures. */
+function linesOf(draft: SheetDraft): [words: Array<string | null>, pictures: Array<string | null>] {
+  const pictures = draft.options.map((option) => (option.pictures.length ? JSON.stringify(option.pictures) : null));
+  return [optionTexts(draft).map((text, at) => (pictures[at] && PLACE_WORDS.test(text) ? null : text)), pictures];
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -77,7 +92,8 @@ export function changeOf(was: SheetDraft, now: SheetDraft): Change {
   if (rowKind(was) !== rowKind(now)) return { shape: 'kind', score: null, resets: true, left: null, right: null };
   const choice = ['single', 'multiple', 'truefalse'].includes(kind);
   const lined = choice || kind === 'order' || kind === 'match';
-  const left = lined ? linesMap(optionTexts(was), optionTexts(now)) : [];
+  const [[wasWords, wasPictures], [nowWords, nowPictures]] = [linesOf(was), linesOf(now)];
+  const left = lined ? linesMap(wasWords, nowWords, wasPictures, nowPictures) : [];
   const right = kind === 'match' ? linesMap(rightItems(was), rightItems(now)) : [];
   const resets = !same(keyStamp(was), keyStamp(now));
   const sizes = (draft: SheetDraft) => [choice || !lined ? 0 : draft.options.length, kind === 'match' ? rightItems(draft).length : kind === 'cloze' ? (draft.gaps ?? []).length : 0];

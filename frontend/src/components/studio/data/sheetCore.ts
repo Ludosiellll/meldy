@@ -221,7 +221,11 @@ export function createCore({ meta, server, copies, saved, doc: first, drafts: wo
 
   // — writing —
   const snapshot = (): Snapshot => ({ doc: state.doc, drafts: new Map(drafts) });
-  const record = (key: string | null = null) => steps.record(snapshot, Date.now(), key);
+  function record(key: string | null = null): void {
+    steps.record(snapshot, Date.now(), key);
+    // «Вернуть» of the line at the bottom takes the last step back: after a new one it would take back the wrong thing.
+    if (state.toast?.back) state = { ...state, toast: null };
+  }
   /** A question's words here became others. Nothing is sent by this alone. */
   function setDraft(id: string, next: SheetDraft): void {
     const was = drafts.get(id);

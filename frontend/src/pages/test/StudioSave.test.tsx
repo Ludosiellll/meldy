@@ -8,8 +8,8 @@ import type { DocBlock, TestDoc } from '../../types/testDoc';
  * Saving in the studio and leaving it (owner, 04.11: «Почему нет кнопки сохранить изменения? Если выйти по стрелке
  * слева сверху, ничего не меняется»): the top bar's «Сохранить» and its status, the editor pressed by the page, Ctrl+S,
  * the question before leaving (the back arrow, the app's links, the browser's «Назад», closing the tab, «Отправить по
- * ссылке», another view), «Список» the same, and the line about where the changes go. StudioPage with its data mocked as
- * in StudioPage.test.tsx.
+ * ссылке», another view), «Список» the same, and the line about where the changes go. The old view with its data mocked as
+ * in OldStudio.test.tsx.
  */
 const api = vi.hoisted(() => ({
   addItems: vi.fn(),
@@ -54,7 +54,7 @@ vi.mock('../../api/quizzes', async (importOriginal) => ({
 }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: null, loading: false }) }));
 
-import StudioPage, { whereKind } from './StudioPage';
+import OldStudio, { whereKind } from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { EDITOR, nb } from '../../components/containers/copyImport';
@@ -98,7 +98,7 @@ function routes() {
         <Link to="/library">Лекции</Link>
       </nav>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
         <Route path="/exams/c/:id/quizzes/new" element={<p>Настройка контрольной</p>} />
         <Route path="/exams/c/:id" element={<p>Экзамен</p>} />
         <Route path="/library" element={<p>Лекции страница</p>} />
@@ -557,7 +557,7 @@ describe('«Текст» not applied is the page\'s too (review of 04.11)', () =
     await waitFor(() => expect(within(ask() as HTMLElement).getByRole('alert')).toHaveTextContent(STUDIO.leaveFailedText));
     expect(screen.queryByText('Экзамен')).toBeNull();
     fireEvent.click(within(ask() as HTMLElement).getByRole('button', { name: STUDIO.leaveStay }));
-    expect(document.querySelector('.st-text-problems')).toHaveTextContent(/Строка \d+: новую картинку добавьте на холсте/);
+    expect(document.querySelector('.st-text-problems')).toHaveTextContent(/Строка \d+: новую картинку отсюда не добавить/);
     expect(status()).toContain(STUDIO.textUnapplied);
   });
 

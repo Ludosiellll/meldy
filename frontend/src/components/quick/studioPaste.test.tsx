@@ -55,6 +55,13 @@ describe('studioMarkup and replaceParagraphs', () => {
     expect(made.markup.split('\n\n')[0]).toBe('\\# не заголовок');
   });
 
+  it('where unfinished questions are kept, the words of a question alone are one too', () => {
+    const { markup } = studioMarkup(bankResult([bankItem({ text: 'Столица Италии?' })]), true);
+    expect(markup).toBe('Столица Италии?\n=');
+    const read = fromText(markup, emptyDoc('Т'), [], { unfinished: true });
+    expect(read).toMatchObject({ problems: [], adds: [{ kind: 'short', stem: 'Столица Италии?' }] });
+  });
+
   it('the pasted paragraphs give way to the questions where the first of them stood', () => {
     const text = `# Тест\n\n${WORD}\n\nУдачи!\n`;
     const paragraphs = WORD.split('\n\n');

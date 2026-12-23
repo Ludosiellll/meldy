@@ -151,7 +151,8 @@ describe('the words of the screens', () => {
     expect(plain(T.text.removes([3, 5], 1))).toBe('Удалятся 2 вопроса: 3, 5. На них ответил 1 ученик, этот ответ пропадёт, баллы пересчитаются.');
     expect(plain(T.text.removes([3], 0))).toBe('Удалится 1 вопрос: 3.');
     expect(plain(T.text.asks([1]))).toBe('Новый верный ответ в вопросе 1 подтвердите на листе.');
-    expect(plain(T.text.oddNote('Конец работы'))).toBe('Не похоже на вопрос: «Конец работы». Этого в тесте не будет.');
+    expect(plain(T.text.oddNote('Конец работы'))).toBe('Не похоже на вопрос: «Конец работы». Останется на листе обычным текстом.');
+    expect(plain(T.text.oddNote('Конец работы', 2))).toContain('«Конец работы» и ещё 2 строки.');
   });
   it('are those of an exam in an exam', () => {
     expect([E.bar.name, E.bar.untitled, E.bar.back, E.bar.send, E.look.parts.page, E.look.parts.after, E.text.title, E.check.title].map(plain))

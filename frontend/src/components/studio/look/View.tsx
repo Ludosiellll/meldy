@@ -11,9 +11,6 @@ import { livePage, stepOf } from './lookModel';
 import { PupilPage, PupilResult } from './PupilPage';
 import './look.css';
 
-/** Asked for in copySheet.ts (view): a test without a finished question has nothing to show. */
-const NOTHING = 'Здесь пока нет ни одного готового вопроса.';
-
 /**
  * «Посмотреть» (konstr/DESIGN.md §3): the test as its pupil has it now, over the whole screen, opened on the question
  * the author was at. It can be gone through to the end: the answers stay on this screen and nothing is sent. An
@@ -62,7 +59,7 @@ export default function View({ data, at, onClose }: ViewProps) {
       <div className="kl-stage" data-device={phone ? undefined : device}>
         <div className="kl-frame" data-device={device}>
           <div className="kl-scroll">
-            {live.items.size === 0 ? <p className="kl-nothing">{NOTHING}</p> : !drawn ? null : result ? (
+            {live.items.size === 0 ? <p className="kl-nothing">{words.view.nothing}</p> : !drawn ? null : result ? (
               <PupilResult live={live} dark={dark} result={result} onAgain={() => { setResult(null); setStart((was) => ({ round: was.round + 1, step: 0, at: null })); }} />
             ) : (
               <PupilPage key={start.round} live={live} dark={dark} from={start.step} at={start.at} calm={start.round === 0} onFinish={setResult} />

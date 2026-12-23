@@ -85,6 +85,15 @@ describe('writing', () => {
     expect(sheet.seen().items[0].stem).toBe('Какая кислота содержится в желудочном соке?');
     expect(sheet.written().items[0].stem).toBe('');
   });
+  it('gives the readers a page with its new look, and the same one while nothing changed', () => {
+    const sheet = open('chemistry5');
+    const was = sheet.seen();
+    expect(sheet.seen()).toBe(was);
+    sheet.change((doc) => ({ ...doc, theme: { ...doc.theme, accent: 'green' } }));
+    expect(sheet.seen().doc.theme.accent).toBe('green');
+    expect(sheet.written().doc.theme.accent).toBe('green');
+    expect(sheet.seen().items[0]).toBe(was.items[0]);
+  });
   it('drops the empty lines of a question that is left', () => {
     const sheet = open('empty');
     const id = sheet.addQuestion('single', 0)!;

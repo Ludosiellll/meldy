@@ -9,9 +9,8 @@ import { newImportId } from '../../containers/import/importModel';
 import { quickInputs, quickQuestions } from '../../quick/quickModel';
 import { sheetWords } from '../copySheet';
 
-/** Throws when there is no network: the text stays where it was written. */
-export async function readPaste(text: string, parse: (text: string) => Promise<BankParseResult> = parsePaste): Promise<PasteRead> {
-  const result = await parse(text);
+/** What the server read in a text or a file, as questions of a sheet. */
+export function pasteOf(result: BankParseResult): PasteRead {
   const list = quickQuestions(result);
   const importId = newImportId();
   const made = list.flatMap((question, at) => {
@@ -23,6 +22,8 @@ export async function readPaste(text: string, parse: (text: string) => Promise<B
   });
   return { made, bare: made.filter((input) => !input.correct.length && !input.answers?.length).length, skipped: result.skipped };
 }
+/** Throws when there is no network: the text stays where it was written. */
+export const readPaste = async (text: string, parse: (text: string) => Promise<BankParseResult> = parsePaste): Promise<PasteRead> => pasteOf(await parse(text));
 
 /** The questions on the sheet, the words about them, and the person at the first one that needs an answer. */
 export function putPasted(data: SheetData, place: Place, read: PasteRead, index = data.get().doc.blocks.length, instead: string | null = null): boolean {
