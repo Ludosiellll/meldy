@@ -552,10 +552,10 @@ export type RoundPick = 'mix' | 'stand' | 'chase' | 'track' | 'snow';
 /** The choices in the order the setup lists them. */
 export const ROUND_PICKS: readonly RoundPick[] = ['mix', 'stand', 'chase', 'track', 'snow'];
 /**
- * Whether the setup offers «Какая». Off until the migration is live: before it `live_create` ignores the key, so a
+ * Whether the setup offers «Какая». On only with the migration live: before it `live_create` ignores the key, so a
  * teacher's pick would be lost without a word.
  */
-export const ROUND_KIND_PICK: boolean = false;
+export const ROUND_KIND_PICK: boolean = true;
 
 /** A pick from the address or a game's settings; anything unknown, or nothing, is 'mix'. */
 export function roundPickOf(value: unknown): RoundPick {
