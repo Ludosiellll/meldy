@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
@@ -17,7 +18,7 @@ import {
   type Modifier,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { DRAFT_WORDS, isDraftQuestion } from '../../lib/studio/checker';
+import { isDraftQuestion } from '../../lib/studio/checker';
 import { insertBlock, newBlock, removeBlock } from '../../lib/studio/doc';
 import { pageOfIndex, pageQuestions, pageRanges, pageTitle, type PageRange } from '../../lib/studio/pages';
 import { typingKey } from '../../lib/studio/history';
@@ -259,9 +260,10 @@ const CanvasFrame = memo(function CanvasFrame({ block, index, count, number, ite
     node.current.el = el;
     node.current.drag?.(el);
   }, []);
-  const yesRef = useRef<HTMLButtonElement>(null);
+  // The question «Удалить?» opens on the answer that keeps the block: the next key pressed deletes nothing.
+  const noRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (confirm !== null) yesRef.current?.focus();
+    if (confirm !== null) noRef.current?.focus();
   }, [confirm]);
   const name = block.type === 'question' ? STUDIO.questionNo(number) : STUDIO.types[block.type];
   const hint = selected ? hintOf(block, layout, item, phone) : null;
@@ -296,13 +298,24 @@ const CanvasFrame = memo(function CanvasFrame({ block, index, count, number, ite
       <BlockBar id={id} type={block.type} node={node} name={name} index={index} count={count} acts={selected || hovered} selected={selected} />
       {children}
       {confirm !== null ? (
-        <div className="st-confirm" role="alertdialog" aria-label={STUDIO.removeQuestion(confirm)} onClick={(event) => event.stopPropagation()}>
+        <div
+          className="st-confirm"
+          role="alertdialog"
+          aria-label={STUDIO.removeQuestion(confirm)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            a.confirm(id, false);
+          }}
+        >
           <p>{STUDIO.removeQuestion(confirm)}</p>
           <p className="st-confirm-acts">
-            <button ref={yesRef} type="button" className="st-confirm-yes" onClick={() => a.confirm(id, true)}>
+            <button type="button" className="st-confirm-yes" onClick={() => a.confirm(id, true)}>
               {STUDIO.removeYes}
             </button>
-            <button type="button" className="sf-link" data-muted="" onClick={() => a.confirm(id, false)}>
+            <button ref={noRef} type="button" className="sf-link" data-muted="" onClick={() => a.confirm(id, false)}>
               {STUDIO.removeNo}
             </button>
           </p>
@@ -957,9 +970,11 @@ export default function Workspace({
       if (replace) studio.change((current) => removeBlock(current, replace));
       onSelect(block.id);
       onPanel('block');
-      focusBlock(block.id);
       revealNew(block.id);
       if (phone) onSideOpen(true);
+      // The question is typed next; a touch screen is not given a keyboard it did not ask for.
+      if (canHover()) store.set({ write: block.id });
+      else focusBlock(block.id);
       return;
     }
     let block: DocBlock | null;
@@ -1022,17 +1037,20 @@ export default function Workspace({
   const startEditing = (block: DocBlock) => {
     const field = MAIN_FIELD[block.type];
     if (field) setEditingKey(`${block.id}:${field}`);
-    else if (block.type === 'question') {
+    else if (block.type === 'question') writeQuestion(block.id);
+  };
+  /**
+   * The cursor in the question's text, before this key's own work is done: the letter pressed lands there. Only for the
+   * chosen question — with another one's changes not saved yet its settings still stand there.
+   */
+  const writeQuestion = (id: string) => {
+    if (selectedNow() !== id) return;
+    store.set({ write: id });
+    if (store.get().write === null) return;
+    flushSync(() => {
       onPanel('block');
       if (phone) onSideOpen(true);
-      window.setTimeout(() => {
-        const stem = document.querySelector<HTMLTextAreaElement | HTMLInputElement>('.st-side .qe-stem, .st-sheet .qe-stem');
-        if (!stem) return;
-        stem.focus();
-        // The palette's words of a new question are taken whole, as a new block's: typing replaces them.
-        if (stem.value === DRAFT_WORDS.stem || stem.value === DRAFT_WORDS.statement) stem.setSelectionRange?.(0, stem.value.length);
-      }, 0);
-    }
+    });
   };
 
   const onKey = (blockId: string, event: KeyboardEvent<HTMLDivElement>) => {
@@ -1047,6 +1065,9 @@ export default function Workspace({
     } else if (mod && !event.altKey && (event.key.toLowerCase() === 'd' || event.key.toLowerCase() === 'в')) {
       event.preventDefault();
       void copy(block.id);
+    } else if (block.type === 'question' && !mod && (event.key === ' ' || event.key === 'Backspace')) {
+      // Keys of somebody typing: they neither turn the page nor ask to delete the question.
+      event.preventDefault();
     } else if (!mod && !event.altKey && (event.key === 'Delete' || event.key === 'Backspace')) {
       event.preventDefault();
       askRemove(block);
@@ -1062,7 +1083,7 @@ export default function Workspace({
     } else if (event.key === 'Escape' && store.get().confirm) {
       event.preventDefault();
       setConfirm(null);
-    }
+    } else if (block.type === 'question' && !mod && !event.altKey && event.key.length === 1) writeQuestion(block.id);
   };
 
   // ─────────────────────────── dragging ───────────────────────────

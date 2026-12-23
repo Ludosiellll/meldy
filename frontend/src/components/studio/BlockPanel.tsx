@@ -1,6 +1,7 @@
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { typingKey } from '../../lib/studio/history';
 import { POINTS_MAX, replaceBlock } from '../../lib/studio/doc';
+import { DRAFT_WORDS } from '../../lib/studio/checker';
 import { cleanVideoUrl } from '../../lib/studio/video';
 import { DOC_TITLE_MAX, type DocBlock, type DocLayout } from '../../types/testDoc';
 import QuestionEditor, { type EditorHandle } from '../containers/keys/QuestionEditor';
@@ -8,6 +9,7 @@ import { draftChanged, draftOf, patchOf, type Draft } from '../containers/keys/e
 import { errorText, KEYS } from '../containers/copyImport';
 import { typeOf } from '../test/buildModel';
 import { BUILD } from '../test/copyTest';
+import type { CanvasStore } from './canvasStore';
 import Choice from './Choice';
 import { STUDIO } from './copyStudio';
 import { BlockIcon, QuestionIcon } from './icons';
@@ -192,8 +194,21 @@ function VideoLinkField({ value, onChange }: { value: string; onChange: (url: st
   );
 }
 
+/** The cursor in the question's text: after its words, or over the palette's words of a new question (typing replaces them). */
+function writeStem(panel: HTMLElement | null) {
+  const stem = panel?.querySelector<HTMLTextAreaElement>('.qe-stem');
+  if (!stem) return;
+  // A text with gaps starts with «Новый вопрос ___»: its gap stays.
+  const words = stem.value.replace(/ ___$/, '');
+  const sample = words === DRAFT_WORDS.stem || words === DRAFT_WORDS.statement;
+  stem.focus();
+  stem.setSelectionRange(sample ? 0 : stem.value.length, sample ? words.length : stem.value.length);
+}
+
 interface QuestionPanelProps {
   studio: Studio;
+  /** The canvas's facts: whether this question's text is to take the cursor. */
+  canvas: CanvasStore;
   block: DocBlock & { type: 'question' };
   number: number;
   containerId: string;
@@ -205,7 +220,7 @@ interface QuestionPanelProps {
   savedLine: (itemId: string, revChanged: boolean) => string;
 }
 
-function QuestionPanel({ studio, block, number, containerId, group, onDirty, unsaved, onDiscard, onSaved, savedLine }: QuestionPanelProps) {
+function QuestionPanel({ studio, canvas, block, number, containerId, group, onDirty, unsaved, onDiscard, onSaved, savedLine }: QuestionPanelProps) {
   const item = studio.rows.get(block.item_id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,6 +228,20 @@ function QuestionPanel({ studio, block, number, containerId, group, onDirty, uns
   const [round, setRound] = useState(0);
   const [dirty, setDirty] = useState(false);
   const handle = useRef<EditorHandle>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Asked to take the cursor (canvasStore `write`): at once when the settings show this question already, as they are
+  // drawn when they open for it — before the browser puts in the letter just pressed.
+  const present = Boolean(item);
+  useLayoutEffect(() => {
+    if (!present) return undefined;
+    const take = () => {
+      if (canvas.get().write !== block.id) return;
+      canvas.set({ write: null });
+      writeStem(boxRef.current);
+    };
+    take();
+    return canvas.subscribe(take);
+  }, [canvas, block.id, present]);
   // The page's «Сохранить», Ctrl+S and «Сохранить и выйти» reach this editor while it holds changes.
   useUnsaved('canvas', dirty && Boolean(item), 'question', number, busy, () => handle.current?.save() ?? Promise.resolve(true));
   // The draft outlives this panel while it differs from the question: the settings move between the right column and
@@ -259,7 +288,7 @@ function QuestionPanel({ studio, block, number, containerId, group, onDirty, uns
   };
   const set = (patch: Partial<typeof block>, field: string) => studio.change((current) => replaceBlock(current, { ...block, ...patch }), typingKey(block.id, field));
   return (
-    <div className="st-panel-body st-question">
+    <div className="st-panel-body st-question" ref={boxRef}>
       <div className="st-q-extra">
         <PointsField value={block.points} onChange={(points) => set({ points }, 'points')} />
         <label className="st-switch">
@@ -312,6 +341,7 @@ function QuestionPanel({ studio, block, number, containerId, group, onDirty, uns
 export interface BlockPanelProps {
   studio: Studio;
   selected: string | null;
+  store: CanvasStore;
   containerId: string;
   group: boolean;
   api: SideApi;
@@ -323,7 +353,7 @@ export interface BlockPanelProps {
   savedLine: (itemId: string, revChanged: boolean) => string;
 }
 
-export default function BlockPanel({ studio, selected, containerId, group, api, numbers, onDirty, unsaved, onDiscard, onSaved, savedLine }: BlockPanelProps) {
+export default function BlockPanel({ studio, selected, store, containerId, group, api, numbers, onDirty, unsaved, onDiscard, onSaved, savedLine }: BlockPanelProps) {
   const { doc } = studio;
   const at = selected ? doc.blocks.findIndex((block) => block.id === selected) : -1;
   const block = at >= 0 ? doc.blocks[at] : null;
@@ -349,6 +379,7 @@ export default function BlockPanel({ studio, selected, containerId, group, api, 
         <QuestionPanel
           key={block.id}
           studio={studio}
+          canvas={store}
           block={block}
           number={numbers.get(block.id) ?? 0}
           containerId={containerId}

@@ -19,7 +19,7 @@ import { useLeaveGuard, type LeaveStep } from '../../components/studio/leave';
 import { setLeaveCheck } from '../../lib/leaveCheck';
 import LeavePrompt from '../../components/studio/LeavePrompt';
 import ListView from '../../components/studio/ListView';
-import { bottomBarShown, hasBottomBar, sendWords, useTyping } from '../../components/studio/phone';
+import { bottomBarShown, canHover, hasBottomBar, sendWords, useTyping } from '../../components/studio/phone';
 import Preview from '../../components/studio/Preview';
 import Side from '../../components/studio/Side';
 import TextView from '../../components/studio/TextView';
@@ -315,7 +315,8 @@ export default function StudioPage() {
   // ───────────────────────────── holding the editor's changes inside «Холст» ─────────────────────────────
 
   /** A step inside «Холст» waits while the panel's question editor holds changes; true when it was held. */
-  const setSelected = (id: string | null) => store.set({ selected: id });
+  /** The block chosen; a cursor asked for in another question's text is not waited for any more. */
+  const setSelected = (id: string | null) => store.set((state) => ({ selected: id, write: state.write === id ? id : null }));
   const hold = (step: HeldStep): boolean => {
     const selected = store.get().selected;
     const current = selected ? studio.doc.blocks.find((block) => block.id === selected) : null;
@@ -684,6 +685,7 @@ export default function StudioPage() {
           setSelected(block.id);
           setPanel('block');
           if (narrow) setSideOpen(true);
+          if (canHover()) store.set({ write: block.id });
         })
       }
     />

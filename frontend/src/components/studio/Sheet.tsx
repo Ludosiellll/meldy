@@ -1,22 +1,23 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { STUDIO } from './copyStudio';
 import { UiIcon } from './icons';
 
 /**
  * A sheet from the bottom of a phone's screen (the palette, the settings): the page stays behind it, dimmed; Escape,
- * the backdrop or «Закрыть» close it, and the focus comes back to where it was. `away`: out of sight while it stays
- * mounted (a block dragged by finger out of «Блоки» — the drop is not blind).
+ * the backdrop or «Закрыть» close it, and the focus comes back to where it was. A field inside that took the cursor as
+ * the sheet opened (a question's text) keeps it. `away`: out of sight while it stays mounted (a block dragged by finger
+ * out of «Блоки» — the drop is not blind).
  */
 export default function Sheet({ title, onClose, children, className, away = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; away?: boolean }) {
   const id = useId();
   const boxRef = useRef<HTMLDivElement>(null);
-  const back = useRef<HTMLElement | null>(null);
+  // Read before the fields inside are drawn: one of them may take the cursor at once.
+  const [back] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
-    back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    boxRef.current?.focus({ preventScroll: true });
-    return () => back.current?.focus?.({ preventScroll: true });
-  }, []);
+    if (!boxRef.current?.contains(document.activeElement)) boxRef.current?.focus({ preventScroll: true });
+    return () => back?.focus?.({ preventScroll: true });
+  }, [back]);
   return createPortal(
     <div className="st-sheet-wrap" data-away={away ? '' : undefined} onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <div

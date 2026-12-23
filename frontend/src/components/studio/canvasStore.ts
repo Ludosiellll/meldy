@@ -21,6 +21,11 @@ export interface CanvasState {
   confirm: { blockId: string; number: number } | null;
   /** The block the mouse is over (its bar shows, as on hover before): never set by a finger. */
   hovered: string | null;
+  /**
+   * A question whose text takes the cursor once its settings show it (BlockPanel): just added, opened with Enter, typed
+   * over. It waits with the choice itself when another question holds changes.
+   */
+  write: string | null;
 }
 
 export interface CanvasStore {
@@ -29,7 +34,7 @@ export interface CanvasStore {
   subscribe: (listener: () => void) => () => void;
 }
 
-export const CANVAS_START: CanvasState = { selected: null, editing: null, slot: null, fileSlot: null, confirm: null, hovered: null };
+export const CANVAS_START: CanvasState = { selected: null, editing: null, slot: null, fileSlot: null, confirm: null, hovered: null, write: null };
 
 export function createCanvasStore(initial: Partial<CanvasState> = {}): CanvasStore {
   let state: CanvasState = { ...CANVAS_START, ...initial };
