@@ -35,7 +35,8 @@ BEGIN
            OR (c.column_name = 'updated_at' AND c.data_type = 'timestamp with time zone' AND c.is_nullable = 'NO'
                AND c.column_default = 'now()'))) <> 4
      OR (SELECT pg_catalog.count(*) FROM information_schema.columns c
-          WHERE c.table_schema = 'public' AND c.table_name = 'test_docs') <> 4 THEN
+          -- drafts: 20261223120000_constructor_drafts.sql (constructor_drafts.sql checks that apply).
+          WHERE c.table_schema = 'public' AND c.table_name = 'test_docs' AND c.column_name <> 'drafts') <> 4 THEN
     RAISE EXCEPTION 'test_docs_columns';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k

@@ -38,6 +38,27 @@ exception
     end if;
 end;
 $fn$;
+-- An answer that does not fit its question: refused with the whole call (22023 and p_detail) before
+-- 20261223120000_constructor_drafts.sql; since then left out and named, and nothing of it saved.
+create or replace function pg_temp.unfit(p_sql text, p_what text, p_detail text)
+returns void language plpgsql as $fn$
+declare
+  r jsonb;
+  v_detail text;
+begin
+  execute p_sql into r;
+  if (r ->> 'saved')::int is distinct from 0 or jsonb_array_length(r -> 'skipped') is distinct from 1
+     or r -> 'skipped' -> 0 ->> 'why' is distinct from 'changed' then
+    raise exception 'FAILED: % — %', p_what, r;
+  end if;
+exception
+  when invalid_parameter_value then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    if v_detail is distinct from p_detail then
+      raise exception 'FAILED: % — detail %, expected %', p_what, v_detail, p_detail;
+    end if;
+end;
+$fn$;
 create temp table ctx (k text primary key, v text);
 create or replace function pg_temp.c(p_k text) returns text language sql stable as $fn$
   select v from pg_temp.ctx where k = p_k
@@ -355,15 +376,15 @@ begin
     raise exception 'FAILED: emptied answers %', r -> 'answers';
   end if;
   perform public.quiz_answer(v_att::uuid, jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:23'), 'text', '8080')));
-  -- refusals: invalid by grade_answer, not in the attempt, the shape of p_answers; nothing of a refused call is kept
-  perform pg_temp.expect_error(format('select public.quiz_answer(%L, %L)', v_att,
-    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:11'), 'chosen', jsonb_build_array(7)))), '22023', 'an option out of range', 'chosen');
-  perform pg_temp.expect_error(format('select public.quiz_answer(%L, %L)', v_att,
-    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:11'), 'chosen', jsonb_build_array(0, 1)))), '22023', 'two options on a single', 'chosen');
-  perform pg_temp.expect_error(format('select public.quiz_answer(%L, %L)', v_att,
-    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:12'), 'chosen', jsonb_build_array('a')))), '22023', 'a letter', 'chosen');
-  perform pg_temp.expect_error(format('select public.quiz_answer(%L, %L)', v_att,
-    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:13'), 'text', repeat('я', 201)))), '22023', 'a long text', 'text');
+  -- invalid by grade_answer; refusals: not in the attempt, the shape of p_answers; nothing of a refused call is kept
+  perform pg_temp.unfit(format('select public.quiz_answer(%L, %L)', v_att,
+    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:11'), 'chosen', jsonb_build_array(7)))), 'an option out of range', 'chosen');
+  perform pg_temp.unfit(format('select public.quiz_answer(%L, %L)', v_att,
+    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:11'), 'chosen', jsonb_build_array(0, 1)))), 'two options on a single', 'chosen');
+  perform pg_temp.unfit(format('select public.quiz_answer(%L, %L)', v_att,
+    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:12'), 'chosen', jsonb_build_array('a')))), 'a letter', 'chosen');
+  perform pg_temp.unfit(format('select public.quiz_answer(%L, %L)', v_att,
+    jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:13'), 'text', repeat('я', 201)))), 'a long text', 'text');
   perform pg_temp.expect_error(format('select public.quiz_answer(%L, %L)', v_att,
     jsonb_build_array(jsonb_build_object('item_id', pg_temp.item('q:21'), 'chosen', jsonb_build_array(1)),
                       jsonb_build_object('item_id', pg_temp.item('q:15'), 'chosen', jsonb_build_array(0)))), '22023', 'an item outside the attempt', 'item');

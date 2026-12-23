@@ -30,6 +30,27 @@ exception
     end if;
 end;
 $fn$;
+-- An answer that does not fit its question: refused with the whole call (22023 and p_detail) before
+-- 20261223120000_constructor_drafts.sql; since then left out and named, and nothing of it saved.
+create or replace function pg_temp.unfit(p_sql text, p_what text, p_detail text)
+returns void language plpgsql as $fn$
+declare
+  r jsonb;
+  v_detail text;
+begin
+  execute p_sql into r;
+  if (r ->> 'saved')::int is distinct from 0 or jsonb_array_length(r -> 'skipped') is distinct from 1
+     or r -> 'skipped' -> 0 ->> 'why' is distinct from 'changed' then
+    raise exception 'FAILED: % — %', p_what, r;
+  end if;
+exception
+  when invalid_parameter_value then
+    get stacked diagnostics v_detail = pg_exception_detail;
+    if v_detail is distinct from p_detail then
+      raise exception 'FAILED: % — detail %, expected %', p_what, v_detail, p_detail;
+    end if;
+end;
+$fn$;
 create or replace function pg_temp.ok(p boolean, p_what text) returns void language plpgsql as $fn$
 begin
   if p is distinct from true then raise exception 'FAILED: %', p_what; end if;
@@ -131,19 +152,19 @@ select public.quiz_guest_answer(pg_temp.c('att')::uuid, pg_temp.tok(1), jsonb_bu
   jsonb_build_object('item_id', pg_temp.id('q:5'), 'text', 'Были три реформы: денежная, военная, судебная.'),
   jsonb_build_object('item_id', pg_temp.id('q:6'), 'chosen', 0),
   jsonb_build_object('item_id', pg_temp.id('q:7'), 'chosen', jsonb_build_array(0))));
--- the refusals
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:2'), 'chosen', '[0, 0, 1, 2]'::jsonb))), '22023', 'order twice', 'chosen');
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:2'), 'chosen', '[0, 1, 2, 4]'::jsonb))), '22023', 'order out of range', 'chosen');
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:3'), 'chosen', '[0, 3]'::jsonb))), '22023', 'match out of range', 'chosen');
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:4'), 'texts', '["Москва"]'::jsonb))), '22023', 'cloze one gap of two', 'texts');
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:1'), 'text', repeat('1', 201)))), '22023', 'number too long', 'text');
-select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
-         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:5'), 'text', repeat('слово ', 1001)))), '22023', 'essay too long', 'text');
+-- answers that do not fit, and the refusals
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:2'), 'chosen', '[0, 0, 1, 2]'::jsonb))), 'order twice', 'chosen');
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:2'), 'chosen', '[0, 1, 2, 4]'::jsonb))), 'order out of range', 'chosen');
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:3'), 'chosen', '[0, 3]'::jsonb))), 'match out of range', 'chosen');
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:4'), 'texts', '["Москва"]'::jsonb))), 'cloze one gap of two', 'texts');
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:1'), 'text', repeat('1', 201)))), 'number too long', 'text');
+select pg_temp.unfit(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(1),
+         jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:5'), 'text', repeat('слово ', 1001)))), 'essay too long', 'text');
 select pg_temp.expect_error(format('select public.quiz_guest_answer(%L, %L, %L)', pg_temp.c('att'), pg_temp.tok(2),
          jsonb_build_array(jsonb_build_object('item_id', pg_temp.id('q:1'), 'text', '1'))), 'P0002', 'another token');
 -- after a reload the answers come back as they were sent

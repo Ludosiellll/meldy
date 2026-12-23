@@ -400,7 +400,8 @@ begin
     raise exception 'FAILED: the first save %', r;
   end if;
   g := public.test_doc_get(v_x);
-  if pg_temp.keys(g) is distinct from 'container_id,doc,rev,updated_at' or g -> 'doc' is distinct from d
+  -- drafts: since 20261223120000_constructor_drafts.sql
+  if pg_temp.keys(g - 'drafts') is distinct from 'container_id,doc,rev,updated_at' or g -> 'doc' is distinct from d
      or (g ->> 'rev')::int is distinct from 1 or g ->> 'container_id' is distinct from v_x::text
      or (g ->> 'updated_at')::timestamptz is distinct from (r ->> 'updated_at')::timestamptz then
     raise exception 'FAILED: get after the first save %', g;
