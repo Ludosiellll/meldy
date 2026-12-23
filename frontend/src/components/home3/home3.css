@@ -23,6 +23,11 @@
   line-height: 1.12;
 }
 
+/* a part a link has led to: the keyboard goes on from it, and it needs no ring of its own */
+.h3 [tabindex='-1']:focus {
+  outline: 0;
+}
+
 /* ——— the header, once the first screen has gone ——— */
 .p3-bar {
   position: fixed;
@@ -218,11 +223,13 @@
   grid-template-columns: minmax(0, 848fr) minmax(0, 1376fr) clamp(180px, 17vw, 330px);
   grid-template-rows: auto auto auto;
   gap: 0 clamp(24px, 2.8vw, 48px);
-  padding: clamp(72px, 7.6vw, 120px) var(--h3-m) clamp(64px, 6.4vw, 104px);
-  scroll-margin-top: calc(var(--h3-bar) - 40px);
+  --air: clamp(72px, 7.6vw, 120px);
+  padding: var(--air) var(--h3-m) clamp(64px, 6.4vw, 104px);
+  /* a link brings the heading itself under the header, so the recordings and their words fit in a laptop's window */
+  scroll-margin-top: calc(var(--h3-bar) + 18px - var(--air));
 }
 .p3-study[data-cut='phone'] {
-  grid-template-columns: minmax(0, 848fr) minmax(0, 867fr) clamp(180px, 17vw, 330px);
+  grid-template-columns: minmax(0, 848fr) minmax(0, 867fr) 212px;
 }
 .p3-study-head {
   grid-row: 1;
@@ -416,6 +423,33 @@
   color: var(--h3-ink);
 }
 
+/* a laptop: the heading and its sentence in one row, and in a low window more air between the recordings, so they are
+   smaller and stand with their words above the window's edge */
+@media (min-width: 1181px) {
+  .p3-study-head {
+    display: flex;
+    align-items: flex-end;
+    align-items: last baseline;
+    justify-content: space-between;
+    gap: 28px;
+    padding-bottom: 36px;
+  }
+  .p3-study-head h2 {
+    flex: none;
+  }
+  .p3-study-head p {
+    flex: 0 1 24em;
+    margin: 0;
+  }
+}
+@media (min-width: 1181px) and (max-height: 800px) {
+  .p3-study {
+    gap: 0 88px;
+  }
+  .p3-study-head p {
+    font-size: 17px;
+  }
+}
 @media (min-width: 901px) and (max-width: 1240px) {
   .p3-stage {
     grid-template-columns: minmax(250px, 25vw) minmax(0, 1fr);
@@ -496,8 +530,9 @@
   .p3-study[data-cut] {
     grid-template-columns: minmax(0, 848fr) minmax(0, 867fr);
     grid-template-rows: auto;
+    --air: 64px;
     gap: 0 28px;
-    padding-top: 64px;
+    padding-top: var(--air);
   }
   .p3-shot--oral .p3-shot-pic {
     grid-row: 4;
@@ -563,8 +598,9 @@
   }
   .p3-study,
   .p3-study[data-cut] {
+    --air: 56px;
     display: block;
-    padding: 56px var(--h3-m) 48px;
+    padding: var(--air) var(--h3-m) 48px;
   }
   .p3-study-head {
     padding-bottom: 24px;

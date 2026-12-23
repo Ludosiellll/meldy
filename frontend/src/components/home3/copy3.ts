@@ -151,7 +151,7 @@ export const GAMES_SECTION = {
 /** The student's part: one recording and one or two sentences a thing (owner, 21.10: plain words). */
 export const STUDY = {
   title: 'Подготовка к экзамену',
-  text: 'Загрузите документ, фотографии, аудио или видео. Вопросы к экзамену Meldy возьмёт из файла.',
+  text: 'Загрузите документ, фото, аудио или видео. Вопросы к экзамену Meldy возьмёт из файла.',
   /** True as said: the bot sends the day's plan at the hour the student picked (supabase/functions/_shared/bot/tick.ts). */
   plan: { title: 'План по дням', text: 'Вопросы из файла разложены по дням до экзамена. План на день приходит в Telegram.' },
   lecture: { title: 'Конспект и карточки', text: 'У каждого раздела видно, откуда он взят в лекции.' },

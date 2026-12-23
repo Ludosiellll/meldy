@@ -145,6 +145,8 @@ describe('the landing (owner, 23.12)', () => {
     fireEvent.click(within(top).getByRole('link', { name: DOORS.student.who }));
     fireEvent.click(within(top).getByRole('link', { name: DOORS.teacher.who }));
     expect(scrolled).toEqual(['study', 'games']);
+    // the next Tab goes on from that part, as after a plain anchor
+    expect(document.activeElement).toBe(document.getElementById('games'));
   });
 
   it('on a thin connection shows the film’s last drawing and fetches the film only when asked', () => {

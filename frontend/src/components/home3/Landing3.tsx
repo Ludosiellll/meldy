@@ -159,6 +159,11 @@ export default function Landing3() {
       if (link.dataset.game && at >= 0 && at < window.innerHeight * 0.3) return;
       part.scrollIntoView({ behavior });
       window.history.replaceState(window.history.state, '', href);
+      // As a plain anchor does: the next Tab goes on from the part, not from the link left above.
+      if (!link.dataset.game) {
+        part.tabIndex = -1;
+        part.focus({ preventScroll: true });
+      }
       return;
     }
     if (!href.startsWith('/') || href.startsWith('//')) return;
