@@ -45,6 +45,8 @@ const CROSS = 2.9;
 const CROSS_UP = 0.66;
 
 const SKY_TOP = '#2f56b8';
+/** Map units a thing of the park keeps for itself, a metre of its shade: crowns may touch, a tree does not grow out of a rock. */
+const ROOM = 42;
 /** Trees, rocks and bushes: how many, how near to the track and how far out, the radius of their shade. */
 const NATURE: readonly (readonly [PropId, number, number, number, number])[] = [
   ['tree-round', 12, 300, 1100, 1.9],
@@ -83,7 +85,7 @@ export class TrackWorld extends Place implements World {
   private readonly wide: PropBatch;
   private readonly rails: PropBatch;
   private readonly flags: PropBatch;
-  private readonly nature: { batch: PropBatch; capacity: number; near: number; far: number }[];
+  private readonly nature: { batch: PropBatch; capacity: number; near: number; far: number; room: number }[];
   /** The things along the sides, and which of them are in the picture: the others are not drawn. */
   private readonly rows = new Map<PropBatch, { spots: PropSpot[]; seen: boolean[] }>();
   private pens: { x: number; w: number; y: number }[] = [];
@@ -125,7 +127,7 @@ export class TrackWorld extends Place implements World {
     this.wide = props('arch-wide', 3, { outline: true });
     this.rails = props('railing', RAILS);
     this.flags = props('flag', 4, { outline: true });
-    this.nature = NATURE.map(([id, capacity, near, far, shadow]) => ({ batch: props(id, capacity, { shadow }), capacity, near, far }));
+    this.nature = NATURE.map(([id, capacity, near, far, shadow]) => ({ batch: props(id, capacity, { shadow }), capacity, near, far, room: shadow * ROOM }));
     this.balls.commit(0);
   }
 
@@ -204,13 +206,20 @@ export class TrackWorld extends Place implements World {
   private layNature(map: MoveMap, gate: number): void {
     const random = rng(7);
     const from = gate - 760;
-    for (const { batch, capacity, near, far } of this.nature) {
+    const taken: { x: number; y: number; r: number }[] = [];
+    for (const { batch, capacity, near, far, room } of this.nature) {
       const spots: PropSpot[] = [];
       for (let i = 0; i < capacity; i++) {
         const y = from + ((i + random() * 0.9) / capacity) * (map.h + 120 - from);
-        // behind the wall they stand across as well: the picture has no bare end
-        const out = near + random() ** 1.6 * (far - near);
-        spots.push({ x: i % 2 ? map.w + out : -out, y, turn: random() * 6.28, scale: 0.85 + random() * 0.45 });
+        const at = () => {
+          const out = near + random() ** 1.6 * (far - near);
+          return i % 2 ? map.w + out : -out;
+        };
+        const free = (x: number) => taken.every((t) => Math.hypot(t.x - x, t.y - y) > t.r + room);
+        let x = at();
+        for (let tries = 0; tries < 12 && !free(x); tries++) x = at();
+        taken.push({ x, y, r: room });
+        spots.push({ x, y, turn: random() * 6.28, scale: 0.85 + random() * 0.45 });
       }
       this.stand(batch, spots);
     }

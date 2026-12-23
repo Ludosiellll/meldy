@@ -21,8 +21,9 @@ const OWN_MS = 90;
 /** The blow after zero, ms (rounds/blow.ts). */
 const BLOW_MS = 750;
 const FOLD_MS = 340;
-/** The letters' place on the wall; above the middle of the band by so much at the most; small ones, side by side. */
-const WALL = track.PEN_TOP - 34;
+/** The letters' place on the wall, clear of the names in the pens; above the middle of the band by so much at the most;
+ *  small ones, side by side. */
+const WALL = track.PEN_TOP - 100;
 const SIGNS_UP = 160;
 const SIGN = 70;
 const SIGN_STEP = 80;
