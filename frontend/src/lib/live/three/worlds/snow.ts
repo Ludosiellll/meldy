@@ -10,6 +10,7 @@ import { Place, type WorldTools } from '../internal/place';
 import { TUB } from '../props.gen';
 import type { CameraSpec, PropBatch, PropSpot, World } from '../types';
 import { Letters, LETTERS } from './letters';
+import { Loose } from './loose';
 import { Rings } from './rings';
 import { Snowfall } from './snowfall';
 import { yardGround } from './yardGround';
@@ -48,9 +49,9 @@ export class SnowWorld extends Place implements World {
   private readonly loadLong: PropBatch;
   private readonly loadShort: PropBatch;
   private readonly loco: PropBatch;
-  private readonly balls: PropBatch;
-  private readonly heaps: PropBatch;
-  private readonly man: PropBatch;
+  private readonly balls: Loose;
+  private readonly heaps: Loose;
+  private readonly man: Loose;
   private readonly burst: WorldTools['burst'];
   private n = 0;
   private colours: readonly string[] = [];
@@ -93,12 +94,9 @@ export class SnowWorld extends Place implements World {
     still('fir-a', Array.from({ length: 7 }, (_, i) => fir(i * 2)), 1.4);
     still('fir-b', Array.from({ length: 7 }, (_, i) => fir(i * 2 + 1)), 1.4);
     // after the still things: when the shadows run out, those in the air go without
-    this.balls = props('snowball', BALLS, { outline: true, shadow: 0.4 });
-    this.heaps = props('heap', HEAPS, { outline: true, shadow: 1.2 });
-    this.man = props('snowman-hat', 1, { outline: true, shadow: 2 });
-    for (let i = 0; i < BALLS; i++) this.balls.set(i, null);
-    for (let i = 0; i < HEAPS; i++) this.heaps.set(i, null);
-    this.man.set(0, null);
+    this.balls = new Loose(props('snowball', BALLS, { outline: true, shadow: 0.4 }));
+    this.heaps = new Loose(props('heap', HEAPS, { outline: true, shadow: 1.2 }));
+    this.man = new Loose(props('snowman-hat', 1, { outline: true, shadow: 2 }));
   }
 
   /** Once a round: as many wagons as options, all empty; nothing in the air, nobody under the snow. */
@@ -112,8 +110,8 @@ export class SnowWorld extends Place implements World {
       this.letterScale[i] = 1;
     }
     this.engine(this.xs[0] - SPACING(this.n || 1));
-    for (let i = 0; i < BALLS; i++) this.balls.set(i, null);
-    for (let i = 0; i < HEAPS; i++) this.heaps.set(i, null);
+    this.balls.clear();
+    this.heaps.clear();
     for (let i = 0; i < RINGS; i++) this.rings.set(i, 0, 0, -1);
     this.snowman(0);
   }
@@ -156,7 +154,7 @@ export class SnowWorld extends Place implements World {
 
   /** A snowball, `z` the height of its middle; scale 0: none. */
   ball(slot: number, x: number, y: number, z: number, scale: number): void {
-    this.put(this.balls, slot, x, y, z - BALL_R * scale, scale);
+    this.balls.set(slot, x, y, z - BALL_R * scale, scale);
   }
 
   /** The place a big ball comes down: a ring that fills up from 0 to 1; below 0: none. */
@@ -166,30 +164,12 @@ export class SnowWorld extends Place implements World {
 
   /** A heap of snow at a place, `scale` 0: none; `squash` as a prop's, `z` its foot, `turn` its own. */
   heap(slot: number, x: number, y: number, scale: number, squash = 0, z = 0, turn = 0): void {
-    this.put(this.heaps, slot, x, y, z, scale, squash, turn);
+    this.heaps.set(slot, x, y, z, scale, squash, turn);
   }
 
   /** The snowman in the boss's place, 0: none; `roll`: it sways. */
   snowman(scale: number, roll = 0, squash = 0): void {
-    this.put(this.man, 0, MOUND.x, MOUND.y, MOUND.z, scale, squash, 0, roll);
-  }
-
-  private put(batch: PropBatch, i: number, x: number, y: number, z: number, scale: number, squash = 0, turn = 0, roll = 0): void {
-    if (scale <= 0) {
-      batch.set(i, null);
-      return;
-    }
-    const { at } = this;
-    at.x = x;
-    at.y = y;
-    at.z = z;
-    at.scale = scale;
-    at.squash = squash;
-    at.turn = turn;
-    at.tilt = 0;
-    at.roll = roll;
-    at.tint = undefined;
-    batch.set(i, at);
+    this.man.set(0, MOUND.x, MOUND.y, MOUND.z, scale, squash, 0, roll);
   }
 
   update(_dt: number, now: number): void {
@@ -197,7 +177,6 @@ export class SnowWorld extends Place implements World {
     const short = n > 4;
     const wagons = short ? this.short : this.long;
     const snow = short ? this.loadShort : this.loadLong;
-    at.turn = 0;
     for (let i = 0; i < n; i++) {
       at.x = this.xs[i];
       at.y = TRACK_Y;
@@ -227,8 +206,8 @@ export class SnowWorld extends Place implements World {
     this.short.commit(short ? n : 0);
     this.loadLong.commit(short ? 0 : n);
     this.loadShort.commit(short ? n : 0);
-    this.put(this.loco, 0, this.engineX, TRACK_Y, TRACK_Z, n ? 1 : 0, 0, 0, this.engineRock);
-    this.loco.commit();
+    this.loco.set(0, { x: this.engineX, y: TRACK_Y, z: TRACK_Z, roll: this.engineRock });
+    this.loco.commit(n ? 1 : 0);
     this.balls.commit();
     this.heaps.commit();
     this.man.commit();
