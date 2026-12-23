@@ -1,23 +1,26 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { CHASE_NAME, GAMES, GAMES_PATH, PLAY_PATH } from './copyGames';
+import { GAMES, GAMES_PATH, NEW_GAMES_READY, PLAY_PATH, gameModes } from './copyGames';
+import { GAME_FRAMES } from './frames';
 import TodayGames from './TodayGames';
-import { MODE } from '../live/host/copy';
+import { MODE, ROUND_NAME, SETUP } from '../live/host/copy';
 import { STAND } from '../live/stand/copy';
 
 afterEach(cleanup);
 
 /** Every sentence a person reads on «Игры», the picker and the row on «Сегодня». */
 function sentences(): string[] {
-  const texts = [GAMES.lede, GAMES.hero.text, GAMES.modesNote, GAMES.pick.lede, GAMES.pick.empty, GAMES.today.text, ...GAMES.modes.map((mode) => mode.text)];
+  const texts = [GAMES.lede, GAMES.hero.text, GAMES.modesNote(false), GAMES.modesNote(true), GAMES.pick.lede, GAMES.pick.empty, GAMES.today.text, ...gameModes(true).map((mode) => mode.text)];
   return texts.flatMap((text) => text.split(/(?<=[.?])\s+/));
 }
 
 describe('the words of «Игры» (the plain-words rules of 21.10)', () => {
   it('name the games and the buttons as the game itself does', () => {
-    expect(GAMES.modes.map((mode) => mode.name)).toEqual([MODE.name, STAND.name, CHASE_NAME]);
-    expect(CHASE_NAME).toBe('Убеги от Дедлайна');
+    expect(gameModes(false).map((mode) => mode.name)).toEqual([MODE.name, STAND.name, 'Убеги от Дедлайна']);
+    expect(gameModes(true).map((mode) => mode.name)).toEqual([MODE.name, ...Object.values(ROUND_NAME)]);
+    // The setup's «Какая» offers the same names.
+    expect(gameModes(true).slice(1).map((mode) => SETUP.kindOption[mode.id as keyof typeof ROUND_NAME])).toEqual(Object.values(ROUND_NAME));
     // The quick test's door says what its own page says.
     expect(GAMES.pick.quick).toBe('Быстрая контрольная');
     expect(GAMES_PATH).toBe('/games');
@@ -31,6 +34,13 @@ describe('the words of «Игры» (the plain-words rules of 21.10)', () => {
       expect(sentence, sentence).not.toMatch(/уникальн|невероятн|революц|магия|легко и просто|в один клик/i);
       expect(sentence.length, sentence).toBeLessThanOrEqual(130);
     }
+  });
+});
+
+describe('the pictures of the games', () => {
+  it('the two new games go out only when each of the five has its real frame', () => {
+    const drawn = gameModes(true).filter((mode) => !GAME_FRAMES[mode.id]).map((mode) => mode.id);
+    expect(NEW_GAMES_READY ? drawn : []).toEqual([]);
   });
 });
 

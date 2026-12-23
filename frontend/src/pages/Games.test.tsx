@@ -12,6 +12,20 @@ const overview = vi.hoisted(() => ({
   state: { data: null as unknown, loading: true, offline: false, unavailable: false, error: null as string | null, reload: vi.fn() },
 }));
 vi.mock('../lib/containers/hooks', () => ({ useContainersOverview: () => overview.state }));
+// Both ship switched off (copyGames.ts NEW_GAMES_READY, lib/live/types.ts ROUND_KIND_PICK): one test turns them on.
+const flags = vi.hoisted(() => ({ ready: false, kindPick: false }));
+vi.mock('../components/games/copyGames', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../components/games/copyGames')>()),
+  get NEW_GAMES_READY() {
+    return flags.ready;
+  },
+}));
+vi.mock('../lib/live/types', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/live/types')>()),
+  get ROUND_KIND_PICK() {
+    return flags.kindPick;
+  },
+}));
 
 import Games from './Games';
 import { GAMES, pickMeta } from '../components/games/copyGames';
@@ -51,6 +65,8 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  flags.ready = false;
+  flags.kindPick = false;
   overview.state = { data: { v: 1, day: '2026-10-31', containers: CONTAINERS, attached_exam_ids: [] }, loading: false, offline: false, unavailable: false, error: null, reload: vi.fn() };
 });
 afterEach(cleanup);
@@ -73,6 +89,17 @@ describe('the page «Игры»', () => {
     const list = screen.getByRole('heading', { name: GAMES.modesTitle }).closest('section')!;
     const names = within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     expect(names).toEqual(['Битва с монстром', 'Встань на ответ', 'Убеги от Дедлайна']);
+    expect(within(list).getByText(GAMES.modesNote(false))).toBeInTheDocument();
+  });
+
+  it('with the new games: the battle, then its four movement games, and that the setup asks which one', () => {
+    flags.ready = true;
+    flags.kindPick = true;
+    renderPage();
+    const list = screen.getByRole('heading', { name: GAMES.modesTitle }).closest('section')!;
+    const names = within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(names).toEqual(['Битва с монстром', 'Встань на ответ', 'Убеги от Дедлайна', 'Полоса препятствий', 'Снежки']);
+    expect(within(list).getByText('Перед игрой выберите, как часто будет мини-игра и какая.')).toBeInTheDocument();
   });
 
   it('«Начать игру»: the user’s own tests and exams, tests first and the newest first; each one to the game’s setup', () => {
