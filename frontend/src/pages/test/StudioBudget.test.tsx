@@ -245,6 +245,23 @@ describe('the studio’s render budget on a phone, a page of 30 blocks', () => {
     expect(frame(texts[1].id).querySelector('.st-acts')).not.toBeNull();
   });
 
+  it('a question saved: its own block is drawn again, the other questions are not', async () => {
+    api.updateItem.mockReset().mockImplementation(async (id: string) => ({ id, rev: 2, rev_changed: false, doubts_resolved: 0 }));
+    const doc = await openPage();
+    const block = doc.blocks.find((entry) => entry.type === 'question') as DocBlock;
+    fireEvent.click(frame(block.id));
+    fireEvent.click(within(document.querySelector('.st-phonebar') as HTMLElement).getByRole('button', { name: STUDIO.panelsLabel }));
+    const sheet = screen.getByRole('dialog', { name: STUDIO.panelsLabel });
+    fireEvent.change(within(sheet).getByLabelText('Текст вопроса'), { target: { value: 'Столица Франции?' } });
+    budget.commits = [];
+    budget.on = true;
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Сохранить' }));
+    await within(frame(block.id)).findByText('Столица Франции?');
+    budget.on = false;
+    const drawn = budget.commits.flat();
+    expect(drawn.filter((name) => name === 'Question'), drawn.join(', ')).toHaveLength(1);
+  });
+
   it('a touch screen scrolled: the mouse a browser fakes over the blocks renders nothing (no bar, no commit)', async () => {
     // A device that does not hover (a phone): its bars show for the chosen block only, as the CSS :hover did before.
     vi.stubGlobal('matchMedia', (media: string) => ({ matches: false, media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }));

@@ -53,6 +53,19 @@ function restored(current: Record<string, string[]>, subjectId: string, previous
   return next;
 }
 
+/**
+ * A row with this visit's changes over it; the same object while neither the row nor its changes are new. A page of two
+ * thousand questions draws each block by its row object: a fresh copy of every row at each save drew them all again.
+ */
+function laidOver(kept: WeakMap<Partial<TestItem>, { base: TestItem; row: TestItem }>, base: TestItem, patch: Partial<TestItem> | undefined): TestItem {
+  if (!patch) return base;
+  const before = kept.get(patch);
+  if (before?.base === base) return before.row;
+  const row = { ...base, ...patch };
+  kept.set(patch, { base, row });
+  return row;
+}
+
 export function useBuild(containerId: Uuid): Build {
   const [search, setSearch] = useSearchParams();
   const data = useContainerData(containerId);
@@ -65,13 +78,14 @@ export function useBuild(containerId: Uuid): Build {
   const orderRef = useRef(order);
   orderRef.current = order;
 
+  const kept = useRef(new WeakMap<Partial<TestItem>, { base: TestItem; row: TestItem }>());
   const items = useMemo(() => {
     const byId = new Map<string, TestItem>();
     data.data?.items.forEach((item) => byId.set(item.id, item));
     for (const item of extra) if (!byId.has(item.id)) byId.set(item.id, item);
     const out: TestItem[] = [];
     byId.forEach((item) => {
-      if (!deleted.has(item.id)) out.push({ ...item, ...patched[item.id] });
+      if (!deleted.has(item.id)) out.push(laidOver(kept.current, item, patched[item.id]));
     });
     return out;
   }, [data.data?.items, extra, patched, deleted]);
