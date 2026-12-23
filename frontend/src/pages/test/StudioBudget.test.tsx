@@ -111,7 +111,7 @@ vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOrigin
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: null, loading: false }) }));
 
 import { DragOverlay } from '@dnd-kit/core';
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { SAVE_DELAY } from '../../components/studio/useStudio';
@@ -178,7 +178,7 @@ async function openPage() {
   render(
     <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -318,7 +318,7 @@ describe('the studio’s render budget on a phone, a page of 30 blocks', () => {
     expect(app.length, `app: ${app.join(', ')} · all: ${all.join(', ')}`).toBeLessThanOrEqual(5);
     expect(app.filter((name) => name === 'CanvasGap')).toHaveLength(2);
     // No block, no page, no canvas rendered for it.
-    for (const name of ['CanvasFrame', 'EditBlock', 'DocView', 'Workspace', 'StudioPage', 'CanvasBody']) expect(app).not.toContain(name);
+    for (const name of ['CanvasFrame', 'EditBlock', 'DocView', 'Workspace', 'OldStudio', 'CanvasBody']) expect(app).not.toContain(name);
 
     fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
   });

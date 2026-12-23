@@ -1,5 +1,5 @@
 /*
- * «Студия теста» (pages/test/StudioPage.tsx, components/studio/*): the workspace around the page. Meldy's language
+ * «Студия теста» (pages/test/OldStudio.tsx, components/studio/*): the workspace around the page. Meldy's language
  * (meldy-notes 10_Project/Design_Language_2026-10-04): the warm canvas, white surfaces with a 1 px line, pills, the
  * dark pill for what is chosen, the one blue pill for «Отправить по ссылке». The page itself is DocView (docview.css)
  * in the author's theme; this file draws only what is around it and on top of it (selection, handles, the drop line).
@@ -293,7 +293,7 @@
 
 /* ---------------------------------------------------------------- the workspace: palette · page · settings */
 .st-work { display: grid; flex: 1; grid-template-columns: 236px minmax(0, 1fr) 368px; min-height: 0; }
-/* «Холст» kept under «Список» and «Текст» (StudioPage): not shown, its page kept for coming back. */
+/* «Холст» kept under «Список» and «Текст» (OldStudio): not shown, its page kept for coming back. */
 .st-work[hidden] { display: none; }
 .st-col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--sf-canvas); }
 .st-col-left { padding: 20px 16px 28px; border-right: 1px solid var(--sf-line); }

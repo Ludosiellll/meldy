@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { nb } from '../containers/copyImport';
 
 /**
- * The question before the studio is left with something not saved (StudioPage; owner, 04.11): «В вопросе 3 есть
+ * The question before the studio is left with something not saved (OldStudio; owner, 04.11): «В вопросе 3 есть
  * несохранённые правки» — «Сохранить и выйти», «Не сохранять», «Остаться». A dialog over the page: the focus starts on
  * the first answer and stays inside; Escape and a press beside it mean «Остаться»; the focus comes back to where it was.
  * While the save runs its answers wait; a save that did not go says so in it, and the page stays.

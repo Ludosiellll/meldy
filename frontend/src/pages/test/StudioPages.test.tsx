@@ -49,7 +49,7 @@ vi.mock('../../lib/containers/hooks', () => ({
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: null, loading: false }) }));
 vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/quizzes')>()), itemPercents: vi.fn(async () => []), listQuizzes: vi.fn(async () => []) }));
 
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { SAVE_DELAY } from '../../components/studio/useStudio';
@@ -105,7 +105,7 @@ function renderStudio(path = `/exams/c/${EXAM}/studio`) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );

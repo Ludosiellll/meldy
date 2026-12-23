@@ -33,7 +33,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), storage: { from
 vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/quizzes')>()), itemPercents: vi.fn(async () => []), listQuizzes: vi.fn(async () => []) }));
 vi.mock('../../api/social', () => ({ getProfile: vi.fn(async () => ({ onboarding_status: {} })), markOnboardingTourSeen: vi.fn(async () => undefined) }));
 
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { ContainerApiError } from '../../api/containers';
 import { subject, summary } from '../../components/containers/testkit/fixtures';
 import { EVERY_KIND, refusedItem } from '../../components/containers/testkit/kinds';
@@ -68,7 +68,7 @@ async function openStudio() {
   render(
     <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );
