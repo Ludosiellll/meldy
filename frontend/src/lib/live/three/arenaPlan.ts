@@ -228,12 +228,52 @@ export function shakeAmount(now: number, start: number): number {
   return 1 - before / COLLAPSE.shake;
 }
 
-/** restore(): the height of a fallen tile rising back, `start` = when this tile starts to rise. */
+/** restore(): the last part of the rise is a bump this high (map units) and this long. */
+const BUMP = 6;
+const BUMP_S = 0.12;
+/** How fast the rise still is when it meets the floor, against its mean speed: about the bump's own speed. */
+const LANDING_SPEED = 0.08;
+
+/**
+ * restore(): the height of a fallen tile rising back, `start` = when this tile starts to rise. It comes up without
+ * passing the floor and settles with a bump of at most 6 units: tiles that overshot by a metre in turn made the floor
+ * swell into a dome.
+ */
 export function riseHeight(now: number, start: number, from: number): number {
   if (now <= start) return from;
-  const k = Math.min(1, (now - start) / COLLAPSE.rise);
-  // ease out with a small overshoot, so the tile settles with a bump
-  const c1 = 1.70158;
-  const e = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
-  return from * (1 - e);
+  const up = COLLAPSE.rise - BUMP_S;
+  const k = (now - start) / up;
+  if (k < 1) return from * (1 - k * (1 + (1 - LANDING_SPEED) * (1 - k)));
+  const b = Math.min(1, (now - start - up) / BUMP_S);
+  return Math.min(BUMP, -from * 0.05) * Math.sin(Math.PI * b);
+}
+
+/** The start of a round: the zones' edges light up from the middle outwards in `out` seconds and go out by `all`. */
+export const EDGE_S = { out: 0.35, all: 1.1 } as const;
+
+/** How white the edge of an open zone is (0…1) at `now`; `far01`: its distance from the stage, 1 for the farthest tile. */
+export function edgeGlow(now: number, at: number, far01: number): number {
+  const u = now - at - EDGE_S.out * far01;
+  const fade = EDGE_S.all - EDGE_S.out;
+  if (!(u >= 0) || u >= fade) return 0;
+  // on in two frames, off slowly
+  return 0.75 * Math.min(1, u / 0.06) * (1 - u / fade);
+}
+
+/** Seconds from one wave of the last seconds' tremble to the next, at the start and at the end of it. */
+const WAVE_S = [1, 0.6] as const;
+
+/**
+ * How hard a row of tiles trembles (0…1) in the last seconds before the blow: waves that run from the far row
+ * (`row01` 0) to the near one, harder and closer towards the end. It depends on the row alone, never on a zone.
+ */
+export function rowShake(now: number, from: number, until: number, row01: number): number {
+  if (!(now >= from) || now >= until) return 0;
+  const k = (now - from) / (until - from);
+  const t = now - from;
+  // the waves' count so far for a period that shrinks evenly from the first to the second
+  const waves = t / (WAVE_S[0] + (WAVE_S[1] - WAVE_S[0]) * k * 0.5);
+  const phase = waves - row01 * 0.8;
+  if (phase < 0) return 0;
+  return (0.25 + 0.55 * k) * Math.max(0, Math.sin(2 * Math.PI * phase));
 }
