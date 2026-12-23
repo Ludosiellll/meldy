@@ -83,10 +83,14 @@ export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
 
 /** Frames baked per second of a clip. */
 export const BAKE_FPS = 30;
-/** How long a switch blends the old pose into the new clip, in seconds; into and out of a run it has its own pace. */
+/**
+ * How long a switch blends the old pose into the new clip, in seconds; into and out of a run it has its own pace, and
+ * between lying and standing it takes longer: the head has two metres to go.
+ */
 export const FADE_S = 0.15;
-export const FADE_INTO_RUN_S = 0.12;
+export const FADE_INTO_RUN_S = 0.14;
 export const FADE_OUT_OF_RUN_S = 0.2;
+export const FADE_LYING_S = 0.3;
 /** How fast a second pose for the arms and chest comes in, and how long it takes to let go. */
 export const UPPER_IN_S = 0.08;
 export const UPPER_OUT_S = 0.2;
@@ -132,7 +136,9 @@ export function smoothstep(k: number): number {
   return u * u * (3 - 2 * u);
 }
 
-function fadeSeconds(from: Pose, to: Pose): number {
+/** `cut`: the old pose has not come to its end. */
+function fadeSeconds(from: Pose, to: Pose, cut: boolean): number {
+  if (from === 'lie' || to === 'getup' || (from === 'getup' && cut)) return FADE_LYING_S;
   if (isGait(to)) return isGait(from) ? FADE_OUT_OF_RUN_S : FADE_INTO_RUN_S;
   return isGait(from) ? FADE_OUT_OF_RUN_S : FADE_S;
 }
@@ -205,12 +211,13 @@ export class PoseMachine {
 
   private switchTo(next: Pose): void {
     const turn = this.turn;
+    const cut = this.busy;
     const duration = this.clips[next].duration;
     // the runs share their step: the feet go on from where they are
     if (isGait(this.pose) && isGait(next)) this.t = turn * duration;
     else if (POSE_CLIPS[next].end === 'loop') this.t = this.phase * duration;
     else this.t = POSE_CLIPS[next].from ?? 0;
-    this.fade = this.left = fadeSeconds(this.pose, next);
+    this.fade = this.left = fadeSeconds(this.pose, next, cut);
     this.pose = next;
     this.switches++;
   }

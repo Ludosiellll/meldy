@@ -132,7 +132,7 @@ const ACTS: Record<string, { from: number; every: number; act: Act }> = {
   nod: { from: 0.45, every: 1 / 20, act: (a, t) => a.player.setPose(t > 0.5 && t < 0.6 ? 'nod' : 'idle') },
 };
 
-export const ACT_NAMES = Object.keys(ACTS);
+const ACT_NAMES = Object.keys(ACTS);
 const COLS = 14;
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BAKE_FPS, FADE_INTO_RUN_S, FADE_OUT_OF_RUN_S, FADE_S, POSES, PoseMachine, UPPER_IN_S, UPPER_OUT_S, UpperPose, bakedRows, clipFrame,
+  BAKE_FPS, FADE_INTO_RUN_S, FADE_LYING_S, FADE_OUT_OF_RUN_S, FADE_S, POSES, PoseMachine, UPPER_IN_S, UPPER_OUT_S, UpperPose, bakedRows, clipFrame,
   type BakedClip, type Pose,
 } from './pose';
 
@@ -65,6 +65,25 @@ describe('the pose machine', () => {
       m.step(seconds / 2 + 1e-6);
       expect(m.weight).toBe(1);
     }
+  });
+
+  it('takes its time between lying and standing, but not at the end of a rise: it stands by then', () => {
+    const clips = layout();
+    const m = new PoseMachine(clips);
+    const half = () => {
+      m.step(FADE_LYING_S / 2);
+      return m.weight;
+    };
+    m.set('lie');
+    m.step(1);
+    m.set('run');
+    expect(half()).toBeCloseTo(0.5);
+    m.set('getup');
+    expect(half()).toBeCloseTo(0.5);
+    m.step(clips.getup.duration);
+    expect(m.pose).toBe('run');
+    m.step(FADE_INTO_RUN_S);
+    expect(m.weight).toBe(1);
   });
 
   it('does not restart the pose already shown', () => {
