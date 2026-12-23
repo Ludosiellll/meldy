@@ -1,98 +1,177 @@
 /**
- * «Снежки» as the screens draw it: the train where the room counts the throws with it (lib/live/move/train.ts), each
- * wagon as full as its share of the class, the boss's snowballs with the rings they come down in, and the blow that
- * tips the wrong wagons over.
+ * «Снежки» as both screens draw it: the train where the room counts the throws with it, the class's snowballs into its
+ * wagons, the boss's volleys and who is under them, and the blow (finale.ts). This file keeps the order of things in a
+ * frame; each part knows only its own.
  */
 import type { CameraSpec, SnowWorld } from '../../../../../lib/live/three';
-import { resKeys, train, type LobEvent, type Pose as EntityPose, type RoundEvent, type StandResult, type StandState } from '../../../../../lib/live/move';
+import { F_CAUGHT, F_FROZEN, train, type Pose as EntityPose, type RoundEvent, type StandResult, type StandState } from '../../../../../lib/live/move';
+import { MOUND, TRACK_Y, TRACK_Z } from '../../../../../lib/live/three/worlds/yardPlan';
 import { Blow } from '../blow';
-import type { ActorDraw, ActorView, RoundChange, RoundCtx, RoundFrame, RoundScene } from '../types';
+import type { ActorDraw, ActorView, Band, RoundChange, RoundCtx, RoundFrame, RoundScene } from '../types';
+import { Air } from './air';
+import { BossAct } from './bossAct';
+import { share, soft } from './ease';
+import { Finale } from './finale';
+import { Heaps } from './heaps';
+import { canArrive, newRolling, rolling } from './rolling';
+import { blend, follow, Shots } from './shots';
+import { Throws } from './throws';
+import { PULL_FROM_S, PULL_S, PUSH_FROM_S, PUSH_S, STOP_BEFORE_MS } from './times';
+import { Volley } from './volley';
+import { Wagons } from './wagons';
 
-/** The world has this many rings, and a volley takes a ring and a ball for each of its places. */
-const RINGS = 6;
-/** The snow in a wagon follows its share of the class this fast, 1/s. */
-const LOAD_RATE = 4;
-/** A wrong wagon tips this far towards the class, radians, in this many seconds. */
-const TIP = 0.49;
-const TIP_S = 0.25;
-/** A snowball leaves the boss's hand this high, and flies this much higher on its way, map units. */
-const HAND_Z = 220;
-const ARC_Z = 260;
-
-const share = (v: number) => Math.min(1, Math.max(0, v));
+/** The world's snowballs: the first six are the boss's (volley.ts), the others fly to and from the class. */
+const FLYING = { first: 6, count: 66 };
+/** Its heaps: one for each of the class, then the snow at the boss's feet, then where his balls came down. */
+const CLASS_HEAPS = 64;
+const SPLATS = CLASS_HEAPS + 3;
+/** The camera leaves the rails when the train stands, this long. */
+const LEAVE_MS = 900;
+/** The engine puffs once for so many map units of its way, and at least this often it could. */
+const PUFF_EVERY = 95;
+const PUFF_LEAST_S = 0.16;
+/** Where the wheels throw up snow. */
+const WHEELS = { y: TRACK_Y + 45, z: TRACK_Z };
+/** More answers than this stand in two rows under the board, and the second takes so much of the screen's height. */
+const ONE_ROW = 4;
+const SECOND_ROW = 0.055;
+const HELD_FLAGS = F_FROZEN | F_CAUGHT;
 
 export class SnowScene implements RoundScene {
   readonly ready: Promise<void>;
   private world: SnowWorld | null = null;
-  private wagons = 0;
-  /** The question laid, and the ones whose last seconds and zero have been played. */
+  private n = 0;
+  /** The question laid, whether its train is seen coming in, and which of its moments have been played. */
   private laidQi = -1;
+  /** The blow of this result has been played. */
+  private struck = false;
+  private arrives = false;
+  private stoppedQi = -1;
   private warnedQi = -1;
   private zeroQi = -1;
+  private lobs = 0;
   private readonly blow = new Blow();
-  private wrong: readonly number[] = [];
   private fell: ReadonlySet<number> = new Set();
-  /** The boss's snowballs on their way. */
-  private lob: LobEvent | null = null;
-  private readonly xs: number[] = [];
-  private readonly tilts: number[] = [];
-  private readonly loads: number[] = [];
-  private readonly thrown: number[] = [];
+  /** The room has let everyone go after this result. */
+  private let = false;
+  private readonly roll = newRolling();
+  private readonly ahead = newRolling();
+  private puffedAt = -Infinity;
+  private puffedWay = 0;
+  private opens = 0;
+  private closes = Infinity;
+  private readonly held = new Set<number>();
+  private readonly air: Air;
+  private readonly throws: Throws;
+  private readonly wagons: Wagons;
+  private readonly heaps: Heaps;
+  private readonly boss: BossAct;
+  private readonly volley: Volley;
+  private readonly finale: Finale;
+  private shots: Shots | null = null;
+  private readonly free: Band = { top: 0, bottom: 1, aspect: 1 };
 
   constructor(private readonly ctx: RoundCtx) {
-    this.ready = ctx.kit.createWorld('snow').then((world) => void (this.world = world));
+    const world = () => this.world;
+    this.air = new Air(world, FLYING.first, FLYING.count);
+    this.wagons = new Wagons(ctx.calm);
+    this.throws = new Throws(ctx, this.air, (i, ms) => this.wagonAt(i, ms), (i, side, where) => this.lands(i, side, where));
+    this.heaps = new Heaps(ctx, world, CLASS_HEAPS);
+    this.boss = new BossAct(ctx);
+    this.volley = new Volley(ctx, world, () => this.boss.handZ, SPLATS);
+    this.finale = new Finale(ctx, { world, air: this.air, heaps: this.heaps, wagons: this.wagons, boss: this.boss, volley: this.volley, xs: () => this.roll.xs, pile: CLASS_HEAPS });
+    this.ready = ctx.kit.createWorld('snow').then((w) => void (this.world = w));
   }
 
   // ── the round's moments ──
 
-  enter(st: StandState): void {
-    this.ctx.boss.setPhase('idle');
+  enter(st: StandState, late: boolean): void {
     this.lay(st, true);
+    // found already played: the end of it stands there, no film
+    if (late && st.res) this.reveal(st, st.res, true);
   }
 
   change(what: RoundChange, st: StandState): void {
-    if (what === 'question') this.ctx.boss.setPhase('idle');
     this.lay(st, what === 'question');
-    if (what === 'reveal' && st.res) this.reveal(st, st.res);
+    if (what === 'open') this.ctx.cue('start');
+    else if (what === 'reveal' && st.res) this.reveal(st, st.res, false);
+    else if (what === 'late' && st.res) this.reveal(st, st.res, true);
     else if (what === 'back') {
-      this.ctx.boss.setPhase('idle');
+      this.finale.back(this.ctx.kit.now());
+      if (this.fell.size > 0) this.ctx.cue('rise');
+      this.let = true;
       this.ctx.cue('back');
     }
   }
 
   leave(): void {
-    this.blow.clear();
-    this.lob = null;
-    this.ctx.boss.setPhase('idle');
+    this.clear();
+    this.laidQi = -1;
+    this.ctx.kit.setTension(0);
+    this.boss.leave();
   }
 
   /** The world is the kit's: it goes with it. */
   dispose(): void {}
+
+  private clear(): void {
+    this.blow.clear();
+    this.struck = this.let = false;
+    this.finale.clear();
+    this.air.clear();
+    this.throws.clear();
+    this.heaps.clear();
+    this.volley.clear();
+    this.held.clear();
+    this.fell = new Set();
+  }
 
   /** A wagon for each answer of the question, all empty. */
   private lay(st: StandState, anew: boolean): void {
     const { world, ctx } = this;
     const n = st.q?.options.length ?? 0;
     if (!world || n === 0 || (!anew && st.qi === this.laidQi)) return;
+    this.clear();
     this.laidQi = st.qi;
-    this.wagons = n;
-    this.blow.clear();
-    this.lob = null;
-    this.loads.length = this.tilts.length = this.xs.length = 0;
+    this.n = n;
+    this.lobs = 0;
+    this.opens = st.opens ?? 0;
+    this.closes = st.closes ?? Infinity;
+    const now = ctx.serverNow();
+    this.arrives = !ctx.calm && now !== null && canArrive(this.opens - now);
+    if (!this.arrives) this.stoppedQi = st.qi;
+    this.wagons.lay(n);
+    this.boss.reset(ctx.kit.now());
+    ctx.kit.setTension(0);
     world.lay(n, ctx.letters, ctx.colours);
+    this.volley.pack(ctx.kit.now(), st.players);
   }
 
-  private reveal(st: StandState, res: StandResult): void {
-    this.blow.plan(this.ctx.kitAt(st.closes ?? res.at), this.ctx.kit.now());
-    const right = resKeys(res);
-    this.wrong = Array.from({ length: this.wagons }, (_, i) => i).filter((i) => !right.includes(i));
+  private reveal(st: StandState, res: StandResult, late: boolean): void {
+    const now = this.ctx.kit.now();
+    const zero = this.ctx.kitAt(st.closes ?? res.at);
     this.fell = new Set(res.fell);
+    if (late) this.finale.plan(res, now - 60);
+    else {
+      this.blow.plan(zero, now);
+      this.finale.plan(res, this.blow.when ?? now);
+    }
   }
 
   event(e: RoundEvent): void {
-    if (e.k !== 'lob') return;
-    this.lob = e;
-    this.ctx.cue('lob');
+    if (e.k !== 'lob' || !this.world) return;
+    const now = this.ctx.kit.now();
+    this.volley.start(e, now);
+    this.boss.throws(now);
+    this.ctx.cue('lob', this.lobs++);
+  }
+
+  /** The phone's own button: its throw is drawn at once, the room hears of it a moment later. */
+  press(option: number): void {
+    const { ctx } = this;
+    const a = ctx.you === null ? undefined : ctx.actors.get(ctx.you);
+    const t = ctx.serverNow();
+    if (a && t !== null) this.throws.press(a, option, ctx.kit.now(), t, this.closes);
   }
 
   // ── each frame ──
@@ -100,88 +179,136 @@ export class SnowScene implements RoundScene {
   frame(f: RoundFrame): void {
     const { world } = this;
     const st = f.state;
-    if (!world || !st || this.wagons === 0) return;
-    if (this.blow.frame(f.at)) {
-      const { res } = st;
-      this.ctx.cue('blow');
-      this.ctx.cue('cheer');
-      this.ctx.boss.setPhase(res && res.stood * 2 >= res.of ? 'stunned' : 'roar');
+    if (!world || !st || this.n === 0) return;
+    if (f.t !== null && this.closes < Infinity) {
+      this.moments(st.qi, f.t, f.at);
+      rolling(this.n, f.t - this.opens, this.closes - this.opens, this.arrives, this.ctx.calm, this.roll);
+      this.see(f, f.t);
     }
-    if (st.opens !== null && st.closes !== null && f.t !== null) {
-      this.moments(st.qi, st.closes - f.t);
-      this.train(world, Math.min(f.t, st.closes) - st.opens, f.at);
-      this.volley(world, f.t);
+    if (this.finale.on && (this.blow.frame(f.at) || (this.blow.when === null && !this.struck))) {
+      this.struck = true;
+      this.ctx.kit.setTension(0);
+      if (this.blow.when !== null) this.ctx.cue('blow');
+      this.finale.start(f.poses, f.at);
     }
-    this.load(world, f.dt);
+    this.finale.frame(f.at);
+    this.air.frame(f.at);
+    this.volley.frame(f.at);
+    this.heaps.frame(f.at);
+    this.boss.frame(f.dt, f.at);
+    this.wagons.frame(world, this.roll, this.throws.counts(this.n), this.ctx.actors.size, this.finale.at(f.at), f.dt, f.at);
+    this.steam(world, f);
   }
 
-  /** The last seconds and zero, each once a question. */
-  private moments(qi: number, left: number): void {
-    if (left <= this.ctx.hello.alarm_ms && this.warnedQi !== qi) {
-      this.warnedQi = qi;
-      this.ctx.boss.setPhase('warn');
-      this.ctx.cue('warn');
+  /** The stop of the train, the last seconds and zero, each once a question. */
+  private moments(qi: number, t: number, at: number): void {
+    const { ctx } = this;
+    if (this.stoppedQi !== qi && t >= this.opens - STOP_BEFORE_MS) {
+      this.stoppedQi = qi;
+      // a picture that was away for the stop does not tell of it in the middle of the round
+      if (t < this.opens) {
+        ctx.cue('train');
+        this.brakes(7);
+      }
+    }
+    const left = this.closes - t;
+    if (left <= ctx.hello.alarm_ms && left > 0) {
+      ctx.kit.setTension(1 - left / ctx.hello.alarm_ms);
+      if (this.warnedQi !== qi) {
+        this.warnedQi = qi;
+        ctx.cue('warn');
+        this.boss.set('threat', at);
+      }
     }
     if (left <= 0 && this.zeroQi !== qi) {
       this.zeroQi = qi;
-      this.ctx.cue('zero');
-    }
-  }
-
-  /** The wagons at `t` ms of the round: they stand from zero on, and the wrong ones tip at the blow. */
-  private train(world: SnowWorld, t: number, at: number): void {
-    const tipped = this.blow.when === null ? 0 : share((at - this.blow.when) / TIP_S);
-    for (let i = 0; i < this.wagons; i++) {
-      this.xs[i] = train.wagonX(i, this.wagons, Math.max(0, t));
-      this.tilts[i] = this.wrong.includes(i) ? TIP * tipped : 0;
-    }
-    world.train(this.xs, this.tilts);
-  }
-
-  /** The boss's snowballs in the air at room ms `t`, and where they come down. */
-  private volley(world: SnowWorld, t: number): void {
-    const { lob } = this;
-    const flown = lob ? (t - lob.at) / (lob.land - lob.at) : 1;
-    for (let i = 0; i < RINGS; i++) {
-      const spot = lob?.s[i];
-      if (!spot || flown >= 1) {
-        world.ring(i, 0, 0, -1);
-        world.ball(i, 0, 0, 0, 0);
-        continue;
+      this.warnedQi = qi;
+      if (left > -1500) {
+        ctx.cue('zero');
+        this.brakes(4);
       }
-      const k = share(flown);
-      const { stage } = world;
-      world.ring(i, spot[0], spot[1], k);
-      world.ball(i, stage.x + (spot[0] - stage.x) * k, stage.y + (spot[1] - stage.y) * k, HAND_Z * (1 - k) + ARC_Z * 4 * k * (1 - k), 2);
+      this.boss.set('peer', at);
     }
-    if (flown >= 1) this.lob = null;
   }
 
-  /** Each wagon is as full as its share of the class; a tipped one empties. */
-  private load(world: SnowWorld, dt: number): void {
+  /** Snow from under the wheels. */
+  private brakes(pieces: number): void {
+    const { kit } = this.ctx;
+    for (const x of this.roll.xs) kit.burst('snow', { x: x - 50, ...WHEELS }, pieces, { speed: 190, up: 110, size: 1.2 });
+  }
+
+  /** The characters as the room has them: who threw, who was hit, who is out again. */
+  private see(f: RoundFrame, t: number): void {
     const { actors } = this.ctx;
-    const { thrown } = this;
-    thrown.length = 0;
-    for (const a of actors.values()) if (a.zone >= 0) thrown[a.zone] = (thrown[a.zone] ?? 0) + 1;
-    for (let i = 0; i < this.wagons; i++) {
-      const full = (this.tilts[i] ?? 0) > 0 ? 0 : Math.min(1, (2 * (thrown[i] ?? 0)) / Math.max(1, actors.size));
-      const now = this.loads[i] ?? 0;
-      const next = now + (full - now) * Math.min(1, dt * LOAD_RATE);
-      // no crumb is left in an empty wagon
-      this.loads[i] = full === 0 && next < 0.02 ? 0 : next;
-      world.load(i, this.loads[i]);
+    for (const [id, pose] of f.poses) {
+      const a = actors.get(id);
+      if (!a) continue;
+      if (!this.finale.on || f.at < (this.blow.when ?? -Infinity)) this.throws.see(a, pose.flags, f.at, t, this.closes);
+      const under = (pose.flags & HELD_FLAGS) === HELD_FLAGS;
+      if (under === this.held.has(id)) continue;
+      if (under) {
+        this.held.add(id);
+        this.heaps.bury(id, pose.x, pose.y, a.seed, f.at, f.at + train.BURY_MS / 1000, false);
+        this.ctx.cue('buried');
+      } else {
+        this.held.delete(id);
+        this.heaps.release(id, f.at);
+      }
     }
   }
 
-  /** Whoever missed stays solid until the blow: the room makes it a ghost with the result. */
+  /** The middle of a wagon at a room ms. */
+  private wagonAt(i: number, ms: number): number {
+    return rolling(this.n, ms - this.opens, this.closes - this.opens, false, this.ctx.calm, this.ahead).xs[i] ?? 800;
+  }
+
+  /** A ball of the class is in its wagon. */
+  private lands(wagon: number, side: number, where: { x: number; y: number; z: number }): void {
+    this.wagons.hit(wagon, side);
+    this.ctx.kit.burst('snow', { ...where, z: where.z + 22 }, 4, { speed: 110, up: 210, size: 1.25 });
+    this.ctx.cue('land', wagon);
+  }
+
+  private steam(world: SnowWorld, f: RoundFrame): void {
+    const speed = Math.abs(this.roll.speed);
+    this.puffedWay += speed * f.dt;
+    if (this.puffedWay < PUFF_EVERY || f.at - this.puffedAt < PUFF_LEAST_S) return;
+    this.puffedWay = 0;
+    this.puffedAt = f.at;
+    world.steam(speed > 300 ? 2 : 1);
+  }
+
+  /** Under the snow, throwing, cheering, or waiting with its eyes on the train. */
   actor(a: ActorView, _pose: EntityPose, f: RoundFrame, out: ActorDraw): boolean {
-    if (!out.ghost || !this.fell.has(a.id) || this.blow.when === null || f.at >= this.blow.when) return false;
-    out.ghost = false;
+    // the room makes a ghost of who missed with the result; the picture not before it is out from under the snow
+    const waits = out.ghost && this.fell.has(a.id) && (!this.let || this.heaps.holds(a.id, f.at));
+    if (waits) out.ghost = false;
+    if (this.heaps.draw(a.id, f.at, out)) return true;
+    if (this.throws.draw(a, f.at, out)) return true;
+    if (out.pose !== 'idle') return waits;
+    if (this.finale.draw(a, f.at, out)) return true;
+    const x = this.finale.on ? 800 : (this.roll.xs[a.zone] ?? 800);
+    out.facing = Math.atan2(x - a.x, TRACK_Y - a.y) + (a.seed - 0.5) * 0.3;
     return true;
   }
 
-  camera(): CameraSpec | null {
-    return this.ctx.side === 'projector' ? (this.world?.camera ?? null) : null;
+  camera(f: RoundFrame, band: Band): CameraSpec | null {
+    if (!this.world) return null;
+    const s = this.finale.on && this.blow.when !== null ? f.at - this.blow.when : -Infinity;
+    const push = this.ctx.calm ? 0 : soft((s - PUSH_FROM_S) / PUSH_S) * (1 - soft((s - PULL_FROM_S) / PULL_S));
+    if (this.ctx.side === 'phone') {
+      const me = this.ctx.you === null ? undefined : this.ctx.actors.get(this.ctx.you);
+      return me ? follow(me, band, push) : null;
+    }
+    const free = Object.assign(this.free, band);
+    if (this.n > ONE_ROW) free.top += SECOND_ROW;
+    const { wide, close, rails } = (this.shots ??= new Shots(free)).fit(free);
+    if (push > 0) return blend(wide, close, push);
+    if (!this.arrives || f.t === null) return wide;
+    // at the rails while the train comes in, then back over the class
+    const gone = soft(share((f.t - (this.opens - STOP_BEFORE_MS + 120)) / LEAVE_MS));
+    this.boss.looks = Math.atan2(rails.eye.x - MOUND.x, rails.eye.y - MOUND.y) * (1 - gone);
+    return blend(rails, wide, gone);
   }
 
   blowAt(): number | null {
@@ -192,7 +319,9 @@ export class SnowScene implements RoundScene {
     return this.blow.seen;
   }
 
-  bossBlow(): boolean {
-    return false;
+  /** The class's blow in a battle is its snow: the round has drawn it. */
+  bossBlow(defeated: boolean): boolean {
+    if (defeated) this.finale.defeated();
+    return true;
   }
 }
