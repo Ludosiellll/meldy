@@ -365,7 +365,7 @@ export class PhoneScene implements Backdrop {
 
   offside(option: number): -1 | 0 | 1 {
     const at = this.shot && this.rounds.active?.answerAt?.(option);
-    return at && this.shot ? offside(at, this.shot, this.share.aspect) : 0;
+    return at && this.shot ? offside(at, this.shot, this.share.aspect, (2 * this.free.right) / Math.max(1, this.free.width - this.free.left - this.free.right)) : 0;
   }
 
   // ── each frame ──

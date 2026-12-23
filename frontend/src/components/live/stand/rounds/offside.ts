@@ -6,9 +6,10 @@ const SEEN = 0.94;
 
 /**
  * -1: past the left edge, 1: past the right one, 0: in the picture. `aspect`: the width of the part of the screen that
- * is free over the screen's height; the camera's aim is in the middle of that part.
+ * is free over the screen's height; the camera's aim is in the middle of that part. `more`: how much farther the picture
+ * goes to the right of that part, in halves of its width (a phone on its side: only a pill and the button lie over it).
  */
-export function offside(p: { x: number; y: number; z: number }, { eye, target, fov }: CameraSpec, aspect: number): -1 | 0 | 1 {
+export function offside(p: { x: number; y: number; z: number }, { eye, target, fov }: CameraSpec, aspect: number, more = 0): -1 | 0 | 1 {
   if (!eye || !target || !fov) return 0;
   const [fx, fy, fz] = [target.x - eye.x, target.y - eye.y, target.z - eye.z];
   const flat = Math.hypot(fx, fy);
@@ -18,5 +19,5 @@ export function offside(p: { x: number; y: number; z: number }, { eye, target, f
   const across = (dy * fx - dx * fy) / flat;
   const depth = Math.max(1, (dx * fx + dy * fy + dz * fz) / far);
   const x = across / (depth * Math.tan((fov * Math.PI) / 360) * aspect);
-  return x < -SEEN ? -1 : x > SEEN ? 1 : 0;
+  return x < -SEEN ? -1 : x > SEEN + more ? 1 : 0;
 }
