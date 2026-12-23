@@ -12,7 +12,7 @@ import { Picture, pictureIcon, PictureOnWay } from './Picture';
 import { footTools } from './QuestionFoot';
 import { useRoom } from './room';
 
-export type Part = Exclude<DocBlock, QuestionBlock>;
+type Part = Exclude<DocBlock, QuestionBlock>;
 interface PartProps {
   block: Part;
   open: boolean;

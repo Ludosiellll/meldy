@@ -1,6 +1,6 @@
 /** Where things are in the window: the sheet scrolls in its own frame, or with the window when the page lets it. */
 
-export interface ScrollBox {
+interface ScrollBox {
   top: number;
   bottom: number;
   by: (y: number) => void;

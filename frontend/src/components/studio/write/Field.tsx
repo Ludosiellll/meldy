@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import type { SheetField } from '../../../types/sheet';
 import { useRoom } from './room';
 
-export interface FieldProps {
+interface FieldProps {
   /** The block it belongs to; null: the head of the sheet. */
   id: string | null;
   name: SheetField;
