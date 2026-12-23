@@ -1592,8 +1592,8 @@
 .st-page:is([data-frame='s'], [data-frame='m']) .st-phonebar .st-tool-icon { width: 46px; padding: 0; justify-content: center; }
 .st-page:is([data-frame='s'], [data-frame='m']) .st-phonebar .st-send { height: 46px; gap: 10px; margin-left: auto; padding: 0 6px 0 18px; font-size: 15px; white-space: nowrap; }
 .st-page:is([data-frame='s'], [data-frame='m']) .st-phonebar .st-send::after { width: 32px; height: 32px; }
-/* A block brought into view (added, moved, typed in), and the words of a link not taken, stop below the app's bar and above the bottom bar. */
-.st-page:is([data-frame='s'], [data-frame='m']) :is(.st-block, .st-field, .st-block .dv-pic-note) { scroll-margin: calc(var(--sf-bar-h) + 16px) 0 calc(var(--st-bottom-bar) + 16px); }
+/* A block brought into view (added, moved, typed in), «Удалить вопрос?» and the words of a link not taken stop below the app's bar and above the bottom bar. */
+.st-page:is([data-frame='s'], [data-frame='m']) :is(.st-block, .st-field, .st-block .dv-pic-note, .st-confirm .sf-link) { scroll-margin: calc(var(--sf-bar-h) + 16px) 0 calc(var(--st-bottom-bar) + 16px); }
 
 /*
  * A tablet narrower than 800 px and a computer narrower than 1200: «Посмотреть как участник» by its eye alone (its name
