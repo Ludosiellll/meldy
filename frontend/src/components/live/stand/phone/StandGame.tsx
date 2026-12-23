@@ -41,11 +41,12 @@ export default function StandGame({ ctl, s, platform, haptic }: StandGameProps) 
   const v = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const st = s.state;
 
-  // The 3D arena: loaded and warmed up while the player waits in the lobby, so the first question does not stall.
+  // The picture: loaded and warmed up while the player waits in the lobby, so the first question does not stall.
   // A weak phone draws it lighter (scene3d.ts, quality.ts); the flat view plays without WebGL 2, or until the 3D is in.
   const phase = v.state?.phase ?? null;
   const inQuestion = phase === 'countdown' || phase === 'open' || phase === 'reveal';
-  const { canvasRef, canvasKey, spritesRef, scene, sprites, flat, view3d, why } = usePhoneArena(session, v, inQuestion);
+  const look = st?.me.look ?? s.look;
+  const { canvasRef, canvasKey, spritesRef, scene, sprites, flat, backdrop, told, view3d, why } = usePhoneArena(session, v, { state: v.state, showing: inQuestion, look });
 
   // The database's watch: off while the room works, on again when the room is gone or silent for long.
   useEffect(() => {
@@ -97,7 +98,6 @@ export default function StandGame({ ctl, s, platform, haptic }: StandGameProps) 
     );
   }
 
-  const look = st?.me.look ?? s.look;
   const over = phase === 'podium' || phase === 'ended' || (!phase && (st?.state === 'podium' || st?.state === 'ended')) || session.ended() === 'ended';
   if (over) {
     const final = st?.final ?? null;
@@ -157,22 +157,20 @@ export default function StandGame({ ctl, s, platform, haptic }: StandGameProps) 
     );
   }
 
-  const backdrop = flat ? sprites : scene;
   // ?fps=1: a corner readout for checking a real phone (never by default)
   const showFps = fpsWanted();
-  const question = phase === 'countdown' || phase === 'open' || phase === 'reveal';
   return (
     <>
       <canvas
         key={canvasKey}
         className="sp-3d"
         ref={canvasRef}
-        data-on={!flat && !!scene && question ? 'true' : undefined}
+        data-on={!flat && !!scene && inQuestion ? 'true' : undefined}
         data-view3d={view3d}
         data-why={why ?? undefined}
         aria-hidden="true"
       />
-      <canvas className="sp-3d" ref={spritesRef} data-on={flat && !!sprites && question ? 'true' : undefined} aria-hidden="true" />
+      <canvas className="sp-3d" ref={spritesRef} data-on={flat && !!sprites && inQuestion ? 'true' : undefined} aria-hidden="true" />
       <StandPlay
         session={session}
         view={v}
@@ -185,6 +183,7 @@ export default function StandGame({ ctl, s, platform, haptic }: StandGameProps) 
         onEdit={() => ctl.editLook()}
         haptic={haptic}
         scene={backdrop}
+        told={told}
         pictures={pictures}
       />
       {v.lost && (

@@ -43,6 +43,12 @@ export interface Settings {
    * (`DEFAULT_STAND_EVERY`); the database's default is 0 so older screens keep the plain battle.
    */
   stand_every?: StandEvery;
+  /**
+   * Which movement game the movement rounds play (20261223090000_live_round_kind.sql): left out or 'mix' — all of them
+   * in turn, the room decides; another value — that one every time (a game without movement rounds takes 'mix' only,
+   * `22023 round_kind`). Returned in the settings only when it is not 'mix'.
+   */
+  round_kind?: RoundPick;
   /** Damage depends on speed; false = accuracy only. */
   speed: boolean;
   /** 'pin': anyone with the PIN; 'members': only the exam's members. */
@@ -537,6 +543,23 @@ export function miniGameOf(settings: Pick<Settings, 'mode' | 'stand_every'>): Mi
   if (settings.mode === 'stand') return 'all';
   const n = settings.stand_every;
   return n === 3 || n === 5 || n === 10 ? n : 'none';
+}
+
+// ─────────────── Which movement game the rounds play (20261223090000_live_round_kind.sql) ───────────────
+
+/** The setup's «Какая»: every kind in turn, or one of the four movement games. */
+export type RoundPick = 'mix' | 'stand' | 'chase' | 'track' | 'snow';
+/** The choices in the order the setup lists them. */
+export const ROUND_PICKS: readonly RoundPick[] = ['mix', 'stand', 'chase', 'track', 'snow'];
+/**
+ * Whether the setup offers «Какая». Off until the migration is live: before it `live_create` ignores the key, so a
+ * teacher's pick would be lost without a word.
+ */
+export const ROUND_KIND_PICK: boolean = false;
+
+/** A pick from the address or a game's settings; anything unknown, or nothing, is 'mix'. */
+export function roundPickOf(value: unknown): RoundPick {
+  return ROUND_PICKS.find((k) => k === value) ?? 'mix';
 }
 
 /** The mixed plan of a state, or null (a plain battle, a stand game, a broken value). */

@@ -6,7 +6,7 @@
  * Two sources: the database's HostState (useHostGame: PIN, roster, settings, the teacher's moves) and the room's
  * socket (StandRoom: positions, and the mode's `state` with the question, its times in the room's clock and the
  * result). The board follows the room's phase when the room is connected, else the database's. Per frame nothing
- * here renders: the scene writes the timer, the counts and alive/ghosts into their elements through StandHud.
+ * here renders: the scene writes the timer, the counts and alive/ghosts into their elements (useStageScene).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
@@ -14,15 +14,15 @@ import { Maximize, Minimize, Users, Volume2, VolumeX } from 'lucide-react';
 import { useLivePictures } from '../../../lib/live/pictures';
 import { sharedPlaces } from '../../../lib/live/rules';
 import type { BossKind, HostState, LiveApi, RosterRow } from '../../../lib/live/types';
-import { STAND_LETTERS, type StandState, type StandTopEntry } from '../../../lib/live/move';
-import { ZONE_COLOURS } from '../../../lib/live/three';
+import { resKeys, type StandState, type StandTopEntry } from '../../../lib/live/move';
 import { qrCode, shortLink } from '../../../lib/quizzes/qr';
-import { BigPicture, OptionPic, StemFigure } from './figure';
-import { fastestName, type TimerFace } from './plan';
+import { BigPicture, StemFigure } from './figure';
+import { fastestName } from './plan';
 import { useStandRoom } from './room';
-import { StandScene, type StandCue, type StandHud } from './scene';
-import { RANGES, STAND } from './copy';
-import { numberAnswer } from '../../../lib/live/numbers';
+import { countOf, Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
+import { nameOfGame, roundOf } from './rounds/registry';
+import { useStageScene } from './useStageScene';
+import { STAND } from './copy';
 import { Thumb } from './Thumb';
 import { FpsReadout, fpsWanted } from './FpsReadout';
 import { Stage, useStageFit } from '../host/Stage';
@@ -42,6 +42,7 @@ const PODIUM_HITS_MS = [300, 550, 800] as const;
 /** The board's bottom edge and the buttons' top edge, stage units (900 high): the 3D floor is framed between. */
 const BOARD_BOTTOM = 196;
 const FOOT_TOP = 812;
+const MARGINS = { top: BOARD_BOTTOM / STAGE_H + 0.01, bottom: (STAGE_H - FOOT_TOP) / STAGE_H };
 
 type Phase = StandState['phase'];
 
@@ -63,14 +64,6 @@ export function Qr({ text }: { text: string }) {
     <svg className="lvst-qr" viewBox={`-1 -1 ${qr.size + 2} ${qr.size + 2}`} role="img" aria-label={`QR-код: ${shortLink(text)}`} shapeRendering="crispEdges">
       <path d={qr.path} fill="#0B121C" />
     </svg>
-  );
-}
-
-function Letter({ i, big = false }: { i: number; big?: boolean }) {
-  return (
-    <span className={`lvst-letter${big ? ' lvst-letter--big' : ''}`} style={{ background: ZONE_COLOURS[i % ZONE_COLOURS.length] }}>
-      {STAND_LETTERS[i] ?? '?'}
-    </span>
   );
 }
 
@@ -149,113 +142,10 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const bossKind: BossKind = s.settings.boss ?? s.boss.kind ?? 'clock';
 
   // ── the 3D scene ──
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<StandScene | null>(null);
-  const [failed, setFailed] = useState(false);
-  const timerRef = useRef<HTMLDivElement>(null);
-  const countRefs = useRef<Array<HTMLElement | null>>([]);
-  const aliveRef = useRef<HTMLElement>(null);
-  const ghostsRef = useRef<HTMLElement>(null);
-  const ghostPillRef = useRef<HTMLElement>(null);
   const sound = useMemo(() => hostSound(), []);
-  // the reveal shows the room's counts; the live ones from the flags only while the question runs
-  const liveCounts = useRef(true);
-  liveCounts.current = phase !== 'reveal';
-  // what the sound needs from the room's state without a render: how many stood (the cheer), the boss (its alarm)
-  const stoodRef = useRef(0);
-  stoodRef.current = rs?.res?.stood ?? 0;
-  const bossRef = useRef(bossKind);
-  bossRef.current = bossKind;
-  const faceRef = useRef<TimerFace>({ sec: null, ready: false, hot: false, left: 0 });
+  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, rowsRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
   const placesRef = useRef(3);
   placesRef.current = Math.min(3, (rs?.top ?? dbTop(s))?.length ?? 3);
-  const hud = useMemo<StandHud>(
-    () => ({
-      timer(face: TimerFace) {
-        // the 3-2-1 on its seconds, and the open when it ends
-        const was = faceRef.current;
-        faceRef.current = face;
-        if (face.ready && face.sec !== null && face.sec !== was.sec) sound.count(face.sec);
-        else if (was.ready && !face.ready && face.sec !== null && face.sec > 0) sound.count(0);
-        const el = timerRef.current;
-        if (!el) return;
-        if (face.hot) el.dataset.hot = '';
-        else delete el.dataset.hot;
-        if (face.ready) el.dataset.ready = '';
-        else delete el.dataset.ready;
-        const b = el.querySelector('b');
-        if (b) b.textContent = face.sec === null ? '' : String(face.sec);
-        el.style.setProperty('--left', String(face.left));
-      },
-      tally(counts, alive, ghosts) {
-        if (liveCounts.current) {
-          counts.forEach((c, i) => {
-            const el = countRefs.current[i];
-            if (el) el.textContent = nb(c);
-          });
-        }
-        if (aliveRef.current) aliveRef.current.textContent = nb(alive);
-        if (ghostsRef.current) ghostsRef.current.textContent = nb(ghosts);
-        if (ghostPillRef.current) ghostPillRef.current.hidden = ghosts === 0;
-      },
-      cue(c: StandCue) {
-        if (c === 'tick' || c === 'tickLast') sound.tick(c === 'tickLast');
-        else if (c === 'warn') {
-          // the last seconds: the loop hurries, the clock rings (the skeleton roars)
-          sound.hurry(true);
-          if (bossRef.current === 'clock') sound.alarm();
-          else sound.roar();
-        } else if (c === 'stomp') sound.stomp();
-        else if (c === 'impact') sound.collapse();
-        else if (c === 'cheer') sound.cheer(stoodRef.current);
-        else if (c === 'rise') sound.rise();
-        else if (c === 'back') sound.restore();
-        else if (c === 'hunt') sound.roar();
-        else if (c === 'caught') sound.slam();
-      },
-    }),
-    [sound],
-  );
-  const margins = useMemo(() => ({ top: BOARD_BOTTOM / STAGE_H + 0.01, bottom: Math.max(0.01, (STAGE_H - FOOT_TOP) / STAGE_H) }), []);
-  // knobs for a slow machine (a recording on a CPU-only browser): ?q=0…5 pins the quality, ?aa=0, ?px=0.6
-  const viewKnobs = useMemo(() => {
-    const p = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-    const q = p.get('q');
-    const px = Number(p.get('px'));
-    return {
-      quality: q !== null && /^[0-5]$/.test(q) ? Number(q) : ('auto' as const),
-      antialias: p.get('aa') !== '0',
-      maxPixelRatio: px > 0.2 && px <= 2 ? px : undefined,
-      preserveDrawingBuffer: p.get('pdb') === '1',
-    };
-  }, []);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!room || !canvas) return undefined;
-    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view: viewKnobs });
-    sceneRef.current = scene;
-    scene.start().catch((e: unknown) => {
-      console.error('live: the projector 3D did not start', e);
-      setFailed(true);
-    });
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('bench')) {
-      const w = window as unknown as { __stand?: StandScene; __standBench?: (n: number) => unknown };
-      w.__stand = scene;
-      w.__standBench = (n: number) => scene.bench(n);
-      const m = w as unknown as { __standStep: (dt: number) => void; __standManual: (on: boolean) => void };
-      m.__standStep = (dt: number) => scene.step(dt);
-      m.__standManual = (on: boolean) => scene.manual(on);
-    }
-    return () => {
-      scene.dispose();
-      sceneRef.current = null;
-    };
-  }, [room, hud, bossKind, margins, viewKnobs]);
-  // a hero changed in the lobby reaches the projector through the database's roster (the room keeps the first look)
-  const looks = useMemo(() => new Map<string, unknown>(s.roster.map((r) => [r.player_id, r.look])), [s.roster]);
-  useEffect(() => {
-    sceneRef.current?.setLooks(looks);
-  }, [looks, room]);
 
   // ── sound and keys ──
   const muted = useSyncExternalStore(sound.subscribe, sound.isMuted, sound.isMuted);
@@ -371,14 +261,21 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const qi = rs ? rs.qi : s.qi;
   const qCount = rs?.q_count ?? s.q_count;
   const res = rs?.res ?? null;
+  const { id: kind, words } = roundOf(rs);
+  const gameName = nameOfGame(room?.client.stand.hello ?? null);
+  // the round's result waits for its blow (useBlow.ts): until then the board and the pills keep the question, with 0 on
+  // the clock; the teacher's buttons and the music go by the room's phase
+  const shown: Phase = phase === 'reveal' && !told ? 'open' : phase;
+  // every right zone of the question (several stay up in a question of several right answers)
+  const keys = shown === 'reveal' && res ? resKeys(res) : null;
   const inQuestion = phase === 'countdown' || phase === 'open' || phase === 'reveal';
   // the question's pictures: the database question's, while it is the round's
   const pics = useLivePictures(inQuestion && s.question && s.qi === qi ? s.question.pictures : undefined, game.picture);
   const stem = inQuestion && q ? pics.stem : undefined;
   const [big, setBig] = useState(false);
-  useEffect(() => setBig(false), [qi, phase]);
+  useEffect(() => setBig(false), [qi, shown]);
   const top = rs?.top ?? dbTop(s);
-  const fastest = phase === 'reveal' ? fastestName(rs, nameOf) : null;
+  const fastest = shown === 'reveal' ? fastestName(rs, nameOf) : null;
   const lastQuestion = qi >= qCount - 1;
   const canNext = (phase === 'reveal' && s.state === 'reveal') || (phase === 'leaderboard' && s.state === 'leaderboard');
   const nextLabel = phase === 'reveal' ? (lastQuestion ? STAND.nextLast : STAND.next) : STAND.nextQuestion;
@@ -388,17 +285,16 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const accuracy = rs?.acc ?? s.final?.accuracy_pct ?? null;
   // ?fps=1: a corner readout for checking the projector laptop (never by default)
   const showFps = useMemo(() => fpsWanted(), []);
-  const counts = res?.counts;
 
   return (
-    <div className="lvst" data-phase={phase}>
-      <canvas ref={canvasRef} className="lvst-canvas" aria-hidden="true" />
-      <Stage fit={fit} label={STAND.name}>
+    <div className="lvst" data-phase={phase} data-blown={shown === 'reveal' ? '' : undefined}>
+      <canvas ref={canvasRef} className="lvst-canvas" data-plain={plain ? '' : undefined} aria-hidden="true" />
+      <Stage fit={fit} label={gameName}>
         <div className="lvst-brand">
           <span className="lvh-logo" aria-label="Meldy">
             Meldy<i />
           </span>
-          <b>{STAND.name}</b>
+          <b>{inQuestion ? words.name : gameName}</b>
           {inQuestion || phase === 'leaderboard' ? (
             <>
               <span>{STAND.question(qi + 1, qCount)}</span>
@@ -409,7 +305,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
           ) : null}
         </div>
 
-        <div className="lvst-head" style={{ width: Math.min(1100, width - 660) }}>
+        <div className="lvst-head" style={{ width: Math.min(1100, width - 660), ['--lvmv-w' as string]: `${width - 500}px` }}>
         <section className="lvst-board lvbt-board" aria-live="polite" data-pic={stem !== undefined ? '' : undefined}>
           {stem !== undefined ? <StemFigure stem={stem} big={big} onToggle={() => setBig((v) => !v)} /> : null}
           {phase === 'lobby' ? (
@@ -426,22 +322,12 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
               </div>
             </div>
           ) : inQuestion && q ? (
-            phase === 'reveal' && res ? (
-              <div className="lvst-q lvst-q--reveal lvbt-q" key={`r${qi}`}>
-                <span className="lvst-hint">{STAND.right}</span>
-                <div className="lvst-answer">
-                  <Letter i={res.key} big />
-                  <span>{q.options[res.key]}</span>
-                </div>
-                {/* a number played as ranges: the true value inside the right range (20261102090200_live_ranges.sql) */}
-                {res.num && res.num.forms.length > 0 ? (
-                  <span className="lvbt-range-value">{RANGES.value(numberAnswer(res.num.forms, res.num.tolerance, res.num.unit))}</span>
-                ) : null}
-              </div>
+            keys ? (
+              <RightAnswer key={`r${qi}`} text={q.text} options={q.options} keys={keys} num={res?.num ?? null} />
             ) : (
               <div className="lvst-q lvbt-q" key={`q${qi}`}>
-                <span className="lvst-hint">{rs?.chase ? STAND.chaseHint : STAND.hint}</span>
-                {rs?.q?.ranges ? <span className="lvbt-multi">{RANGES.hint}</span> : null}
+                <span className="lvst-hint">{words.board}</span>
+                <RoundHint ranges={!!rs?.q?.ranges} multi={rs?.q?.multi} />
                 <h1 className="lvst-q-text" data-long={q.text.length > 70 ? '' : undefined}>
                   {q.text}
                 </h1>
@@ -461,45 +347,19 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         </section>
 
         {inQuestion && q ? (
-          <ol className="lvst-options lvbt-options" key={`o${qi}`} data-revealed={phase === 'reveal' && res ? '' : undefined} data-wide={q.options.length > 4 ? '' : undefined}>
-            {q.options.map((text, i) => (
-              <li key={i} data-key={res && res.key === i ? '' : undefined} data-dim={res && res.key !== i ? '' : undefined}>
-                <Letter i={i} />
-                <OptionPic pic={pics.options[i]} />
-                <span className="lvst-opt-text">{text}</span>
-                <b
-                  className="lvst-opt-count"
-                  ref={(el) => {
-                    countRefs.current[i] = el;
-                  }}
-                >
-                  {counts ? nb(counts[i] ?? 0) : '0'}
-                </b>
-              </li>
-            ))}
-          </ol>
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} rowsRef={rowsRef} />
         ) : null}
         </div>
 
-        {phase === 'reveal' && res ? (
+        {shown === 'reveal' && res ? (
           <div className="lvst-result" key={`res${qi}`}>
-            <div className="lvst-stood">
-              {res.stood > 0 ? (
-                <>
-                  {STAND.stood(res.stood, res.of).before}
-                  <b>{STAND.stood(res.stood, res.of).n}</b>
-                  {STAND.stood(res.stood, res.of).after}
-                </>
-              ) : (
-                STAND.nobody
-              )}
-            </div>
+            <Counted words={words} n={countOf(kind, res)} of={res.of} />
             {fastest ? <div className="lvst-fastest">{STAND.fastest(fastest.name, fastest.pts)}</div> : null}
           </div>
         ) : null}
 
         <div className="lvst-side">
-          {phase === 'countdown' || phase === 'open' ? (
+          {shown === 'countdown' || shown === 'open' ? (
             <div className="lvst-timer" ref={timerRef} role="timer">
               <b />
             </div>
@@ -520,12 +380,6 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
                   <i className="lvst-dot lvst-dot--ghost" />
                   {STAND.ghosts} <b ref={ghostsRef}>0</b>
                 </span>
-                {rs?.chase && (rs.caught ?? 0) > 0 ? (
-                  <span className="lvst-pill lvst-pill--caught">
-                    <i className="lvst-dot lvst-dot--caught" />
-                    {STAND.caught} <b>{nb(rs.caught ?? 0)}</b>
-                  </span>
-                ) : null}
               </>
             )}
           </div>

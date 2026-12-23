@@ -5,8 +5,12 @@ reads where every character stands, writes the answers through ``live_stand_clos
 token the room already holds) and gets the key and every player's result back. Then the floor drops everywhere but the
 right zone: who is not on it falls and becomes a ghost; a ghost on the right zone comes back when the floor returns.
 
+A question can also be played as one of three other kinds (``live_move_rounds.py``): with «Дедлайн» hunting the class,
+on an obstacle track, or with snowballs thrown into a train. The game below is the same for all four; what differs is
+in the round's rule: the place, where everyone starts, what happens each tick, how an answer is read.
+
 Two parts:
-- ``StandGame`` — the rules inside the room (``RoomHooks``): zone tracking each tick of a question, the decision at
+- ``StandGame`` — the game inside the room (``RoomHooks``): the round's place and rule, the answers at
   ``closes + 250 ms``, the result's visuals (falls, freezes, ghosts, the floor), the JSON the clients get. No I/O.
 - ``StandMode`` — the glue: it follows the live game's state (``live_host_state`` once a second, at once after the
   host's ``sync``), turns its times into room ms, writes the answers with retries, and sends the messages. Every
@@ -22,58 +26,26 @@ import asyncio
 import json
 import logging
 import math
-import time
 from collections import deque
 from datetime import datetime
 from typing import Any, Callable
 
 import live_move as lm
+import live_move_rounds as rounds
 from live_move_modes import GameSource, Mode
+from live_move_rounds import ARENA, HOLD, LETTERS, STAGE
 
 log = logging.getLogger("live_move")
 
 PROTOCOL = 1
 
-# The arena (MODE_STAND.md §3): zone i is option i; the letters are for display. Six zones on the tile grid: А Б on the
-# far row's corners, В Г on the near row's, Д Е in the middle column above and below the stage; a question with fewer
-# options closes the rest (a character on a closed zone answers nothing).
-ARENA: dict[str, Any] = {
-    "w": 1600, "h": 900,
-    "solids": [
-        {"rect": [0, 0, 1600, 160]},                                   # the back wall under the question board
-        {"rect": [0, 160, 20, 740]}, {"rect": [1580, 160, 20, 740]}, {"rect": [0, 880, 1600, 20]},
-        {"circle": [800, 520, 80]},                                    # the stage, where «Дедлайн» stands
-    ],
-    "zones": [
-        {"id": "А", "rect": [80, 220, 420, 240]}, {"id": "Б", "rect": [1100, 220, 420, 240]},
-        {"id": "В", "rect": [80, 580, 420, 240]}, {"id": "Г", "rect": [1100, 580, 420, 240]},
-        {"id": "Д", "rect": [560, 220, 480, 180]}, {"id": "Е", "rect": [560, 640, 480, 180]},
-    ],
-    "spawns": [[560, 520], [1040, 520], [300, 520], [1300, 520]],
-    "npc_spawns": [[800, 520]],
-}
-STAGE = [800, 520, 80]
 FLOOR = {"x": 20, "y": 160, "tile": 60, "cols": 26, "rows": 12}
-LETTERS = ["А", "Б", "В", "Г", "Д", "Е"]
 
 ALARM_MS = 3000          # the last seconds the alarm shakes (clients only)
-DECIDE_LAG_MS = 250      # zones are read this long after the deadline: commands sent before zero have arrived
+DECIDE_LAG_MS = rounds.LATE_MS   # zones are read this long after the deadline: commands sent before zero have arrived
 FALL_MS = 900            # a character that fell cannot move while it falls
-FLOOR_MS = 4000          # the floor is down this long after the stomp
 POLL_S = 1.0             # live_host_state, unless the host's «sync» comes first
 WRITE_WINDOW_S = 7.0     # retries of the write; the database closes an open stand question by itself after 8 s
-HOLD = 1 << 40           # frozen «until further notice» (a tick far away)
-
-# Mode B «Убеги от Дедлайна» (MODE_RUN.md): every second movement round «Дедлайн» leaves its stage and hunts the class.
-HUNT_SPEED = 215.0       # a player runs 260: the hunter can be escaped, not by standing still
-HUNT_STOP_MS = 2000      # the hunters are called back this long before zero (the stomp is from the stage)
-HUNT_FROM = (800.0, 630.0)   # where they come down: in front of the stage
-HUNT_GAP = 90.0          # between hunters coming down together
-KNOCK = 180.0            # a catch throws the character at least this far from the hunter
-KNOCK_MAX = 900.0        # and on until it is off every zone (it loses the zone it held)
-CAUGHT_MS = 1500         # and it cannot move this long
-SAFE_MS = 2000           # nobody catches it again this long after a catch
-HUNTER_REST_MS = 1000    # the hunter stands and roars this long after a catch
 
 
 def stand_points(elapsed_ms: int, time_s: int, streak_after: int, speed: bool, ghost: bool) -> int:
@@ -148,12 +120,19 @@ class StandGame(lm.RoomHooks):
     ``on_decide(qi, answers)`` fires once per question at the deadline; ``on_change()`` whenever the picture the
     clients see changed by time (countdown → open, the floor back)."""
 
-    def __init__(self, *, time_s: int = 15, speed: bool = True, q_count: int = 0, boss: str = "clock") -> None:
+    def __init__(self, *, time_s: int = 15, speed: bool = True, q_count: int = 0, boss: str = "clock",
+                 game_id: str = "", round_kind: str = rounds.MIX) -> None:
         self.room: lm.Room | None = None
         self.time_s = time_s
         self.speed = speed
         self.q_count = q_count
         self.boss = boss if boss in ("clock", "skeleton") else "clock"
+        self.game_id = game_id
+        self.round_kind = round_kind                       # settings.round_kind: one kind for every round, or «mix»
+        self.rule: rounds.RoundRule = rounds.StandRule()   # this round's (the last one's until the next begins)
+        self.placed: set[int] = set()                      # entity ids lined up for this round
+        # Whether the projectors and the phones in the room know the new places (StandMode asks their sockets).
+        self.screens: Callable[[], tuple[bool, bool]] = lambda: (False, False)
         self.players = 0
         self.phase = "lobby"
         self.qi = -1
@@ -173,15 +152,15 @@ class StandGame(lm.RoomHooks):
         self.me: dict[str, dict[str, Any]] = {}            # live_players.id → the phone's own numbers
         self.track: dict[int, tuple[int, float]] = {}      # entity id → (zone index + 1, room ms it entered)
         self.at_decision: dict[int, int] = {}              # entity id → zone at the decision
-        self.chase = False                                 # this round «Дедлайн» hunts (mode B)
-        self.catches = 0                                   # catches in this round
+        self.catches = 0                                   # catches in this round (the chase)
         self.on_decide: Callable[[int, list[dict[str, Any]]], None] | None = None
         self.on_change: Callable[[], None] | None = None
 
     # ── the game's state (from the database) ──
 
     def begin(self, qi: int, q: dict[str, Any], opens_ms: float, closes_ms: float, now_ms: float) -> None:
-        """Question qi is announced (countdown) or already open: track zones from now on."""
+        """Question qi is announced (countdown) or already open: its kind, its place, everyone on their spot. One
+        found already closed (a room that restarted in the reveal) is shown on the arena."""
         self.qi = qi
         self.q = {"text": q.get("text", ""), "options": list(q.get("options") or [])}
         if isinstance(q.get("multi"), int) and not isinstance(q.get("multi"), bool) and q["multi"] > 1:
@@ -201,22 +180,49 @@ class StandGame(lm.RoomHooks):
         self.at_decision = {}
         self._floor_up()
         self._release()
-        self._call_off()
-        self.chase = self.chase_round(qi)
+        self._leave()
         self.catches = 0
         self.phase = "countdown" if now_ms < opens_ms else "open"
+        self.rule = rounds.RULES[self.kind_for(qi) if now_ms < closes_ms else "stand"]()
+        if self.room is not None:
+            moved = self._lay()
+            if moved or (self.lines_up and now_ms < closes_ms):
+                self._line_up_all(late=now_ms >= opens_ms)
+            self.rule.begin(self)
 
-    def chase_round(self, qi: int) -> bool:
-        """«Встань на ответ» of every question: the second, fourth, … question is a chase."""
-        return qi % 2 == 1
+    def round_no(self, qi: int) -> int:
+        """Which of the game's movement rounds question qi is, from 0: every question of «Встань на ответ» is one."""
+        return qi
+
+    def round_total(self) -> int:
+        return self.q_count or len(rounds.KINDS_READY)
+
+    def kind_for(self, qi: int) -> str:
+        worlds = rounds.worlds_ok(self.round_kind, *self.screens())
+        return rounds.kind_of(self.round_no(qi), self.round_kind, self.game_id, worlds)
+
+    def kinds(self) -> list[str]:
+        """The kinds this game can come to, for the screens to load their places early. A phone that knows the arena
+        only may come and go, so it does not count here."""
+        worlds = self.screens()[0]
+        used = {rounds.kind_of(i, self.round_kind, self.game_id, worlds) for i in range(self.round_total())}
+        return [k for k in rounds.KINDS_READY if k in used]
+
+    def seed(self) -> int:
+        return rounds.round_seed(self.game_id, self.qi)
+
+    @property
+    def lines_up(self) -> bool:
+        """Whether everyone starts the round from its line. On the arena of the full game they go on from where they
+        stand: the way from one answer to the next is a part of it."""
+        return self.rule.world != "arena"
 
     def set_phase(self, phase: str, *, top: list[dict[str, Any]] | None = None, acc: int | None = None) -> None:
         """lobby, leaderboard, podium or ended: the floor is up and nobody is held."""
         if self.floor == "down":
             self._floor_up()
         self._release()
-        self._call_off()
-        self.chase = False
+        self._leave()
         self.phase = phase
         self.top = top if phase in ("leaderboard", "podium") else None
         self.acc = acc if phase == "podium" else None
@@ -232,8 +238,10 @@ class StandGame(lm.RoomHooks):
                 self._paint(p, p.pid in self.ghosts)
 
     def on_player(self, p: lm.Player) -> None:
-        """A (re)joining character gets its ghost flag (the database's word)."""
+        """A (re)joining character gets its ghost flag (the database's word); a new one in a round that lines up gets
+        its place."""
         self._paint(p, p.pid in self.ghosts)
+        self._line_up_late(p)
 
     # ── each tick ──
 
@@ -243,18 +251,19 @@ class StandGame(lm.RoomHooks):
             now = room.t_ms()
             if phase == "countdown" and now >= self.opens_ms:
                 self.phase = "open"
-                self._changed()
-            if self.chase:
-                self._hunt(room, now)
+                self.changed()
             if self.decided:
                 return
-            zone_index = room.map.zone_index
-            track = self.track
-            for p in room.players.values():
-                z = zone_index(p.x, p.y)
-                rec = track.get(p.id)
-                if rec is None or rec[0] != z:
-                    track[p.id] = (z, now)
+            if self.phase == "open":
+                self.rule.tick(self, now)
+            if self.rule.by_place:
+                zone_index = room.map.zone_index
+                track = self.track
+                for p in room.players.values():
+                    z = zone_index(p.x, p.y)
+                    rec = track.get(p.id)
+                    if rec is None or rec[0] != z:
+                        track[p.id] = (z, now)
             if self.phase == "open" and now >= self.closes_ms + DECIDE_LAG_MS:
                 answers = self.decide(room, now)
                 if self.on_decide is not None:
@@ -262,23 +271,22 @@ class StandGame(lm.RoomHooks):
         elif self.floor == "down" and room.t_ms() >= self.back_at:
             self._floor_up()
             self._release()
-            self._changed()
+            self.changed()
 
     def decide(self, room: lm.Room, now: float) -> list[dict[str, Any]]:
-        """The answers at this moment: connected players whose centre is in a live zone; elapsed = when they entered
-        it − opens (0 when they were there before). Everyone is held still until the result."""
+        """The answers at this moment: connected players with a live zone; elapsed as the round's rule counts it (on
+        the arena: when they entered the zone − opens, 0 when they were there before). Everyone is held still until
+        the result."""
         self.decided = True
-        self._call_off()
+        self.rule.close(self)
         answers: list[dict[str, Any]] = []
         time_ms = self.time_s * 1000
         for p in room.players.values():
             p.frozen_until = HOLD
-            rec = self.track.get(p.id)
-            z = rec[0] if rec is not None else room.map.zone_index(p.x, p.y)
+            z, ms = self.rule.answer(self, p) or (room.zone_of(p), now - self.opens_ms)
             self.at_decision[p.id] = z
             if p.connected and 1 <= z <= self.n:
-                since = rec[1] if rec is not None else now
-                answers.append({"p": p.pid, "c": z - 1, "e": int(min(max(since - self.opens_ms, 0.0), time_ms))})
+                answers.append({"p": p.pid, "c": z - 1, "e": int(min(max(ms, 0.0), time_ms))})
         return answers
 
     # ── the result ──
@@ -313,7 +321,7 @@ class StandGame(lm.RoomHooks):
                 ghosts.add(pid)
             if out and p is not None:
                 # Joined after the question opened: nothing counts; off the right zone they fall and come back.
-                on_island = self.at_decision.get(p.id, room.map.zone_index(p.x, p.y)) - 1 in keys
+                on_island = self.at_decision.get(p.id, room.zone_of(p)) - 1 in keys
                 fell_now = not on_island and not ghost
                 if fell_now:
                     back.append(p.id)
@@ -354,7 +362,8 @@ class StandGame(lm.RoomHooks):
         self.applied_qi = qi
         self.phase = "reveal"
         self.floor = "down"
-        self.back_at = now_ms + FLOOR_MS
+        self.rule.apply(self, set(fell), now_ms)
+        self.back_at = now_ms + self.rule.hold_ms
         counts = res.get("counts") if isinstance(res.get("counts"), list) else []
         self.res = {
             "qi": qi, "key": key, **({"keys": keys} if len(keys) > 1 else {}), **number_of(res), "counts": counts, "stood": stood, "of": int(res.get("active") or 0),
@@ -378,7 +387,7 @@ class StandGame(lm.RoomHooks):
     def hello(self) -> dict[str, Any]:
         return {"t": "stand", "k": "hello", "v": PROTOCOL, "boss": self.boss, "q_count": self.q_count,
                 "time_s": self.time_s, "speed": self.speed, "stage": STAGE, "floor": FLOOR, "letters": LETTERS,
-                "alarm_ms": ALARM_MS, "fall_ms": FALL_MS, "floor_ms": FLOOR_MS}
+                "alarm_ms": ALARM_MS, "fall_ms": FALL_MS, "floor_ms": rounds.RoundRule.hold_ms, "kinds": self.kinds()}
 
     def state(self, host: bool) -> dict[str, Any]:
         q = self.q if self.phase in ("countdown", "open", "reveal") else None
@@ -390,72 +399,69 @@ class StandGame(lm.RoomHooks):
                 "opens": int(self.opens_ms) if q is not None else None,
                 "closes": int(self.closes_ms) if q is not None else None,
                 "floor": self.floor, "res": res, "top": self.top, "acc": self.acc,
-                "chase": self.chase and q is not None, "caught": self.catches if q is not None else 0}
+                "chase": self.rule.id == "chase" and q is not None, "caught": self.catches if q is not None else 0,
+                **self.round_fields()}
+
+    def round_fields(self) -> dict[str, Any]:
+        """The kind and what belongs to it. It stays between questions: the room keeps the last round's place."""
+        return self.rule.extra(self) if self.qi >= 0 else {}
 
     def me_of(self, pid: str) -> dict[str, Any] | None:
         me = self.me.get(pid)
         return None if me is None else {"t": "stand", "k": "me", **me}
 
-    # ── mode B: the hunt ──
+    # ── the hunt (RoomHooks), as the round's rule has it ──
 
     def can_chase(self, room: lm.Room, npc: lm.Npc, p: lm.Player) -> bool:
-        """Hunted: a connected character, not a ghost, not just caught or held."""
-        return (self.chase and p.connected and room.tick >= p.caught_until and room.tick >= p.frozen_until
-                and not p.mode_flags & lm.F_GHOST)
+        return self.rule.can_chase(room, npc, p)
+
+    def prey_score(self, room: lm.Room, npc: lm.Npc, p: lm.Player, distance: float) -> float:
+        return self.rule.prey_score(room, npc, p, distance)
 
     def on_catch(self, room: lm.Room, npc: lm.Npc, p: lm.Player) -> None:
-        """Caught: thrown off the zone it held — KNOCK units away from the hunter, on until it is out of every zone
-        (towards the stage when a wall stops it); in small steps, so no wall or the stage is crossed. Held CAUGHT_MS,
-        safe for SAFE_MS; the hunter rests HUNTER_REST_MS."""
-        m = room.map
-        dx = p.x - npc.x
-        dy = p.y - npc.y
-        d = math.hypot(dx, dy)
-        if d < 1e-6:
-            dx, dy, d = 0.0, 1.0, 1.0
-        step = lm.PLAYER_R * 0.9
-        ux, uy = dx / d * step, dy / d * step
-        gone = 0.0
-        while gone < KNOCK or (m.zone_index(p.x, p.y) and gone < KNOCK_MAX):
-            x, y = lm.move_circle(m, p.x, p.y, ux, uy, lm.PLAYER_R)
-            if math.hypot(x - p.x, y - p.y) < step * 0.3:
-                # a wall: on towards the stage's centre
-                cx, cy = STAGE[0] - p.x, STAGE[1] - p.y
-                c = math.hypot(cx, cy) or 1.0
-                ux, uy = cx / c * step, cy / c * step
-                x, y = lm.move_circle(m, p.x, p.y, ux, uy, lm.PLAYER_R)
-            p.x, p.y = x, y
-            gone += step
-        hz = room.tick_hz
-        p.frozen_until = max(p.frozen_until, room.tick + math.ceil(CAUGHT_MS * hz / 1000))
-        p.caught_until = room.tick + math.ceil(SAFE_MS * hz / 1000)
-        npc.paused_until = room.tick + math.ceil(HUNTER_REST_MS * hz / 1000)
-        self.catches += 1
-        room.emit({"t": "ev", "k": "caught", "id": p.id, "by": npc.id})
-        self._changed()                                    # the boards' «Поймал N»
-
-    def hunters_for(self, players: int) -> int:
-        """One hunter, a second past 12 players, a third past 24."""
-        return 1 + (players > 12) + (players > 24)
-
-    def _hunt(self, room: lm.Room, now: float) -> None:
-        """The hunters are out while the round is open, until HUNT_STOP_MS before zero."""
-        out = self.phase == "open" and not self.decided and now < self.closes_ms - HUNT_STOP_MS
-        if out and not room.npcs:
-            n = self.hunters_for(sum(1 for p in room.players.values() if p.connected))
-            for k in range(n):
-                npc = room.add_npc("hunter")
-                npc.speed = HUNT_SPEED
-                npc.x, npc.y = lm.move_circle(room.map, HUNT_FROM[0] + (k - (n - 1) / 2) * HUNT_GAP, HUNT_FROM[1],
-                                              0.0, 0.0, npc.r)
-        elif not out and room.npcs:
-            room.remove_npcs()
-
-    def _call_off(self) -> None:
-        if self.room is not None and self.room.npcs:
-            self.room.remove_npcs()
+        self.rule.on_catch(self, npc, p)
 
     # ── inside ──
+
+    def _lay(self) -> bool:
+        """The round's place under everyone, when it is not there yet: True when the map changed."""
+        room = self.room
+        game_map = lm.parse_map(self.rule.map(self.n, self.time_s))
+        if room.world == self.rule.world and room.map == game_map:
+            return False
+        room.set_map(game_map, self.rule.world)
+        return True
+
+    def _line_up_all(self, late: bool) -> None:
+        """Everyone on the start of the round, ghosts last. The order is that of joining, turned by a row with each
+        question: nobody starts from the back every time."""
+        self.placed = set()
+        everyone = list(self.room.players.values())
+        living = [p for p in everyone if p.pid not in self.ghosts]
+        turn = rounds.ROW * max(0, self.qi) % len(living) if living else 0
+        for k, p in enumerate(living[turn:] + living[:turn] + [p for p in everyone if p.pid in self.ghosts]):
+            self._put(p, k, late)
+
+    def _line_up_late(self, p: lm.Player) -> None:
+        """One who comes when the others are on their places (a new phone; a reconnect stays where it is)."""
+        if self.room is not None and self.lines_up and self.phase in ("countdown", "open") and not self.decided \
+                and p.id not in self.placed:
+            self._put(p, None, self.phase == "open")
+
+    def _put(self, p: lm.Player, k: int | None, late: bool) -> None:
+        room = self.room
+        x, y = self.rule.spot(self, p, k, late)
+        p.x, p.y = lm.move_circle(room.map, x, y, 0.0, 0.0, lm.PLAYER_R)
+        if self.rule.starts_held:
+            p.frozen_until = room.ticks(self.opens_ms)
+        self.placed.add(p.id)
+
+    def _leave(self) -> None:
+        """The round is over: its rule stops, nobody is counted in one of its zones."""
+        if self.room is not None:
+            self.rule.close(self)
+            for p in self.room.players.values():
+                p.mode_zone = 0
 
     def _paint(self, p: lm.Player, ghost: bool) -> None:
         p.mode_flags = (p.mode_flags | lm.F_GHOST) if ghost else (p.mode_flags & ~lm.F_GHOST)
@@ -471,7 +477,7 @@ class StandGame(lm.RoomHooks):
             for p in self.room.players.values():
                 p.frozen_until = 0
 
-    def _changed(self) -> None:
+    def changed(self) -> None:
         if self.on_change is not None:
             self.on_change()
 
@@ -493,12 +499,11 @@ class StandMode(Mode):
         self.runner = runner
         self.source = source
         self.game_id: str = runner.game_id
-        self.game = StandGame(time_s=int(settings.get("time_s") or 15), speed=bool(settings.get("speed", True)),
-                              q_count=int(host_state.get("q_count") or 0), boss=str(settings.get("boss") or "clock"))
+        self.play(StandGame(time_s=int(settings.get("time_s") or 15), speed=bool(settings.get("speed", True)),
+                            q_count=int(host_state.get("q_count") or 0), boss=str(settings.get("boss") or "clock"),
+                            game_id=self.game_id, round_kind=str(settings.get("round_kind") or rounds.MIX)))
         self.game.players = int(host_state.get("players") or 0)
-        self.game.on_decide = self._on_decide
-        self.game.on_change = self.broadcast
-        self.hooks = self.game
+        self.host_worlds = False                         # whether the last projector seen knows the new places
         self.clock = OffsetClock()
         self.rev: int | None = None
         self.writing: int | None = None                  # the question a write (or a fetch) is under way for
@@ -510,12 +515,27 @@ class StandMode(Mode):
         self._poke: asyncio.Event | None = None
         self._tasks: set[asyncio.Task] = set()
 
+    def play(self, game: StandGame) -> None:
+        """Ties the rules to this room's database calls and sockets."""
+        self.game = game
+        game.on_decide = self._on_decide
+        game.on_change = self.broadcast
+        game.screens = self.screens
+        self.hooks = game
+
+    def screens(self) -> tuple[bool, bool]:
+        """Whether every projector and every phone connected now knows the new places. While the projector reloads,
+        what it said last holds."""
+        hosts = self.runner.hosts
+        return (all(c.worlds for c in hosts) if hosts else self.host_worlds, all(c.worlds for c in self.runner.conns.values()))
+
     # ── Mode ──
 
     def game_map(self) -> lm.GameMap:
         return arena_map()
 
     def attach(self, room: lm.Room) -> None:
+        room.world = self.game.rule.world
         self.game.room = room
 
     def start(self) -> None:
@@ -528,9 +548,15 @@ class StandMode(Mode):
             if t is not asyncio.current_task():
                 t.cancel()
 
-    def on_join(self, conn: Any) -> None:
+    def greet(self, conn: Any) -> None:
+        """What a socket means to the game, whichever screen it is."""
+        if conn.role == "host":
+            self.host_worlds = conn.worlds
         if conn.player is not None:
             self.game.on_player(conn.player)
+
+    def on_join(self, conn: Any) -> None:
+        self.greet(conn)
         conn.send_text(_dumps(self.game.hello()))
         conn.send_text(_dumps(self.game.state(conn.role == "host")))
         if conn.player is not None:
@@ -550,6 +576,7 @@ class StandMode(Mode):
     # ── sending ──
 
     def broadcast(self) -> None:
+        self.runner.send_events()                        # a new map goes out before the state that is played on it
         phones = _dumps(self.game.state(False))
         hosts = _dumps(self.game.state(True))
         for c in self.runner.hosts:
@@ -570,11 +597,6 @@ class StandMode(Mode):
         if self._poke is not None:
             self._poke.set()
 
-    def room_now(self) -> float:
-        """Room ms now (the last tick's time plus what passed since it started)."""
-        room = self.runner.room
-        return room.t_ms() + max(0.0, time.perf_counter() - self.runner.tick_at) * 1000.0
-
     async def _poll_loop(self) -> None:
         assert self._poke is not None
         while not self.stopped:
@@ -586,7 +608,7 @@ class StandMode(Mode):
             self._poke.clear()
 
     async def poll(self) -> None:
-        before = self.room_now()
+        before = self.runner.now_ms()
         try:
             st = await self.source.host_state(self.game_id, self.runner._host_token, self.rev)
         except asyncio.CancelledError:
@@ -594,7 +616,7 @@ class StandMode(Mode):
         except Exception:
             self.poll_errors += 1
             return
-        after = self.room_now()
+        after = self.runner.now_ms()
         self.polls += 1
         if not isinstance(st, dict):
             return
@@ -637,7 +659,7 @@ class StandMode(Mode):
                 if opens is not None and closes is not None:
                     if g.floor == "up":
                         g.sync_ghosts(roster)
-                    g.begin(qi, q, self.clock.to_room(opens), self.clock.to_room(closes), self.room_now())
+                    g.begin(qi, q, self.clock.to_room(opens), self.clock.to_room(closes), self.runner.now_ms())
                     changed = True
         elif state == "reveal":
             if g.applied_qi != qi and self.writing is None:
@@ -645,7 +667,7 @@ class StandMode(Mode):
                 # stored result (live_stand_close of a closed question writes nothing) and show it.
                 if g.qi != qi:
                     q = st.get("question") or {}
-                    g.begin(qi, q, self.room_now(), self.room_now(), self.room_now())
+                    g.begin(qi, q, self.runner.now_ms(), self.runner.now_ms(), self.runner.now_ms())
                 g.decided = True
                 self._spawn(self._write(qi, []))
         elif state in ("leaderboard", "podium"):

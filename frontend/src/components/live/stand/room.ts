@@ -5,7 +5,7 @@
  * and the socket's status.
  */
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { MoveClient, type MoveStatus, type RosterEntry, type StandHello, type StandState, type Welcome } from '../../../lib/live/move';
+import { MoveClient, type MoveStatus, type RosterEntry, type RoundEvent, type StandHello, type StandState, type Welcome, type WorldId } from '../../../lib/live/move';
 
 export interface RoomView {
   status: MoveStatus;
@@ -18,6 +18,19 @@ export interface RoomView {
   rosterRev: number;
 }
 
+/** What a 3D scene hears straight from the socket: the projector's here, the phone's from phone/session.ts. */
+export interface SceneHooks {
+  onWelcome?(w: Welcome): void;
+  onHello?(h: StandHello): void;
+  /** A character came (its roster line) or went (null). */
+  onRoster?(e: RosterEntry | null, id: number): void;
+  onState?(s: StandState, prev: StandState | null): void;
+  /** The room changed its map: another world's round begins, or the arena is back. */
+  onWorld?(world: WorldId): void;
+  /** A moment of the round: «Дедлайн» caught a character, his snowballs are on their way. */
+  onEvent?(e: RoundEvent): void;
+}
+
 type Listener = () => void;
 
 /** The client and what React reads of it, as one external store. */
@@ -26,7 +39,7 @@ export class StandRoom {
   private view: RoomView = { status: 'connecting', code: null, welcome: null, hello: null, state: null, rosterRev: 0 };
   private readonly listeners = new Set<Listener>();
   /** The scene's own hooks: called before React hears (no re-render needed for them). */
-  readonly sceneHooks = new Set<{ onWelcome?: (w: Welcome) => void; onRoster?: (e: RosterEntry | null, id: number) => void; onState?: (s: StandState, prev: StandState | null) => void; onHello?: (h: StandHello) => void; onCaught?: (id: number) => void }>();
+  readonly sceneHooks = new Set<SceneHooks>();
 
   constructor(game: string, token: string, url?: string) {
     this.client = new MoveClient({
@@ -55,9 +68,10 @@ export class StandRoom {
         } else if (e.t === 'del') {
           for (const h of this.sceneHooks) h.onRoster?.(null, e.id);
           this.set({ rosterRev: this.view.rosterRev + 1 });
-        } else if (e.t === 'ev' && e.k === 'caught') {
-          // mode B: «Дедлайн» caught a character
-          for (const h of this.sceneHooks) h.onCaught?.(e.id);
+        } else if (e.t === 'map') {
+          for (const h of this.sceneHooks) h.onWorld?.(this.world);
+        } else if (e.t === 'ev') {
+          for (const h of this.sceneHooks) h.onEvent?.(e);
         }
       },
       onStatus: (status, code) => this.set({ status, code: code ?? null }),
@@ -75,6 +89,11 @@ export class StandRoom {
   };
 
   readonly get = (): RoomView => this.view;
+
+  /** The world of the room's map. A room from before the worlds does not say: it has the arena alone. */
+  get world(): WorldId {
+    return this.client.world ?? 'arena';
+  }
 
   /** After every live_next, live_kick and live_end: the room reads the game's state at once (MODE_STAND.md §2). */
   sync(): void {

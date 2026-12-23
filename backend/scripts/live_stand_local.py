@@ -2,10 +2,13 @@
 
 The real room (live_move_api's socket and live_move_stand) with the game's database in memory
 (tests/live_stand_fake.FakeLiveDb), the live RPCs the projector calls (live_host_state, live_next, live_kick,
-live_end) answered at /rest/v1/rpc/<name> as PostgREST would, and N bots that join, walk about in the lobby and run
-to a zone in each question over the socket, as phones do.
+live_end) answered at /rest/v1/rpc/<name> as PostgREST would, and N bots that join, walk about in the lobby and play
+each question over the socket as pupils do (live_bots.py): most are right, some are slow, a few answer nothing.
 
-    python backend/scripts/live_stand_local.py --bots 30 --port 8000
+    python backend/scripts/live_stand_local.py --local --bots 30 --kind snow --port 8000
+
+--kind: every question of one kind (stand, chase, track, snow), or mix for «Все по очереди». --right all | none: a
+game where everybody is right, or nobody. --options 4,3,6: questions with that many options, in this order.
 
 Then run the frontend with VITE_SUPABASE_URL=http://127.0.0.1:8000 and /api proxied to this port with WebSockets
 (frontend/scripts/stand-local.mjs does both), and open /live/<game> with the host token in sessionStorage:
@@ -24,16 +27,17 @@ import argparse
 import asyncio
 import base64
 import json
-import math
 import os
 import random
 import sys
 import time
 from pathlib import Path
+from typing import Awaitable, Callable
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))
 sys.path.insert(0, str(HERE.parents[1] / "tests"))
+sys.path.insert(0, str(HERE.parent))
 
 import uvicorn  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
@@ -41,8 +45,9 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 from websockets.asyncio.client import connect  # noqa: E402
 from websockets.exceptions import ConnectionClosed  # noqa: E402
 
-import live_move as lm  # noqa: E402
 import live_move_api as api  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
+from live_bots import BotPhone, choose, drive  # noqa: E402
 from live_stand_fake import FakeLiveDb, FakeRefusal  # noqa: E402
 
 GAME = "5a1d0c3e-7b2f-4c11-9a6e-1f0e2d3c4b5a"
@@ -55,6 +60,7 @@ QUESTIONS = [
     ("Столица Австралии", ["Сидней", "Канберра"], 1),
     ("Какой газ растения поглощают днём?", ["Кислород", "Азот", "Углекислый газ", "Водород"], 2),
     ("Сколько сторон у шестиугольника?", ["5", "6", "8", "7"], 1),
+    ("Какая планета самая большая?", ["Венера", "Юпитер", "Марс", "Сатурн", "Уран", "Нептун"], 1),
 ]
 
 NAMES = ["Алина", "Артём", "Ева", "Миша", "Соня", "Тимур", "Вера", "Глеб", "Даша", "Егор", "Катя", "Лёва", "Маша",
@@ -94,154 +100,56 @@ class DbVerifier:
         raise api.Refused(api.CLOSE_BAD_TOKEN, "bad_token")
 
 
-def zone_targets(rng: random.Random, zone: int) -> tuple[float, float]:
-    """A spot inside zone `zone` (MODE_STAND §3), away from its edges."""
-    x0, y0 = (80, 220) if zone in (0, 2) else (920, 220)
-    if zone >= 2:
-        y0 = 580
-    return x0 + 60 + rng.random() * 480, y0 + 50 + rng.random() * 140
+def name_of(i: int) -> str:
+    """The class's names, and «Алина 2» once they have run out."""
+    again = i // len(NAMES)
+    return NAMES[i % len(NAMES)] + (f" {again + 1}" if again else "")
 
 
 class Bot:
-    """A phone: wanders in the lobby, runs to a zone in each question (mostly the right one), lets the stick go at
-    zero, pings every 2 s. Some start late, some stay in the corridor, ghosts keep playing."""
+    """A phone of the class. ``right``: "some" (the bot's own skill), "all" (always, and never late) or "none"."""
 
-    def __init__(self, i: int, url: str, db: FakeLiveDb, skill: float, seed: int) -> None:
+    def __init__(self, i: int, url: str, db: FakeLiveDb, skill: float, seed: int, right: str = "some") -> None:
         self.i = i
         self.url = url
         self.db = db
-        self.skill = skill
+        self.skill = {"all": 1.0, "none": 0.0}.get(right, skill)
         self.rng = random.Random(seed)
-        self.ws = None
-        self.you = None
-        self.pos: tuple[float, float] | None = None
-        self.state: dict | None = None
-        self.target: tuple[float, float] | None = None
-        self.plan_qi = -2
-        self.start_at = 0.0
-        self.seq = 0
-        self.wander_until = 0.0
+        self.phone = BotPhone(self.rng, self._answer, keen=right == "all")
+
+    def _answer(self, st: dict) -> int | None:
+        q = self.db.questions[st["qi"]]
+        return choose(self.rng, q["n"], [q["key"]], self.skill)
 
     async def run(self) -> None:
-        while True:
+        while self.db.state != "ended":
             try:
                 async with connect(self.url, max_queue=None) as ws:
-                    self.ws = ws
-                    await ws.send(json.dumps({"t": "hello", "v": 1, "game": GAME, "token": token(self.i), "role": "player"}))
-                    welcome = json.loads(await asyncio.wait_for(ws.recv(), 5))
-                    if welcome.get("t") != "welcome":
-                        await asyncio.sleep(2)
-                        continue
-                    self.you = welcome.get("you")
-                    await asyncio.gather(self._read(ws), self._drive(ws))
-            except (ConnectionClosed, OSError, asyncio.TimeoutError):
+                    await ws.send(json.dumps({"t": "hello", "v": 1, "game": GAME, "token": token(self.i), "role": "player", "worlds": 1}))
+                    await asyncio.gather(self._read(ws), drive(ws, self.phone))
+            except (ConnectionClosed, OSError):
                 pass
-            if self.db.state == "ended":
-                return
             await asyncio.sleep(2 + self.rng.random())
 
     async def _read(self, ws) -> None:
         async for msg in ws:
-            if isinstance(msg, bytes):
-                snap = lm.decode_snapshot(msg)
-                if snap is None:
-                    continue
-                for eid, x, y, _f in snap["ents"]:
-                    if eid == self.you:
-                        self.pos = (x / lm.Q, y / lm.Q)
-                        break
-                self.t = snap["t"]
-            else:
-                obj = json.loads(msg)
-                if obj.get("t") == "stand" and obj.get("k") == "state":
-                    self.state = obj
-
-    def _plan(self, st: dict) -> None:
-        qi = st["qi"]
-        if qi == self.plan_qi:
-            return
-        self.plan_qi = qi
-        q = self.db.questions[qi] if 0 <= qi < len(self.db.questions) else None
-        n = len(st["q"]["options"]) if st.get("q") else 4
-        roll = self.rng.random()
-        if q is None:
-            zone = None
-        elif roll < self.skill:
-            zone = q["key"]
-        elif roll < 0.95:
-            zone = self.rng.choice([z for z in range(n) if z != q["key"]] or [q["key"]])
-        else:
-            zone = None                                   # stays in the corridor
-        self.target = zone_targets(self.rng, zone) if zone is not None else (700 + self.rng.random() * 200, 200 + self.rng.random() * 40)
-        # most run at once; a few think first, a few change their mind at the end
-        self.start_at = time.monotonic() + (self.rng.random() * 1.2 if self.rng.random() < 0.8 else 3 + self.rng.random() * 5)
-        self.switch = None
-        if zone is not None and self.rng.random() < 0.12 and n > 1:
-            other = self.rng.choice([z for z in range(n) if z != zone])
-            self.switch = (time.monotonic() + 3 + self.rng.random() * 4, zone_targets(self.rng, other))
-            self.target = zone_targets(self.rng, other)
-            self.final = zone_targets(self.rng, zone)
-        else:
-            self.final = self.target
-
-    async def _drive(self, ws) -> None:
-        last_ping = 0.0
-        while True:
-            await asyncio.sleep(0.05)
-            now = time.monotonic()
-            if now - last_ping > 2.0:
-                last_ping = now
-                await ws.send(json.dumps({"t": "ping", "c": 0}))
-            st = self.state
-            if st is None or self.pos is None:
-                continue
-            phase = st["phase"]
-            target = None
-            if phase in ("countdown", "open"):
-                self._plan(st)
-                if getattr(self, "t", 0) >= (st.get("closes") or 0) - 120:
-                    continue                                  # zero: the stick is let go
-                if now < self.start_at:
-                    continue
-                if self.switch is not None and now >= self.switch[0]:
-                    self.target = self.final
-                    self.switch = None
-                target = self.target
-            elif phase in ("lobby", "leaderboard", "podium") or (phase == "reveal" and st.get("floor") == "up"):
-                if now > self.wander_until or self.target is None:
-                    self.wander_until = now + 1.5 + self.rng.random() * 3
-                    if self.rng.random() < 0.35:
-                        self.target = None
-                    else:
-                        self.target = (80 + self.rng.random() * 1440, 200 + self.rng.random() * 640)
-                target = self.target
-            elif phase == "reveal":
-                # a ghost drifts about over the holes
-                target = self.target
-            if target is None:
-                continue
-            dx, dy = target[0] - self.pos[0], target[1] - self.pos[1]
-            d = math.hypot(dx, dy)
-            if d < 24:
-                continue
-            # round the stage in the middle rather than push into it
-            cx, cy = self.pos[0] - 800, self.pos[1] - 520
-            if math.hypot(cx, cy) < 130:
-                dx += cx * 1.5
-                dy += cy * 1.5
-                d = math.hypot(dx, dy) or 1
-            self.seq += 1
-            await ws.send(lm.encode_input(self.seq, [(round(127 * dx / d), round(127 * dy / d), 0)]))
+            self.phone.take(msg)
 
 
 class Recorder:
-    """A host socket that plays the teacher (with --auto) and writes what a projector receives."""
+    """A host socket that plays the teacher (with --auto) and writes what a projector receives. ``host_state()`` and
+    ``go_on(state)`` are the teacher's calls to the database (live_host_state, live_next)."""
 
-    def __init__(self, url: str, db: FakeLiveDb, bots: int, auto: bool) -> None:
+    def __init__(self, url: str, game: str, host_token: str, host_state: Callable[[], Awaitable[dict]],
+                 go_on: Callable[[str], Awaitable[None]], bots: int, auto: bool, poll_s: float = 0.1) -> None:
         self.url = url
-        self.db = db
+        self.game = game
+        self.host_token = host_token
+        self.host_state = host_state
+        self.go_on = go_on
         self.bots = bots
         self.auto = auto
+        self.poll_s = poll_s
         self.t0 = time.monotonic()
         self.ws_log: list[list] = []          # [ms, "t" | "b", text or base64]
         self.db_log: list[list] = []          # [ms, host state]
@@ -255,7 +163,7 @@ class Recorder:
     async def run(self) -> None:
         async with connect(self.url, max_queue=None) as ws:
             self.t0 = time.monotonic()
-            await ws.send(json.dumps({"t": "hello", "v": 1, "game": GAME, "token": HOST, "role": "host"}))
+            await ws.send(json.dumps({"t": "hello", "v": 1, "game": self.game, "token": self.host_token, "role": "host", "worlds": 1}))
             reader = asyncio.get_running_loop().create_task(self._read(ws))
             try:
                 await self._drive(ws)
@@ -274,25 +182,24 @@ class Recorder:
                     self.since = time.monotonic()
 
     async def _drive(self, ws) -> None:
-        last_rev = None
-        last_roster = None
+        last = None
         last_ping = 0.0
         while True:
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(self.poll_s)
             now = time.monotonic()
             if now - last_ping > 2:
                 last_ping = now
                 await ws.send(json.dumps({"t": "ping", "c": 0}))
-            st = self.db.host_state_sync()
-            key = json.dumps([r["player_id"] for r in st["roster"]] + [r["frozen"] for r in st["roster"]])
-            if st["rev"] != last_rev or key != last_roster:
-                last_rev, last_roster = st["rev"], key
+            st = await self.host_state()
+            key = (st["rev"], [(r["player_id"], r["frozen"], r["answered"]) for r in st["roster"]])
+            if key != last:
+                last = key
                 self.db_log.append([self.ms(), st])
             if not self.auto:
                 continue
             t = now - self.since
             moved = False
-            if self.phase == "lobby" and len(self.db.players) >= self.bots and t > 4:
+            if self.phase == "lobby" and len(st["roster"]) >= self.bots and t > 4:
                 moved = True
             elif self.phase == "reveal" and t > 7.5:
                 moved = True
@@ -301,14 +208,14 @@ class Recorder:
             elif self.phase == "podium" and t > 9:
                 self.done.set()
                 return
-            if moved and self.db.state == self.phase:
-                self.db.next()
+            if moved and st["state"] == self.phase:
+                await self.go_on(self.phase)
                 await ws.send(json.dumps({"t": "cmd", "op": "sync"}))
                 self.since = now + 100          # until the room says the next phase
 
     def save(self, path: str) -> None:
         with open(path, "w") as f:
-            json.dump({"game": GAME, "host_token": HOST, "ws": self.ws_log, "db": self.db_log}, f, ensure_ascii=False)
+            json.dump({"game": self.game, "host_token": self.host_token, "ws": self.ws_log, "db": self.db_log}, f, ensure_ascii=False)
 
 
 def make_app(db: FakeLiveDb) -> FastAPI:
@@ -363,6 +270,9 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--time", type=int, default=15)
     ap.add_argument("--questions", type=int, default=4)
+    ap.add_argument("--options", default="", help="questions with this many options, in this order: 4,3,6")
+    ap.add_argument("--kind", default=rounds.MIX, choices=[rounds.MIX, *rounds.RULES], help="the kind of every round, or all in turn")
+    ap.add_argument("--right", default="some", choices=["some", "all", "none"], help="who answers right")
     ap.add_argument("--boss", default="clock", choices=["clock", "skeleton"])
     ap.add_argument("--join-s", type=float, default=12.0, help="the bots join over this many seconds")
     ap.add_argument("--seed", type=int, default=7)
@@ -376,9 +286,12 @@ async def main() -> None:
     if a.questions_file:
         # a film's own questions (the deck's game clip): every one of them is played
         qs = [(str(t), [str(o) for o in opts], int(k)) for t, opts, k in json.loads(Path(a.questions_file).read_text(encoding="utf-8"))]
+    elif a.options:
+        rest = list(QUESTIONS)
+        qs = [rest.pop(next(i for i, q in enumerate(rest) if len(q[1]) == int(n))) for n in a.options.split(",")]
     else:
         qs = QUESTIONS[: a.questions]
-    db = FakeLiveDb(GAME, HOST, [(len(o), k) for _t, o, k in qs], time_s=a.time, boss=a.boss)
+    db = FakeLiveDb(GAME, HOST, [(len(o), k) for _t, o, k in qs], time_s=a.time, boss=a.boss, round_kind=a.kind)
     for q, (text, options, _k) in zip(db.questions, qs):
         q["text"] = text
         q["options"] = options
@@ -393,7 +306,14 @@ async def main() -> None:
     print(json.dumps({"game": GAME, "host_token": HOST, "url": url}), flush=True)
     rng = random.Random(a.seed)
     bots: list[asyncio.Task] = []
-    recorder = Recorder(url, db, a.bots, a.auto) if (a.auto or a.record) else None
+
+    async def host_state() -> dict:
+        return db.host_state_sync()
+
+    async def go_on(_state: str) -> None:
+        db.next()
+
+    recorder = Recorder(url, GAME, HOST, host_state, go_on, a.bots, a.auto) if (a.auto or a.record) else None
     rec_task = asyncio.create_task(recorder.run()) if recorder else None
     # the bots join once the projector has opened the room (a phone before the host gets 4404 and retries anyway)
     while GAME not in api.hub.rooms:
@@ -402,9 +322,9 @@ async def main() -> None:
         await asyncio.sleep(2.0)                      # a moment of the empty arena first
     for i in range(a.bots):
         look = {"body": BODIES[(i * 3) % 5], "colour": COLOURS[(i * 5 + 1) % 8], "eyes": "round", "hat": HATS[(i * 7 + 2) % len(HATS)]}
-        db.join(pid(i), NAMES[i % len(NAMES)], look)
+        db.join(pid(i), name_of(i), look)
         skill = 0.45 + rng.random() * 0.45
-        bots.append(asyncio.create_task(Bot(i, url, db, skill, a.seed * 100 + i).run()))
+        bots.append(asyncio.create_task(Bot(i, url, db, skill, a.seed * 100 + i, a.right).run()))
         await asyncio.sleep(a.join_s / max(1, a.bots) * (0.5 + rng.random()))
     if recorder and a.auto:
         await recorder.done.wait()

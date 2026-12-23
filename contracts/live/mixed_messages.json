@@ -30,7 +30,11 @@
   ],
   "alarm_ms": 3000,
   "fall_ms": 900,
-  "floor_ms": 4000,
+  "floor_ms": 3400,
+  "kinds": [
+   "stand",
+   "chase"
+  ],
   "mixed": {
    "every": 3,
    "rounds": [
@@ -81,6 +85,7 @@
   "acc": null,
   "chase": false,
   "caught": 0,
+  "kind": "stand",
   "round": "stand"
  },
  "reveal": {
@@ -127,7 +132,7 @@
     4
    ],
    "at": 23250,
-   "back_at": 27250,
+   "back_at": 26650,
    "thawed": [
     3
    ],
@@ -147,6 +152,7 @@
   "acc": null,
   "chase": false,
   "caught": 0,
+  "kind": "stand",
   "round": "stand"
  },
  "reveal_host": {
@@ -193,7 +199,7 @@
     4
    ],
    "at": 23250,
-   "back_at": 27250,
+   "back_at": 26650,
    "thawed": [
     3
    ],
@@ -226,6 +232,7 @@
   "acc": null,
   "chase": false,
   "caught": 0,
+  "kind": "stand",
   "round": "stand"
  },
  "me_right": {

@@ -1,14 +1,47 @@
 /**
  * What a player's body is doing, frame by frame. Pure: no three.js, no allocation per frame.
  *
- * The clips are baked into a texture at load (one row per 1/30 s), so a pose is just two frame numbers and a blend
- * weight per player per frame: the current clip's frame and, for 0.15 s after a switch, the previous clip's frame
- * fading out.
+ * The clips are baked once at load, one row per 1/30 s (internal/rig.ts). A pose machine only keeps time: which clip is
+ * playing, where in it, and how much of the pose that was on screen at the last switch is still showing. The kit copies
+ * that pose when `switches` changes and fades from the copy, so cutting a fade short never makes a limb jump.
  */
 
-export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'cheer' | 'hit' | 'lie' | 'wave';
+export type Pose =
+  | 'idle'
+  | 'run'
+  | 'jump'
+  | 'fall'
+  | 'cheer'
+  | 'hit'
+  | 'lie'
+  | 'wave'
+  | 'sprint'
+  | 'jog'
+  | 'land'
+  | 'getup'
+  | 'taunt'
+  | 'ready'
+  | 'throw'
+  | 'nod';
 
-export const POSES: readonly Pose[] = ['idle', 'run', 'jump', 'fall', 'cheer', 'hit', 'lie', 'wave'];
+export const POSES: readonly Pose[] = [
+  'idle',
+  'run',
+  'jump',
+  'fall',
+  'cheer',
+  'hit',
+  'lie',
+  'wave',
+  'sprint',
+  'jog',
+  'land',
+  'getup',
+  'taunt',
+  'ready',
+  'throw',
+  'nod',
+];
 
 /**
  * - `loop`: plays round and round;
@@ -21,6 +54,12 @@ export interface PoseClip {
   /** The KayKit clip's name. */
   clip: string;
   end: PoseEnd;
+  /** Seconds into the clip where a `once` pose starts: a throw winds up, and a body lies, longer than a game can wait. */
+  from?: number;
+  /** A run asked meanwhile cuts this `once` pose short: feet must not slide through a landing. */
+  soft?: true;
+  /** Its own pace over the legs (UpperPose), for a caller that names none: 1.5 is half as fast again. */
+  pace?: number;
 }
 
 export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
@@ -32,14 +71,38 @@ export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
   hit: { clip: 'Hit_B', end: 'once' },
   lie: { clip: 'Death_A', end: 'hold' },
   wave: { clip: 'Interact', end: 'loop' },
+  sprint: { clip: 'Running_C', end: 'loop' },
+  jog: { clip: 'Running_B', end: 'loop' },
+  land: { clip: 'Jump_Land', end: 'once', soft: true },
+  getup: { clip: 'Lie_StandUp', end: 'once', from: 0.5, soft: true },
+  taunt: { clip: 'Taunt', end: 'loop' },
+  ready: { clip: 'Unarmed_Idle', end: 'loop' },
+  throw: { clip: 'Throw', end: 'once', from: 0.42, pace: 1.5 },
+  nod: { clip: 'Hit_A', end: 'once', soft: true },
 };
 
 /** Frames baked per second of a clip. */
 export const BAKE_FPS = 30;
-/** How long a switch blends the old clip into the new one, in seconds. */
+/**
+ * How long a switch blends the old pose into the new clip, in seconds; into and out of a run it has its own pace, and
+ * between lying and standing it takes longer: the head has two metres to go.
+ */
 export const FADE_S = 0.15;
+export const FADE_INTO_RUN_S = 0.14;
+export const FADE_OUT_OF_RUN_S = 0.2;
+export const FADE_LYING_S = 0.3;
+/** How fast a second pose for the arms and chest comes in, and how long it takes to let go. */
+export const UPPER_IN_S = 0.08;
+export const UPPER_OUT_S = 0.2;
 
-/** Where a clip's frames are in the baked texture. */
+/** The clips of a character on the move. They are in step with each other, so one takes over where another is. */
+export type Gait = 'run' | 'jog' | 'sprint';
+
+export function isGait(pose: Pose): pose is Gait {
+  return pose === 'run' || pose === 'jog' || pose === 'sprint';
+}
+
+/** Where a clip's frames are in the baked rows. */
 export interface BakedClip {
   /** Row of the clip's first frame. */
   row: number;
@@ -48,7 +111,7 @@ export interface BakedClip {
   duration: number;
 }
 
-/** Rows a clip of this length needs in the texture. */
+/** Rows a clip of this length needs. */
 export function bakedRows(duration: number): number {
   return Math.max(1, Math.ceil(duration * BAKE_FPS - 1e-6)) + 1;
 }
@@ -68,23 +131,38 @@ export function clipFrame(clip: BakedClip, t: number, loop: boolean): number {
   return clip.row + f;
 }
 
+export function smoothstep(k: number): number {
+  const u = k < 0 ? 0 : k > 1 ? 1 : k;
+  return u * u * (3 - 2 * u);
+}
+
+/** `cut`: the old pose has not come to its end. */
+function fadeSeconds(from: Pose, to: Pose, cut: boolean): number {
+  if (from === 'lie' || to === 'getup' || (from === 'getup' && cut)) return FADE_LYING_S;
+  if (isGait(to)) return isGait(from) ? FADE_OUT_OF_RUN_S : FADE_INTO_RUN_S;
+  return isGait(from) ? FADE_OUT_OF_RUN_S : FADE_S;
+}
+
 /** One player's pose over time. */
 export class PoseMachine {
   /** The pose being shown. */
   pose: Pose = 'idle';
   /** Seconds into the shown pose's clip. */
   t = 0;
+  /** Clip seconds per real second. */
+  rate = 1;
   /** The looping pose to go back to after a `once` pose. */
   base: Pose = 'idle';
-  private prev: Pose = 'idle';
-  private prevT = 0;
-  /** Seconds of fade left (0: no previous clip shown). */
+  /** Counts the switches: when it changes, the pose on screen is the one to fade from. */
+  switches = 0;
+  /** Seconds of the fade in all, and left (0: the clip alone). */
   private fade = 0;
+  private left = 0;
 
   constructor(
     private readonly clips: Readonly<Record<Pose, BakedClip>>,
-    /** Where idle starts, 0…1 of its clip: crowds do not breathe in step. */
-    phase = 0,
+    /** Where loops start, 0…1 of the clip: a crowd neither breathes nor runs in step. */
+    private readonly phase = 0,
   ) {
     this.t = phase * clips.idle.duration;
   }
@@ -98,8 +176,10 @@ export class PoseMachine {
     const end = POSE_CLIPS[next].end;
     if (end === 'loop') {
       this.base = next;
-      // A fall cannot wait for a hit to end: the floor is gone.
-      if (this.pose === next || (this.busy && next !== 'fall')) return;
+      if (this.pose === next) return;
+      // a fall cannot wait for a hit to end: the floor is gone
+      const cuts = next === 'fall' || (isGait(next) && POSE_CLIPS[this.pose].soft === true);
+      if (this.busy && !cuts) return;
     } else if (next === this.pose && (end === 'hold' || this.busy)) {
       return;
     }
@@ -108,32 +188,101 @@ export class PoseMachine {
 
   step(dt: number): void {
     if (!(dt > 0)) return;
-    this.t += dt;
-    if (this.fade > 0) {
-      this.prevT += dt;
-      this.fade = Math.max(0, this.fade - dt);
-    }
-    const end = POSE_CLIPS[this.pose].end;
-    if (end === 'once' && this.t >= this.clips[this.pose].duration) this.switchTo(this.base);
+    this.t += dt * this.rate;
+    if (this.left > 0) this.left = Math.max(0, this.left - dt);
+    if (POSE_CLIPS[this.pose].end === 'once' && this.t >= this.clips[this.pose].duration) this.switchTo(this.base);
   }
 
-  /** Writes [frame now, previous frame, previous weight] at `out[at…at+2]`. */
-  sample(out: Float32Array, at: number): void {
-    out[at] = clipFrame(this.clips[this.pose], this.t, POSE_CLIPS[this.pose].end === 'loop');
-    if (this.fade > 0) {
-      out[at + 1] = clipFrame(this.clips[this.prev], this.prevT, POSE_CLIPS[this.prev].end === 'loop');
-      out[at + 2] = this.fade / FADE_S;
-    } else {
-      out[at + 1] = out[at];
-      out[at + 2] = 0;
-    }
+  /** The baked frame of the shown clip. */
+  get frame(): number {
+    return clipFrame(this.clips[this.pose], this.t, POSE_CLIPS[this.pose].end === 'loop');
+  }
+
+  /** How far the shown clip has taken over from the pose at the last switch, 0…1. */
+  get weight(): number {
+    return this.left > 0 ? smoothstep(1 - this.left / this.fade) : 1;
+  }
+
+  /** How far through the clip, 0…1 (a run's footfalls are counted by it). */
+  get turn(): number {
+    const d = this.clips[this.pose].duration;
+    return d > 0 ? this.t / d - Math.floor(this.t / d) : 0;
   }
 
   private switchTo(next: Pose): void {
-    this.prev = this.pose;
-    this.prevT = this.t;
-    this.fade = FADE_S;
+    const turn = this.turn;
+    const cut = this.busy;
+    const duration = this.clips[next].duration;
+    // the runs share their step: the feet go on from where they are
+    if (isGait(this.pose) && isGait(next)) this.t = turn * duration;
+    else if (POSE_CLIPS[next].end === 'loop') this.t = this.phase * duration;
+    else this.t = POSE_CLIPS[next].from ?? 0;
+    this.fade = this.left = fadeSeconds(this.pose, next, cut);
     this.pose = next;
-    this.t = 0;
+    this.switches++;
+  }
+}
+
+/**
+ * A second pose for the joints from the spine up, over whatever the legs do: a throw on the run. A `once` pose lets go
+ * by itself at its end; asking for the same pose again every frame does not start it again until it was let go (null).
+ */
+export class UpperPose {
+  pose: Pose | null = null;
+  t = 0;
+  rate = 1;
+  /** Counts the starts: when it changes, the pose on screen is the one to fade from. */
+  starts = 0;
+  private asked: Pose | null = null;
+  /** 0…1: how far the pose has come in, before the easing. */
+  private k = 0;
+  /** Seconds since the last start, for the fade between two upper poses. */
+  private since = 0;
+
+  constructor(private readonly clips: Readonly<Record<Pose, BakedClip>>) {}
+
+  play(pose: Pose | null, rate = (pose && POSE_CLIPS[pose].pace) || 1): void {
+    if (pose === this.asked) {
+      if (pose !== null) this.rate = rate;
+      return;
+    }
+    this.asked = pose;
+    if (pose === null) return;
+    this.pose = pose;
+    this.t = POSE_CLIPS[pose].from ?? 0;
+    this.rate = rate;
+    this.since = 0;
+    this.starts++;
+  }
+
+  step(dt: number): void {
+    if (!(dt > 0) || this.pose === null) return;
+    this.t += dt * this.rate;
+    this.since += dt;
+    const over = POSE_CLIPS[this.pose].end === 'once' && this.t >= this.clips[this.pose].duration - UPPER_OUT_S * this.rate;
+    if (this.asked === null || over) {
+      this.k -= dt / UPPER_OUT_S;
+      if (this.k <= 0) {
+        this.k = 0;
+        this.pose = null;
+      }
+    } else {
+      this.k = Math.min(1, this.k + dt / UPPER_IN_S);
+    }
+  }
+
+  get frame(): number {
+    const pose = this.pose ?? 'idle';
+    return clipFrame(this.clips[pose], this.t, POSE_CLIPS[pose].end === 'loop');
+  }
+
+  /** How much of the upper body it holds, 0…1. */
+  get weight(): number {
+    return smoothstep(this.k);
+  }
+
+  /** How far it has taken over from the upper pose it replaced, 0…1. */
+  get taken(): number {
+    return smoothstep(this.since / UPPER_IN_S);
   }
 }

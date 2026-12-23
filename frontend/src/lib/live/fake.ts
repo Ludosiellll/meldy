@@ -651,7 +651,9 @@ export function createFakeServer(options: FakeOptions = {}): LiveApi & {
       // A game counts as open unless it is on the podium or ended (W1, 20.10).
       const open = [...games.values()].filter((g) => g.state !== 'ended' && g.state !== 'podium' && !g.auto).length;
       if (open >= 3) return fail(new LiveError('ML009'));
-      const g = newGame({ ...DEFAULT_SETTINGS, ...settings }, options.questions ?? EXAMPLE_QUESTIONS);
+      const { round_kind: kind = 'mix', ...rest } = settings;
+      if (kind !== 'mix' && rest.mode === 'boss' && !rest.stand_every) return fail(new LiveError('22023', 'round_kind'));
+      const g = newGame({ ...DEFAULT_SETTINGS, ...rest, ...(kind !== 'mix' ? { round_kind: kind } : {}) }, options.questions ?? EXAMPLE_QUESTIONS);
       return reply({ game_id: g.id, pin: g.pin, topic: g.topic, host_token: g.hostToken, q_count: g.bank.length, skipped: 0, join_url: `https://ludosiel-studyforge.hf.space/play?pin=${g.pin}`, tg_url: `https://t.me/Meldyteach_bot/play?startapp=${g.pin}` });
     },
 

@@ -1,7 +1,7 @@
 /**
  * Pictures of the characters for the phone's picker, so a phone never runs a 3D scene. No three.js here.
  *
- * One WebP per body × hat (5 × 13), rendered from the kit by scripts/game-thumbs.mjs: the left half is the character
+ * One WebP per body × hat (5 × 13), rendered from the kit by scripts/game-kit.mjs thumbs: the left half is the character
  * with white clothes, the right half a mask that is opaque where the clothes are. The phone paints the player's colour
  * through the mask with «multiply», in CSS or with paintThumb():
  *

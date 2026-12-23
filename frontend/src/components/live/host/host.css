@@ -454,6 +454,9 @@ a.lvh-btn { text-decoration: none; }
 .lvs-game-text p { margin: 4px 0 0; font: 400 16px/1.35 var(--ph-sans, system-ui); color: var(--lvh-ink-2); text-wrap: pretty; }
 .lvs-game-pick { grid-area: pick; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; }
 .lvs-game-label { font: 500 18px/1.25 var(--ph-sans, system-ui); }
+/* «Какая»: which movement game, a line of its own under the pills (the site's PaperSelect, in the pills' weight). */
+.lvs-game-kind { flex: 1 0 100%; display: flex; align-items: center; gap: 16px; min-width: 0; font-size: 17px; }
+.lvs-game-kind .ps-trigger { font-weight: 600; }
 .lvs-bosses button { display: inline-flex; align-items: center; gap: 8px; padding: 4px 16px 4px 6px; }
 .lvs-bosses img { width: 40px; height: 40px; }
 @media (max-width: 720px) {
@@ -465,6 +468,7 @@ a.lvh-btn { text-decoration: none; }
   .lvs-game-text p { font-size: 15px; }
   .lvs-game-pick { margin-top: 12px; gap: 8px; }
   .lvs-game-label { font-size: 17px; width: 100%; }
+  .lvs-game-kind .lvs-game-label { width: auto; }
   /* five pills in three even lines on a phone, not five ragged ones */
   .lvs-game-pick .lvs-seg { gap: 6px; }
   .lvs-game-pick .lvs-seg button { flex: 1 1 auto; padding: 11px 10px; font-size: 15px; }

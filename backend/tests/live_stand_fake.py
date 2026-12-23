@@ -28,8 +28,9 @@ def iso(t: float) -> str:
 class FakeLiveDb:
     def __init__(self, game_id: str, host_token: str, questions: list[tuple[int, int]], *, time_s: int = 15,
                  speed: bool = True, boss: str = "clock", countdown_s: float = 3.0, open_s: float | None = None,
-                 grace_s: float = 8.0, clock=time.time) -> None:
+                 grace_s: float = 8.0, clock=time.time, round_kind: str | None = None) -> None:
         self.game_id = game_id
+        self.round_kind = round_kind      # settings.round_kind; None: a game from before the setting
         self.host_token = host_token
         self.time_s = time_s
         self.speed = speed
@@ -227,7 +228,7 @@ class FakeLiveDb:
             "boss": {"hp": 0, "hp_max": 0, "phase": 0, "defeated": False, "kind": self.boss}, "top": top,
             "pin": "123456", "topic": "t" * 22,
             "settings": {"mode": "stand", "time_s": self.time_s, "speed": self.speed, "who": "pin", "chat_names": True,
-                         "boss": self.boss},
+                         "boss": self.boss, **({"round_kind": self.round_kind} if self.round_kind else {})},
             "skipped": 0,
             "roster": [{"player_id": pid, "name": p["name"], "look": p["look"], "dmg": p["dmg"], "right": p["right"],
                         "streak": p["streak"], "frozen": p["frozen"], "joined_at": iso(p["joined"]), "answered": False}

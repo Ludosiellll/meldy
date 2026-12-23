@@ -2,7 +2,7 @@
 import type { BossKind, BossPhase } from './types';
 
 export const BOSS_KINDS: readonly BossKind[] = ['skeleton', 'clock'];
-export const BOSS_PHASES: readonly BossPhase[] = ['idle', 'warn', 'stomp', 'roar', 'stunned', 'chase'];
+export const BOSS_PHASES: readonly BossPhase[] = ['idle', 'warn', 'stomp', 'point', 'roar', 'stunned', 'chase'];
 
 /**
  * The boss's height on the stage in the middle of mode A's arena (the server's solid circle, r 80 = 1.6 m), metres:

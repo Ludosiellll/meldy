@@ -9,6 +9,7 @@ import {
   isGhost,
   isIced,
   parseStand,
+  roundKind,
   zoneOption,
   ZONE_SHIFT,
   type StandHello,
@@ -24,6 +25,9 @@ describe('a mixed room’s messages (the battle with movement rounds)', () => {
     expect(hello).not.toBeNull();
     expect(hello.mixed).toEqual({ every: 3, rounds: [2, 5] });
     expect(hello.time_s).toBe(20);
+    expect(hello.kinds).toEqual(['stand', 'chase']);
+    expect(parseStand({ ...shared.hello, kinds: undefined })).not.toBeNull(); // a room from before the kinds
+    expect(parseStand({ ...shared.hello, kinds: ['stand', 'lava'] })).toBeNull();
   });
 
   it('a button question: round tap, no question, no arena', () => {
@@ -45,6 +49,12 @@ describe('a mixed room’s messages (the battle with movement rounds)', () => {
     expect([cd.chase, cd.caught]).toEqual([false, 0]);
     expect(parseStand({ ...shared.countdown, chase: 'yes' })).toBeNull();
     expect(parseStand({ ...shared.countdown, caught: '2' })).toBeNull();
+    // the round's kind; an older room says only `chase`
+    expect(roundKind(cd)).toBe('stand');
+    expect(roundKind({ ...cd, kind: undefined, chase: true })).toBe('chase');
+    expect(roundKind(parseStand({ ...shared.countdown, kind: 'track', seed: 5 }) as StandState)).toBe('track');
+    expect(parseStand({ ...shared.countdown, kind: 'track' })).toBeNull(); // its balls come from the seed
+    expect(parseStand({ ...shared.countdown, kind: 'lava' })).toBeNull();
   });
 
   it('the reveal: everyone off the right zone falls and all of them come back; the battle’s numbers', () => {

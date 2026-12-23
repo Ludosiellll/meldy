@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backoffMs, CLOSE_STALE, MoveClient, type MoveStatus } from './client';
-import { CLOSE, encodeSnapshot, F_FROZEN, MSG_INPUT, type Welcome } from './protocol';
+import { CLOSE, encodeSnapshot, F_FROZEN, MSG_INPUT, type ServerEvent, type Welcome } from './protocol';
+import { setWorlds, WORLDS, worldOf, worlds } from './worlds';
 
 const GAME = '11111111-2222-4333-8444-555555555555';
 const TOKEN = 'P'.repeat(43);
@@ -128,8 +129,27 @@ describe('MoveClient', () => {
     const ws = FakeSocket.all[0];
     expect(ws.url).toBe('ws://test/api/live/move/ws');
     ws.open();
-    expect(ws.json()).toEqual([{ t: 'hello', v: 1, game: GAME, token: TOKEN, role: 'player' }]);
+    expect(ws.json()).toEqual([{ t: 'hello', v: 1, game: GAME, token: TOKEN, role: 'player', worlds: 1 }]);
     expect(ws.binaryType).toBe('arraybuffer');
+  });
+
+  it('says which places it can draw only when it knows more than the arena', () => {
+    const hello = (over: Parameters<typeof client>[0] = {}) => {
+      client(over).connect();
+      const ws = last(FakeSocket.all);
+      ws.open();
+      return ws.json()[0];
+    };
+    expect(WORLDS).toBe(1); // the track and the snow are out
+    expect(hello()).toMatchObject({ t: 'hello', worlds: 1 });
+    setWorlds(0);
+    expect(hello()).not.toHaveProperty('worlds');
+    expect(hello({ worlds: 1 })).toMatchObject({ t: 'hello', worlds: 1 });
+    setWorlds(1);
+    expect([worlds(), hello()]).toEqual([1, expect.objectContaining({ worlds: 1 })]);
+    expect(hello({ worlds: 0 })).not.toHaveProperty('worlds');
+    setWorlds(WORLDS);
+    expect(hello()).toMatchObject({ worlds: 1 });
   });
 
   it('sends 20 commands a second in frames at ~15 Hz, consecutive seqs, nothing while the stick rests', () => {
@@ -174,6 +194,8 @@ describe('MoveClient', () => {
     expect(c.frame(now + 49.999).me!.x).toBeCloseTo(800 + 4 * 13, 2);
     expect(f.others.get(8)).toEqual({ x: 100, y: 100, flags: 0 });
     expect(f.others.has(7)).toBe(false);
+    // the same place without the others, for a screen that keeps its own map of them
+    expect(c.me(now)).toEqual(f.me);
     // The server applied 2 of them: the replay of the other 2 lands on the same spot, nothing to correct.
     ws.binary(snapshot(102, 2, 826, 450));
     expect(c.frame(now + 49.999).me!.x).toBeCloseTo(852, 2);
@@ -422,5 +444,121 @@ describe('backoffMs', () => {
     expect(backoffMs(0, 1006, () => 0)).toBe(350);
     expect(backoffMs(5, CLOSE.NO_ROOM, () => 0)).toBe(2000);
     expect(backoffMs(0, CLOSE.SLOW_DOWN, () => 0.5)).toBe(3000);
+  });
+});
+
+describe('the places and the taps of the new rounds', () => {
+  const buttonsOf = (ws: FakeSocket) =>
+    ws.sent
+      .filter((d): d is ArrayBuffer => d instanceof ArrayBuffer)
+      .flatMap((buf) => Array.from({ length: new DataView(buf).getUint8(1) }, (_, i) => new DataView(buf).getUint8(8 + 3 * i)));
+
+  function playing(over: Parameters<typeof client>[0] = {}) {
+    const c = client(over);
+    c.connect();
+    const ws = FakeSocket.all[0];
+    ws.open();
+    ws.text(welcome({ world: 'arena' }));
+    ws.binary(snapshot(100, 0, 800, 450));
+    advance(100);
+    return { c, ws };
+  }
+
+  it('forgets where everyone stood on the old map', () => {
+    const { c, ws } = playing();
+    const line = { w: 1200, h: 1900, solids: [], zones: [], spawns: [], npc_spawns: [] };
+    expect(c.frame().me).not.toBeNull();
+    ws.text({ t: 'map', world: 'track', map: line });
+    expect(c.frame().me).toBeNull();
+    expect(c.frame().others.size).toBe(0);
+    ws.binary(snapshot(110, 0, 600, 1760));
+    expect(c.frame().me).toMatchObject({ x: 600, y: 1760 });
+  });
+
+  it('keeps the place of the map', () => {
+    const events: ServerEvent[] = [];
+    const { c, ws } = playing({ onEvent: (e) => events.push(e) });
+    expect(c.world).toBe('arena');
+    ws.text({ t: 'map', world: 'snow', map: { w: 1600, h: 900, solids: [{ rect: [0, 0, 1600, 512] }], zones: [], spawns: [], npc_spawns: [] } });
+    expect([c.world, c.map?.rects.length]).toEqual(['snow', 1]);
+    expect(last(events)).toMatchObject({ t: 'map', world: 'snow' });
+    ws.drop(1006);
+    advance(2000);
+    const again = last(FakeSocket.all);
+    again.open();
+    again.text(welcome()); // a room from before the places
+    expect(c.world).toBeNull();
+    expect((['stand', 'chase', 'track', 'snow'] as const).map(worldOf)).toEqual(['arena', 'arena', 'track', 'snow']);
+  });
+
+  it('a tap shorter than a tick arrives, once, with a resting stick and with a running one', () => {
+    const { c, ws } = playing();
+    c.press(3);
+    advance(150);
+    expect(buttonsOf(ws)).toEqual([3, 0]); // the tap, then «let go»
+    c.setJoystick(1, 0);
+    advance(300);
+    const before = buttonsOf(ws).length;
+    c.press(2);
+    advance(300);
+    const after = buttonsOf(ws).slice(before);
+    expect(after.filter((b) => b === 2)).toHaveLength(1);
+    expect(after.filter((b) => b !== 0)).toHaveLength(1);
+    expect(ws.inputs().flatMap((f) => f.cmds).slice(-3)).toEqual([[127, 0], [127, 0], [127, 0]]); // the run goes on
+  });
+
+  it('leaves the held buttons as they are, and a tap does not wait for the next send', () => {
+    const { c, ws } = playing({ sendHz: 2 });
+    c.setButtons(8);
+    advance(500);
+    const sent = ws.inputs().length;
+    c.press(1);
+    advance(50);
+    c.frame(now); // the drawn frame makes the command
+    expect(ws.inputs()).toHaveLength(sent + 1);
+    expect(buttonsOf(ws).filter((b) => b !== 8)).toEqual([9]);
+  });
+
+  it('a tap after a stall goes out in the first command only', () => {
+    const { c, ws } = playing();
+    c.setJoystick(0, 1);
+    now += 180; // no frame and no timer for 180 ms
+    c.press(4);
+    c.frame(now); // makes the commands owed, one a tick
+    expect(buttonsOf(ws)).toEqual([4, 0, 0, 0]);
+  });
+
+  it('drops a tap at zero, and one from before a new connection', () => {
+    const { c, ws } = playing();
+    const state = { t: 'stand', k: 'state', phase: 'open', qi: 0, q_count: 1, players: 1, q: { text: '?', options: ['а', 'б'] }, opens: 4000, closes: 5200, floor: 'up', res: null, top: null, acc: null, kind: 'snow' };
+    ws.text(state);
+    advance(200); // room ms: 5000 at the snapshot, zero has passed
+    expect(c.holding()).toBe(true);
+    c.press(1);
+    advance(100);
+    ws.text({ ...state, closes: 60_000 });
+    advance(200);
+    expect(buttonsOf(ws)).toEqual([]);
+    ws.drop(1006);
+    c.press(2);
+    advance(2000);
+    const again = last(FakeSocket.all);
+    again.open();
+    again.text(welcome());
+    again.binary(snapshot(200, 0, 800, 450));
+    advance(300);
+    expect(buttonsOf(again)).toEqual([]);
+  });
+
+  it('passes a volley on and drops a broken one', () => {
+    const events: ServerEvent[] = [];
+    const { ws } = playing({ onEvent: (e) => events.push(e) });
+    const lob = { t: 'ev', k: 'lob', at: 31240, land: 32640, s: [[812, 640], [402, 711]] };
+    ws.text(lob);
+    ws.text({ ...lob, s: [[812, null]] });
+    ws.text({ ...lob, land: undefined });
+    expect(events.filter((e) => e.t === 'ev')).toEqual([lob]);
+    ws.text({ t: 'ev', k: 'caught', id: 8, by: 9 });
+    expect(last(events)).toMatchObject({ k: 'caught', id: 8 });
   });
 });

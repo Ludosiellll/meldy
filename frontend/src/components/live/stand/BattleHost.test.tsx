@@ -10,21 +10,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeServer, EXAMPLE_QUESTIONS, PICTURE_QUESTIONS, type FakeQuestion } from '../../../lib/live/fake';
 import type { HostState, Settings } from '../../../lib/live/types';
 import { LiveHostView } from '../../../pages/live/LiveHostPage';
+import { nb } from '../host/copy';
 import { saveHostInfo, saveHostToken } from '../host/hostSession';
+import { HELLO, revealed, state } from './fakeKit';
+import { FakeSocket, say, welcomeOf } from './fakeRoom';
+import type { StandHud } from './scene';
 
 // The scene: every call recorded; `fail` makes its start reject (no WebGL).
-const rec = vi.hoisted(() => ({ calls: [] as Array<[string, unknown[]]>, fail: false }));
+const rec = vi.hoisted(() => ({ calls: [] as Array<[string, unknown[]]>, fail: false, hud: null as unknown }));
 vi.mock('./scene', () => {
   class StandScene {
     constructor(...args: unknown[]) {
       rec.calls.push(['new', [args[4]]]);
+      rec.hud = args[2];
     }
     start() {
       return rec.fail ? Promise.reject(new Error('no WebGL in the test')) : Promise.resolve();
     }
     dispose() {}
   }
-  for (const m of ['pause', 'resume', 'shake', 'bossPhase', 'setFormation', 'setRoster', 'setIced', 'hop', 'strike', 'cheer', 'calm', 'setLooks', 'step', 'manual', 'stats']) {
+  for (const m of ['pause', 'resume', 'shake', 'bossPhase', 'bossBlow', 'setFormation', 'setRoster', 'setIced', 'hop', 'strike', 'cheer', 'calm', 'setLooks', 'step', 'manual', 'stats']) {
     (StandScene.prototype as unknown as Record<string, unknown>)[m] = function (...a: unknown[]) {
       rec.calls.push([m, a]);
       return null;
@@ -34,30 +39,6 @@ vi.mock('./scene', () => {
 });
 // the lazy screen, loaded before the clock is faked
 import './BattleHost';
-
-class FakeSocket {
-  static all: FakeSocket[] = [];
-  readyState = 0;
-  binaryType = 'blob';
-  sent: string[] = [];
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onclose: ((ev: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor(public url: string) {
-    FakeSocket.all.push(this);
-  }
-  send(data: string) {
-    this.sent.push(data);
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-}
 
 const SETTINGS: Settings = { mode: 'boss', time_s: 10, speed: true, who: 'pin', chat_names: false };
 
@@ -191,7 +172,7 @@ describe('the battle on the 3D projector', () => {
     await tick(1200);
     expect((await server()).question?.stand).toBe(true);
     expect(last(calls('setFormation'))).toEqual([false]);
-    expect(view.container.querySelector('.lvmx-head .lvst-hint')?.textContent).toBe('Мини-игра. Встаньте на верный ответ.');
+    expect(view.container.querySelector('.lvmx-head .lvst-hint')?.textContent).toBe('Мини-игра. Встаньте на верный ответ. Остальной пол провалится.');
     expect(view.container.querySelector('.lvbt')).toBeNull();
     for (let i = 0; i < 60 && (await server()).question?.stand; i++) {
       const st = (await server()).state;
@@ -200,6 +181,48 @@ describe('the battle on the 3D projector', () => {
     }
     await tick(1200);
     expect(last(calls('setFormation'))).toEqual([true]);
+  });
+
+  it('a movement round\'s result waits for the blow: until then the bar stands still, then the hits land one by one', async () => {
+    const { view, api, g, server } = await start({ ...SETTINGS, stand_every: 3, boss: 'clock' });
+    for (let i = 0; i < 60 && !(await server()).question?.stand; i++) {
+      const st = (await server()).state;
+      if (st === 'lobby' || st === 'reveal' || st === 'leaderboard') await api.next(g.game_id, g.host_token, st);
+      await tick(1500);
+    }
+    const s = await server();
+    const { qi } = s.question!;
+    const round = { qi, q: { text: s.question!.text, options: s.question!.options }, round: 'stand' as const };
+    const text = (sel: string) => view.container.querySelector(sel)?.textContent?.replace(/\s/g, ' ') ?? null;
+    const hits = () => [...view.container.querySelectorAll('.lvmx-hits b')].map((b) => b.textContent);
+    await say(welcomeOf(s.roster));
+    await say(HELLO);
+    await say(state(round));
+    const { hp, hp_max } = s.boss;
+    const bar = (n: number) => `${nb(n)} из ${nb(hp_max)}`.replace(/\s/g, ' ');
+    const st = revealed(round);
+    await say({ ...st, res: { ...st.res!, qi, at: 1e12, hp: hp - 300, hp_max, stood: 2, of: 5, hits: [[1, 200, hp - 200], [2, 100, hp - 300]] } });
+    await tick(1100);
+    expect(text('.lvmx .lvh-hp-num')).toBe(bar(hp));
+    expect(text('.lvmx .lvst-q-text')).toBe(s.question!.text);
+    expect(view.container.querySelector('.lvst-answer, .lvst-stood, [data-blown]')).toBeNull();
+    expect(view.container.querySelector('.lvst-timer')).not.toBeNull();
+
+    // the button questions before it had blows of their own
+    rec.calls = [];
+    await act(async () => (rec.hud as StandHud).blow(qi));
+    expect(text('.lvst-stood')).toBe('Устояли 2 из 5');
+    expect(hits()).toEqual([]);
+    await tick(499);
+    expect(hits()).toEqual([]);
+    await tick(1);
+    expect(hits()).toEqual(['−200']);
+    expect(text('.lvmx .lvh-hp-num')).toBe(bar(hp - 200));
+    await tick(280);
+    expect(hits()).toEqual(['−200', '−100']);
+    expect(calls('bossBlow')).toHaveLength(0);
+    await tick(260);
+    expect(calls('bossBlow')).toEqual([[false]]);
   });
 
   it('a movement round of a real test: five options on the board, the question\'s picture beside it', async () => {

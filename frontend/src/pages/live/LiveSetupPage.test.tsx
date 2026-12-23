@@ -16,6 +16,14 @@ vi.mock('../../api/telegramGroups', () => ({
 }));
 const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null, loading: false, requestSession: () => {} }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => auth }));
+// «Какая» ships switched off (types.ts ROUND_KIND_PICK): the tests of it turn it on
+const flags = vi.hoisted(() => ({ kindPick: false }));
+vi.mock('../../lib/live/types', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/live/types')>()),
+  get ROUND_KIND_PICK() {
+    return flags.kindPick;
+  },
+}));
 type Q = { id: string; text: string; skip: 'short' | 'options' | 'picture' | null; wideSkip: 'short' | 'options' | null };
 const PLAIN: Q[] = [
   ...['Какая команда отменяет транзакцию?', 'Что гарантирует буква I в ACID?', 'Какая команда относится к DDL?', 'Какой оператор объединяет строки?'].map(
@@ -31,7 +39,7 @@ const REAL: Q[] = [
   { id: 'f2', text: 'Четыре варианта 2', skip: null, wideSkip: null },
   { id: 's', text: 'Семь вариантов', skip: 'options', wideSkip: 'options' },
 ];
-const bank = vi.hoisted(() => ({ questions: null as unknown as Array<{ id: string; text: string; skip: unknown; wideSkip: unknown }> }));
+const bank = vi.hoisted(() => ({ questions: null as unknown as Array<{ id: string; text: string; skip: unknown; wideSkip: unknown; playSkip?: unknown; standSkip?: unknown }> }));
 vi.mock('../../components/live/host/source', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../components/live/host/source')>();
   return {
@@ -71,6 +79,7 @@ afterEach(() => {
   cleanup();
   setLiveApi(null);
   auth.user = { id: 'u1' };
+  flags.kindPick = false;
   vi.mocked(fetchTelegramGroups).mockClear();
 });
 
@@ -252,5 +261,116 @@ describe('«Провести игру»', () => {
     await open('/live/new?c=c1');
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Мини-игра с движением' })).getByRole('radio', { name: 'Все вопросы' }));
     expect(screen.queryByRole('radiogroup', { name: 'Без спешки' })).toBeNull();
+  });
+});
+
+describe('«Какая»: which movement game', () => {
+  const mini = () => screen.getByRole('radiogroup', { name: 'Мини-игра с движением' });
+  const pick = (name: string) => fireEvent.click(within(mini()).getByRole('radio', { name }));
+  const kind = () => screen.getByRole('combobox', { name: 'Какая мини-игра' });
+  const choose = (name: string) => {
+    fireEvent.click(kind());
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Какая мини-игра' })).getByRole('option', { name }));
+  };
+  const card = (): string[] => {
+    const text = document.querySelector('.lvs-game-text')!;
+    return [text.querySelector('h2')!.textContent!, text.querySelector('p')!.textContent!.replace('Весь класс бьёт монстра верными ответами. ', '')];
+  };
+  const start = async () => {
+    const create = vi.spyOn(server, 'create');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Открыть комнату' }));
+      await Promise.resolve();
+    });
+    return create.mock.lastCall![1];
+  };
+
+  it('switched off: no choice, today’s words, and a kind in the address changes nothing and is not sent', async () => {
+    await open('/live/new?c=c1&kind=snow');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText('Какая')).toBeNull();
+    expect(card()).toEqual(['Битва с монстром', 'На вопросе 4 ученики бегут на верный ответ.']);
+    pick('Все вопросы');
+    expect(card()).toEqual(['Встань на ответ', 'Ученики бегут на верный ответ. Остальной пол проваливается.']);
+    expect(await start()).not.toHaveProperty('round_kind');
+  });
+
+  it('five choices, «Все по очереди» first; hidden for «Нет», and the pick is still there after it', async () => {
+    flags.kindPick = true;
+    await open('/live/new?c=c1');
+    expect(kind()).toHaveTextContent('Все по очереди');
+    fireEvent.click(kind());
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Все по очереди',
+      'Встань на ответ',
+      'Убеги от Дедлайна',
+      'Полоса препятствий',
+      'Снежки',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: 'Снежки' }));
+    pick('Нет');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(card()[1]).toBe('За ошибку игрок замерзает.');
+    pick('Каждые 3 вопроса');
+    expect(kind()).toHaveTextContent('Снежки');
+  });
+
+  it('works from the keyboard: arrows and Enter', async () => {
+    flags.kindPick = true;
+    await open('/live/new?c=c1');
+    kind().focus();
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']) fireEvent.keyDown(kind(), { key });
+    expect(kind()).toHaveTextContent('Полоса препятствий');
+    expect(kind()).toHaveFocus();
+  });
+
+  it('the card tells a battle’s mini-game by the pick, and «Все вопросы» by its own name', async () => {
+    flags.kindPick = true;
+    await open('/live/new?c=c1');
+    const told: Record<string, string[]> = {};
+    for (const name of ['Встань на ответ', 'Убеги от Дедлайна', 'Полоса препятствий', 'Снежки', 'Все по очереди']) {
+      choose(name);
+      pick('Каждые 5 вопросов');
+      const battle = card();
+      expect(battle[0]).toBe('Битва с монстром');
+      pick('Все вопросы');
+      told[name] = [battle[1], ...card()];
+    }
+    expect(told).toEqual({
+      'Все по очереди': ['На вопросе 4 будет мини-игра.', 'Мини-игры', 'На каждом вопросе мини-игра. Ученики бегают, бросают снежки и убегают от Дедлайна.'],
+      'Встань на ответ': ['На вопросе 4 ученики бегут на верный ответ.', 'Встань на ответ', 'Ученики бегут на верный ответ. Остальной пол проваливается.'],
+      'Убеги от Дедлайна': ['На вопросе 4 ученики убегают от Дедлайна.', 'Убеги от Дедлайна', 'Ученики убегают от Дедлайна и встают на верный ответ.'],
+      'Полоса препятствий': ['На вопросе 4 ученики бегут к воротам через препятствия.', 'Полоса препятствий', 'Ученики бегут к воротам с верным ответом. На пути вертушки и мячи.'],
+      'Снежки': ['На вопросе 4 ученики бросают снежки в вагоны.', 'Снежки', 'Ученики бросают снежки в вагон с верным ответом. Дедлайн бросает в ответ.'],
+    });
+  });
+
+  it('the skipped text answers of «Все вопросы» are not put down to «Встань на ответ» when another game is picked', async () => {
+    flags.kindPick = true;
+    const more = PLAIN.filter((q) => !q.skip).map((q) => ({ ...q, playSkip: null, standSkip: null }));
+    bank.questions = [...more, { id: 't', text: 'Назовите столицу', skip: 'short', wideSkip: 'short', playSkip: null, standSkip: 'short' }];
+    await open('/live/new?c=c1&mode=stand&kind=stand');
+    const why = () => document.querySelector('.lvs-skipped summary')!.textContent;
+    expect(why()).toContain('В «Встань на ответ» идут вопросы с 2–6 вариантами.');
+    choose('Снежки');
+    expect(why()).toMatch(/1\s+вопрос не войдёт в игру\s*Нужны вопросы с 2–6 вариантами\.$/);
+  });
+
+  it('is sent with the game: a named kind in a battle and in «Все вопросы», nothing for «Все по очереди» or «Нет»', async () => {
+    flags.kindPick = true;
+    await open('/live/new?c=c1');
+    choose('Полоса препятствий');
+    expect(await start()).toMatchObject({ mode: 'boss', stand_every: 5, round_kind: 'track' });
+    cleanup();
+    await open('/live/new?c=c1&mode=stand&kind=snow');
+    expect(kind()).toHaveTextContent('Снежки');
+    expect(await start()).toMatchObject({ mode: 'stand', round_kind: 'snow' });
+    cleanup();
+    await open('/live/new?c=c1&kind=tower');
+    expect(kind()).toHaveTextContent('Все по очереди');
+    expect(await start()).not.toHaveProperty('round_kind');
+    cleanup();
+    await open('/live/new?c=c1&mini=none&kind=chase');
+    expect(await start()).not.toHaveProperty('round_kind');
   });
 });

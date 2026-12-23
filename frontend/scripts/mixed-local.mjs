@@ -16,8 +16,9 @@
  * which leaves the database with the mixed migration applied — then Vite with VITE_SUPABASE_URL pointing at the room's
  * server (it passes /rest/v1 on to PostgREST) and /api proxied with WebSockets. Env: PGRST (the postgrest binary),
  * PGHOST / PGPORT / PGUSER and DB (live) for the cluster, MELDY_PY (a Python with the backend's packages), BOTS=12,
- * EVERY=3, TIME=10, BOSS=skeleton, SKILL="0.3 0.6" (how often the bots are right), THINK=5.5 (their seconds to tap), PORT=8418, W/H (the projector,
- * 1532 × 734), QUERY (more of the projector's address, e.g. &fps=1), ROOM_LOG=debug (the room's log on stderr). Playwright: the project's own package
+ * EVERY=3, TIME=10, BOSS=skeleton, KIND (stand, chase, track, snow, or mix: all four in turn; without it the release's
+ * kinds), SKILL="0.3 0.6" (how often the bots are right), THINK=5.5 (their seconds to tap), PORT=8418, W/H (the
+ * projector, 1532 × 734), QUERY (more of the projector's address, e.g. &fps=1), ROOM_LOG=debug (the room's log on stderr). Playwright: the project's own package
  * if installed, else one on NODE_PATH. Headless WebGL runs on SwiftShader: its frame rate says nothing about a GPU.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -26,6 +27,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { allWorlds, kindArgs, newWorlds } from './live-worlds.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -52,7 +54,7 @@ async function loadPlaywright() {
 function startRoom() {
   const args = [join(root, '..', 'supabase', 'tests', 'local', 'live_mixed_local.sh'), env('PGRST', 'postgrest'), env('DB', 'live'),
     '--bots', String(BOTS), '--every', env('EVERY', '3'), '--time', env('TIME', '10'), '--boss', env('BOSS', 'skeleton'), '--port', String(PORT),
-    '--skill', ...env('SKILL', '0.3 0.6').split(/\s+/), '--log', env('ROOM_LOG', 'warning'), '--think', env('THINK', '5.5')];
+    '--skill', ...env('SKILL', '0.3 0.6').split(/\s+/), '--log', env('ROOM_LOG', 'warning'), '--think', env('THINK', '5.5'), ...kindArgs()];
   const child = spawn('bash', args, { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, LIVE_PY: env('MELDY_PY', 'python3') }, detached: true });
   return new Promise((ok, fail) => {
     let buf = '';
@@ -73,6 +75,7 @@ async function startVite() {
     configFile: join(root, 'vite.config.ts'),
     cacheDir: env('VITE_CACHE', join(tmpdir(), 'meldy-mixed-vite')),
     logLevel: 'error',
+    plugins: [allWorlds(newWorlds())],
     server: {
       host: '127.0.0.1',
       port: Number(env('VITE_PORT', 3100)),

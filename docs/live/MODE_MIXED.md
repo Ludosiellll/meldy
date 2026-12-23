@@ -67,6 +67,10 @@ the movement round (the teacher who picked a mini-game gets one). No other quest
   computes the rule. The mirrors (`rules.ts` `standRounds` for a preview before the game exists, `live_move_mixed.py`
   `stand_round` for the tests) are rehearsed against the SQL on every N of 0, 3, 5, 10 and 1–30 questions.
 
+**What it is played as.** The game's movement rounds take the four kinds in turn, or the one kind the teacher chose
+(`settings.round_kind`, MOVE.md §9): the round's number among the movement rounds counts, not the question's. This file
+says «zone» for all of them: a pen of the track, a wagon in «Снежки».
+
 ## 4. What the phone and the projector get, phase by phase
 
 Both open the room's socket (`MoveClient`, `MOVE.md`) when they enter a mixed game (the projector from the lobby, the
@@ -77,10 +81,10 @@ game; a phone that comes first gets 4404 and retries.
 |---|---|---|
 | `lobby` | the battle's lobby + `mixed` | `hello` (with `mixed`), `state` `{phase: "lobby", round: null}`; **no snapshots** |
 | a button question: `countdown`, `open`, `reveal` | the battle's (`question.stand: false`; taps by `live_answer`) | `state` `{round: "tap", q: null, opens: null, res: null}` once per change; **no snapshots, no zone checks** |
-| a movement round: `countdown` (3 s) | `question.stand: true`, text, options, times; `live_answer` → `ML004 stand` | `state` `{round: "stand", phase: "countdown", q, opens, closes}` ~0.2–1 s after the click (the host's `sync`); snapshots at 10 Hz from now on; **everyone lines up** in two rows along the corridor between the zones (nobody keeps a zone from an earlier round) |
+| a movement round: `countdown` (3 s) | `question.stand: true`, text, options, times; `live_answer` → `ML004 stand` | `state` `{round: "stand", phase: "countdown", q, opens, closes}` ~0.2–1 s after the click (the host's `sync`); snapshots at 10 Hz from now on; **everyone lines up** in two rows along the corridor between the zones, or at the start of the round's own place (nobody keeps a zone from an earlier round) |
 | `open` (`time_s`) | `answered` stays 0 | `state` open; players run; zone flags in snapshots |
 | (the room at `closes + 250 ms`) | the room's `live_stand_close` closes the round with the battle's close | — |
-| `reveal` | the battle's `result` + `stand: true`, `void: false`; `me`: the battle's numbers | `state` reveal with `res` (§4.2); `me` to each phone; the fallen float as ghosts until the floor returns (4 s), then **nobody is a ghost**; the battle's freeze is drawn as ice (`F_ICE`) |
+| `reveal` | the battle's `result` + `stand: true`, `void: false`; `me`: the battle's numbers | `state` reveal with `res` (§4.2); `me` to each phone; the fallen float as ghosts until the floor returns (3.4 s; 3.7 s on the track and in the snow), then **nobody is a ghost**; the battle's freeze is drawn as ice (`F_ICE`) |
 | `leaderboard`, `podium` | the battle's | `state` `{phase, round}`; no snapshots (the battle's screens show these) |
 | `ended` | — | the sockets close with 4410 one second later |
 
@@ -105,7 +109,7 @@ rare `state`: `MoveClient`'s stale check (4 s without any message) is kept alive
 ### 4.2 The room's messages in a mixed room (`"t": "stand"`, `MODE_STAND.md` §4 plus these fields)
 
 - `hello`: + `"mixed": {"every": 3, "rounds": [2, 5]}`; `time_s` is the game's.
-- `state`: + `"round": "stand" | "tap" | null`; `q`, `opens`, `closes`, `res` only in a movement round; `top` and
+- `state`: + `"round": "stand" | "tap" | null`; `q`, `opens`, `closes`, `res`, `kind` only in a movement round; `top` and
   `acc` are always null (the battle's leaderboard and podium come from the database).
 - `res` of a movement round:
   - `fell`: every character not on the right zone (where they stand decides, as the stomp shows it); `back` is the
@@ -283,7 +287,8 @@ flat HostScreen takes over (and `?flat=1` keeps it: a weak projector laptop); th
    round, and the ice on their character (others' from `F_ICE`). On the leaderboard after the round the battle's sheet
    repeats it in the same words («Не встали на ответ», «Мимо», «Мини-игра не засчитана»; `missWords` in `Battle.tsx`).
 5. «Нет связи с ареной» while the socket is not open during a movement round; «Связь пропала. Подключаемся» while it
-   reconnects. The review marks the movement rounds («Мини-игра», «вы стояли тут», «Не встали на ответ»).
+   reconnects. The review marks the movement rounds («Мини-игра») and names their answers as any other («ваш
+   ответ», «Без ответа»): it does not know whether the player stood in a zone, ran through a gate or filled a wagon.
 
 **Both:** equal points share the place number on every list (`rules.ts` `sharedPlaces`, `shownPlace`): the order stays
 the server's, the place shown is «1, 2, 2, 4». The phone's own place past the five best stays the server's (it does not
@@ -297,7 +302,9 @@ bots that skip those rounds, and the round closed as void after the room's grace
 
 **On this machine:** `frontend/scripts/mixed-local.mjs open | shots <dir> | video <dir>` plays a whole mixed game: the
 rehearsal's database, a real PostgREST, the real room with bots (`supabase/tests/local/live_mixed_local.sh`,
-`backend/scripts/live_mixed_local.py`), the site, the projector and one phone in Chromium.
+`backend/scripts/live_mixed_local.py`), the site, the projector and one phone in Chromium. `--kind track` (or another)
+plays every movement round as that kind, also on a database from before the setting; `--auto --record game.json` writes
+a whole game as the projector receives it, for `stand-local.mjs replay`.
 
 ## 9. Release order
 

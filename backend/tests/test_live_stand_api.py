@@ -1,7 +1,8 @@
 """Mode A «Встань на ответ» through the real WebSocket app (live_move_api on uvicorn) with the database in memory
 (live_stand_fake.FakeLiveDb): a whole game of 40 bots that run to their zones over the socket (two questions, the
 leaderboard, the podium, the end), the tick's cost with 40 players, the host's «sync», retries of the write, a room
-that comes late, a reconnect, the commands a stand room refuses, and a battle game's room left plain."""
+that comes late, a reconnect, the commands a stand room refuses, a battle game's room left plain, and a round on the
+track and one in the snow played by scripted pupils."""
 import asyncio
 import contextlib
 import json
@@ -19,7 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import live_move as lm  # noqa: E402
 import live_move_api as api  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
 import live_move_stand as stand  # noqa: E402
+from live_rounds_fake import Phone  # noqa: E402
 from live_stand_fake import FakeLiveDb  # noqa: E402
 
 GAME = "11111111-2222-4333-8444-555555555555"
@@ -57,7 +60,7 @@ class DbVerifier:
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
-    monkeypatch.setattr(stand, "FLOOR_MS", 1200)
+    monkeypatch.setattr(rounds.RoundRule, "hold_ms", 1200)
     monkeypatch.setattr(stand.StandMode, "poll_s", 0.25)
 
 
@@ -97,11 +100,14 @@ class Client:
         self.msgs: list[dict] = []
         self.events: list[dict] = []
         self.closed: int | None = None
+        self.tap = None                                     # who else reads every message (live_rounds_fake.Phone)
         self.task = asyncio.get_running_loop().create_task(self._read())
 
     async def _read(self):
         try:
             async for msg in self.ws:
+                if self.tap is not None:
+                    self.tap(msg)
                 if isinstance(msg, bytes):
                     self.snap = lm.decode_snapshot(msg)
                 else:
@@ -150,9 +156,10 @@ class Client:
         self.task.cancel()
 
 
-async def join(url, tok, role="player") -> Client:
+async def join(url, tok, role="player", worlds=0) -> Client:
     ws = await connect(url, max_queue=None)
-    await ws.send(json.dumps({"t": "hello", "v": 1, "game": GAME, "token": tok, "role": role}))
+    hello = {"t": "hello", "v": 1, "game": GAME, "token": tok, "role": role, **({"worlds": worlds} if worlds else {})}
+    await ws.send(json.dumps(hello))
     welcome = json.loads(await asyncio.wait_for(ws.recv(), 5))
     assert welcome["t"] == "welcome", welcome
     return Client(ws, welcome)
@@ -400,4 +407,70 @@ def test_a_battle_game_gets_the_battle_room_with_the_arena():
             mode = hub.rooms[GAME].mode
             assert mode is not None and mode.kind == "mixed" and mode.game.every == 0
             assert host.welcome["map"]["zones"][0]["id"] == "А"      # the arena of «Встань на ответ»
+    run(scenario())
+
+
+# ─────────────── the new places ───────────────
+
+
+@pytest.mark.parametrize("kind", ["track", "snow"])
+def test_a_round_in_a_new_place_with_30_pupils_over_the_socket(kind):
+    n, options, key = 30, 4, 1
+
+    async def scenario():
+        db = FakeLiveDb(GAME, HOST, [(options, key)], time_s=10, countdown_s=2.0, round_kind=kind)
+        for i in range(n):
+            db.join(pid(i), f"p{i}")
+        async with serving(db) as (url, hub):
+            host = await join(url, HOST, "host", worlds=1)
+            assert host.welcome["world"] == "arena"
+            wants = {i: None if i % 10 == 9 else i % options for i in range(n)}
+            clients = [await join(url, token(i), worlds=1) for i in range(n)]
+            phones = [Phone(c, i, lambda _qi, i=i: wants[i]) for i, c in enumerate(clients)]
+            pinger = Bot(host)
+            await host.wait(lambda c: bool(c.stand("hello")), what="hello")
+            assert host.stand("hello")[0]["kinds"] == [kind]
+            db.next()
+            await host.ws.send(json.dumps({"t": "cmd", "op": "sync"}))
+            await host.wait(lambda c: c.state()["phase"] == "countdown", within=3, what="the countdown")
+            for c in (host, clients[0]):
+                await c.wait(lambda c: any(e.get("t") == "map" for e in c.events), within=2, what="the map")
+                change = [e for e in c.events if e.get("t") == "map"]
+                assert len(change) == 1 and change[0]["world"] == kind
+                assert c.state()["kind"] == kind and ("seed" in c.state()) == (kind == "track")
+            await host.wait(lambda c: c.state()["phase"] == "reveal", within=20, what="the result")
+            stored = {k[1]: a["c"] for k, a in db.answers.items()}
+            meant = {pid(i): o for i, o in wants.items() if o is not None}
+            # ten seconds are short: one or two may be a step from their gate at zero (test_live_track.py)
+            assert len(meant.items() - stored.items()) <= 2 and stored.keys() <= meant.keys()
+            res = host.state()["res"]
+            assert sorted(res["fell"]) == sorted(c.you for i, c in enumerate(clients) if stored.get(pid(i)) != key)
+            for i, c in enumerate(clients):
+                await c.wait(lambda c: c.me() is not None, within=3, what=f"me {i}")
+                assert c.me()["last"]["ok"] == (stored.get(pid(i)) == key)
+            if kind == "snow":
+                lobs = [e for e in host.events if e.get("k") == "lob"]
+                assert len(lobs) == 2 and all(e["land"] - e["at"] == rounds.LOB_FLY_MS for e in lobs)
+                assert lobs == [e for e in clients[5].events if e.get("k") == "lob"]
+            await host.ws.send(json.dumps({"t": "cmd", "op": "stats"}))
+            await host.wait(lambda c: any(e.get("t") == "stats" for e in c.events), within=3, what="stats")
+            stats = [e for e in host.events if e.get("t") == "stats"][-1]
+            assert stats["dropped_cmds"] == 0 and stats["work_ms"]["p99"] <= 10.0
+            for p in [*phones, pinger]:
+                p.stop()
+    run(scenario())
+
+
+def test_a_projector_from_before_the_places_keeps_the_class_on_the_arena():
+    async def scenario():
+        db = FakeLiveDb(GAME, HOST, [(4, 1)], time_s=10, countdown_s=0.5, open_s=1.0, round_kind="track")
+        db.join(pid(0), "p0")
+        async with serving(db) as (url, _hub):
+            host = await join(url, HOST, "host")
+            phone = await join(url, token(0), worlds=1)
+            db.next()
+            await host.ws.send(json.dumps({"t": "cmd", "op": "sync"}))
+            await phone.wait(lambda c: c.state() is not None and c.state()["phase"] == "reveal", within=6, what="the result")
+            assert phone.state()["kind"] == "stand" and host.stand("hello")[0]["kinds"] == ["stand"]
+            assert not [e for e in host.events + phone.events if e.get("t") == "map"]
     run(scenario())

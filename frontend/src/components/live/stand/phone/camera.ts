@@ -1,7 +1,7 @@
 /**
  * The phone's camera on the arena (owner, 21.10: the phone must show the projector's game, not a close top-down view).
  *
- * The projector's 3/4 view from the front: the same tilt, a lens about as far away (the same perspective), but close
+ * The projector's 3/4 view from the front, a little steeper, a lens about as far away (the same perspective), but close
  * enough that the heroes read on a phone: about 40 % of the arena's width across the screen. It follows the own hero
  * left and right, a little ahead of where the hero runs. It never moves up and down: the arena's whole depth, from the
  * signs on the back wall to the front edge, sits in the band between the question card and the stick (a lens shift
@@ -12,14 +12,14 @@
  * Pure (no three.js): the scene hands the shot to the kit's view each frame. Tested in camera.test.ts.
  */
 
-/** How steeply the camera looks down, degrees: the projector's (stand/scene.ts TILT). */
+/** How steeply the camera looks down, degrees (the projector's own is in stand/camera.ts). */
 export const TILT = 52;
 /** Map units from the lens to the point it aims at: the projector's perspective (back tiles ~0.75 of the front's). */
 export const DISTANCE = 1650;
 /** CSS pixels per map unit where the camera aims: a hero about 60 px tall on a 390 px wide phone. */
 export const PX_PER_UNIT = 0.64;
-/** Map units across the screen, whatever the phone's width. */
-export const SPAN = { min: 520, max: 820 } as const;
+/** Map units across the screen, whatever the phone's width; `side`: on its side, where more of them fit the low band. */
+export const SPAN = { min: 520, max: 820, side: 1300 } as const;
 /** How far beyond the floor's side edges the camera may look, map units (the frame and a little dark). */
 const OVERSCAN = 50;
 /** Seconds ahead of the hero the camera aims while it runs. */
@@ -50,12 +50,17 @@ export interface Bounds {
   y1: number;
 }
 
-/** The canvas (CSS px) and the band of it the arena may use: free from the top card and the bottom controls. */
+/**
+ * The canvas (CSS px) and the part of it the arena may use: free from the top card and the bottom controls, on a phone
+ * on its side from the card on the left and the small map or the round button on the right.
+ */
 export interface Screen {
   width: number;
   height: number;
   top: number;
   bottom: number;
+  left: number;
+  right: number;
 }
 
 export interface Shot {
@@ -75,9 +80,9 @@ export const DEFAULT_TOPS: Tops = { sign: 190, boss: 250 };
 
 const RAD = Math.PI / 180;
 
-/** Map units across the screen at the aim point. */
-export function spanFor(width: number): number {
-  return Math.min(SPAN.max, Math.max(SPAN.min, width / PX_PER_UNIT));
+/** Map units across a screen of this size at the aim point. */
+export function spanFor(width: number, height = Infinity): number {
+  return Math.min(width > height * 1.3 ? SPAN.side : SPAN.max, Math.max(SPAN.min, width / PX_PER_UNIT));
 }
 
 /** Vertical field of view (degrees) that shows `span` map units across a screen of this aspect at DISTANCE. */
@@ -136,7 +141,7 @@ export class FollowCam {
    */
   update(dt: number, hero: { x: number; y: number } | null, screen: Screen, toBoss = false): Shot {
     const b = this.bounds;
-    const span = spanFor(screen.width);
+    const span = spanFor(screen.width, screen.height);
     const aspect = screen.width / Math.max(1, screen.height);
     const fov = fovFor(span, aspect);
     const cy = this.aimY;
@@ -155,8 +160,10 @@ export class FollowCam {
       this.sx = sx;
     }
     const run = Math.sign(this.vx) * Math.max(0, Math.abs(this.vx) - IDLE_SPEED);
-    // the half-width of the picture at the hero's depth (perspective: nearer rows show fewer units)
-    const half = (span / 2) * ((DISTANCE - (hy - cy) * Math.cos(TILT * RAD)) / DISTANCE);
+    // map units across the free part of the picture
+    const free = span * (1 - (screen.left + screen.right) / screen.width);
+    // half of that at the hero's depth (perspective: nearer rows show fewer units)
+    const half = (free / 2) * ((DISTANCE - (hy - cy) * Math.cos(TILT * RAD)) / DISTANCE);
     let goal = hx + run * LEAD;
     for (const z of this.zones) {
       // grows from nothing at the zone's edge: stepping in does not throw the camera
@@ -173,8 +180,8 @@ export class FollowCam {
       const want = Math.min(hx + room, Math.max(hx - room, (hx + this.boss.x) / 2));
       goal += (want - goal) * this.lean;
     }
-    const lo = b.x0 + span / 2 - OVERSCAN;
-    const hi = b.x1 - span / 2 + OVERSCAN;
+    const lo = b.x0 + free / 2 - OVERSCAN;
+    const hi = b.x1 - free / 2 + OVERSCAN;
     goal = lo > hi ? (b.x0 + b.x1) / 2 : Math.min(hi, Math.max(lo, goal));
     this.x = snap ? goal : this.x + (goal - this.x) * (1 - Math.exp(-dt * RATE));
 
@@ -208,7 +215,7 @@ export class FollowCam {
     shot.eye.y = cy + DISTANCE * c;
     shot.eye.z = DISTANCE * s;
     shot.fov = fov;
-    shot.shift.x = 0;
+    shot.shift.x = (screen.left - screen.right) / screen.width / 2;
     shot.shift.y = move / H;
     return shot;
   }

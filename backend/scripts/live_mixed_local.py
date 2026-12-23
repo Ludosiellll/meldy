@@ -4,16 +4,19 @@ Space's app; docs/live/MODE_MIXED.md).
 The real room (live_move_api's socket, live_move_mixed, SupabaseVerifier with its live_host_state and live_stand_close
 calls) against the rehearsal's database behind a real PostgREST (supabase/tests/local/live_mixed_local.sh starts both),
 and N bots that join with live_join, tap the button questions with live_answer (mostly right, at their own speed) and
-run to a zone over the socket in the movement rounds (mostly the right one; some late, some wrong, a few stay in the
-corridor), as phones do. The same server answers the site's calls: /rest/v1/* goes on to PostgREST, so the frontend
-runs with VITE_SUPABASE_URL pointing here and /api proxied to it with WebSockets (frontend/scripts/mixed-local.mjs does
-both and plays the teacher and one phone in Chromium).
+play the movement rounds over the socket as pupils do (live_bots.py: some late, some wrong, a few without an answer).
+The same server answers the site's calls: /rest/v1/* goes on to PostgREST, so the frontend runs with VITE_SUPABASE_URL
+pointing here and /api proxied to it with WebSockets (frontend/scripts/mixed-local.mjs does both and plays the teacher
+and one phone in Chromium).
 
     python backend/scripts/live_mixed_local.py --local --rest http://127.0.0.1:54691 --secret … --container … \\
         --subject … --author … --bots 12 --every 3 --time 10 --skill 0.3 0.6 --port 8418
 
 prints one JSON line {game, host_token, pin, url} once the room's server listens, then keeps the bots playing until it
-is stopped. Refuses to start without --local.
+is stopped. --kind: every movement round of one kind (stand, chase, track, snow), or mix for «Все по очереди»; it is
+played on a database from before settings.round_kind too. --auto --record game.json: plays the teacher itself and writes
+what a projector receives, as live_stand_local.py does (stand-local.mjs replay draws the file). Refuses to start
+without --local.
 """
 from __future__ import annotations
 
@@ -21,12 +24,11 @@ import argparse
 import asyncio
 import json
 import logging
-import math
 import os
 import random
 import sys
-import time
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))
@@ -39,11 +41,12 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 from websockets.asyncio.client import connect  # noqa: E402
 from websockets.exceptions import ConnectionClosed, InvalidStatus  # noqa: E402
 
-import live_move as lm  # noqa: E402
 import live_move_api as api  # noqa: E402
-import live_move_stand as lms  # noqa: E402
+import live_move_rounds as rounds  # noqa: E402
 import supabase_rest  # noqa: E402
+from live_bots import BotPhone, choose, drive  # noqa: E402
 from live_stand_e2e import jwt  # noqa: E402
+from live_stand_local import Recorder, name_of  # noqa: E402
 
 # the questions of live_mixed_local.sh's seed, in order: options and the right one (keep_order, so shown = stored)
 N_OPTIONS = [4, 3, 6, 2, 3, 5]
@@ -106,9 +109,7 @@ def keys_of(text: str | None, qi: int, options: list[str] | None = None, ranges:
         return list(known["keys"])
     return [KEYS[qi] if 0 <= qi < len(KEYS) else 0]
 
-NAMES = ["Алина", "Артём", "Ева", "Миша", "Соня", "Тимур", "Вера", "Глеб", "Даша", "Егор", "Катя", "Лёва", "Маша",
-         "Никита", "Оля", "Паша", "Рита", "Саша", "Таня", "Федя", "Юля", "Ярик", "Лиза", "Илья", "Дима", "Аня", "Костя",
-         "Женя", "Вика", "Роман"]
+
 BODIES = ["round", "square", "drop", "bean", "cloud"]
 COLOURS = ["blue", "yellow", "green", "pink", "sky", "orange", "violet", "teal"]
 HATS = ["none", "cap", "beanie", "phones", "flower", "antenna", "bow", "none"]
@@ -118,10 +119,19 @@ def token(i: int) -> str:
     return f"mixed-local-bot-{i:02d}".ljust(43, "x")
 
 
-def zone_spot(rng: random.Random, zone: int) -> tuple[float, float]:
-    """A spot inside zone `zone` (live_move_stand.ARENA), away from its edges."""
-    x, y, w, h = lms.ARENA["zones"][zone]["rect"]
-    return x + 50 + rng.random() * (w - 100), y + 40 + rng.random() * (h - 80)
+class KindSource(api.SupabaseVerifier):
+    """The database's answers with the round kind this game was started with: a database from before
+    settings.round_kind (20261223090000_live_round_kind.sql) drops the key."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__()
+        self.kind = kind
+
+    async def verify(self, game_id: str, token: str, role: str) -> api.Identity:
+        who = await super().verify(game_id, token, role)
+        if who.data is not None:                             # the host's state: the room's mode reads its settings
+            who.data["settings"] = {**who.data.get("settings", {}), "round_kind": self.kind}
+        return who
 
 
 class Bot:
@@ -134,20 +144,18 @@ class Bot:
         self.skill = skill
         self.rng = random.Random(seed)
         self.game = ""
-        self.you = None
-        self.pos: tuple[float, float] | None = None
-        self.t = 0
-        self.state: dict | None = None
-        self.target: tuple[float, float] | None = None
-        self.plan_qi = -1
-        self.start_at = 0.0
-        self.seq = 0
+        self.phone = BotPhone(self.rng, self._answer)
         self.tapped: set[int] = set()
+
+    def _answer(self, st: dict[str, Any]) -> int | None:
+        q = st["q"]
+        keys = keys_of(q.get("text"), st["qi"], q["options"], q.get("ranges") is True)
+        return choose(self.rng, len(q["options"]), keys, self.skill)      # several right zones: any of them
 
     async def run(self) -> None:
         look = {"body": BODIES[(self.i * 3) % 5], "colour": COLOURS[(self.i * 5 + 1) % 8], "eyes": "round",
                 "hat": HATS[(self.i * 7 + 2) % len(HATS)]}
-        joined = await self.rpc("live_join", {"p_pin": self.pin, "p_name": NAMES[self.i % len(NAMES)], "p_token": token(self.i),
+        joined = await self.rpc("live_join", {"p_pin": self.pin, "p_name": name_of(self.i), "p_token": token(self.i),
                                               "p_look": look})
         self.game = joined["game_id"]
         await asyncio.gather(self._socket(), self._taps())
@@ -156,76 +164,17 @@ class Bot:
         while True:
             try:
                 async with connect(self.url, max_queue=None) as ws:
-                    await ws.send(json.dumps({"t": "hello", "v": 1, "game": self.game, "token": token(self.i), "role": "player"}))
-                    welcome = json.loads(await asyncio.wait_for(ws.recv(), 10))
-                    if welcome.get("t") == "welcome":
-                        self.you = welcome.get("you")
-                        await asyncio.gather(self._read(ws), self._drive(ws))
-            except (ConnectionClosed, OSError, asyncio.TimeoutError, InvalidStatus):
+                    await ws.send(json.dumps({"t": "hello", "v": 1, "game": self.game, "token": token(self.i), "role": "player", "worlds": 1}))
+                    await asyncio.gather(self._read(ws), drive(ws, self.phone))
+            except (ConnectionClosed, OSError, InvalidStatus):
                 pass
-            if self.state and self.state.get("phase") == "ended":
+            if self.phone.state and self.phone.state["phase"] == "ended":
                 return
             await asyncio.sleep(2 + self.rng.random())
 
     async def _read(self, ws) -> None:
         async for msg in ws:
-            if isinstance(msg, bytes):
-                snap = lm.decode_snapshot(msg)
-                if snap is None:
-                    continue
-                self.t = snap["t"]
-                for eid, x, y, _f in snap["ents"]:
-                    if eid == self.you:
-                        self.pos = (x / lm.Q, y / lm.Q)
-                        break
-            else:
-                obj = json.loads(msg)
-                if obj.get("t") == "stand" and obj.get("k") == "state":
-                    self.state = obj
-
-    def _plan(self, st: dict) -> None:
-        qi = st["qi"]
-        if qi == self.plan_qi:
-            return
-        self.plan_qi = qi
-        q = st.get("q") or {}
-        keys = keys_of(q.get("text"), qi, q.get("options"), q.get("ranges") is True)
-        n = len(st["q"]["options"]) if st.get("q") else 4
-        roll = self.rng.random()
-        if roll < self.skill:
-            zone = self.rng.choice(keys)                  # several right zones: any of them
-        elif roll < 0.93:
-            zone = self.rng.choice([z for z in range(n) if z not in keys] or keys)
-        else:
-            zone = None                                  # stays in the corridor
-        self.target = zone_spot(self.rng, zone) if zone is not None else None
-        self.start_at = time.monotonic() + (self.rng.random() * 1.5 if self.rng.random() < 0.75 else 3 + self.rng.random() * 5)
-
-    async def _drive(self, ws) -> None:
-        last_ping = 0.0
-        while True:
-            await asyncio.sleep(0.05)
-            now = time.monotonic()
-            if now - last_ping > 2.0:
-                last_ping = now
-                await ws.send(json.dumps({"t": "ping", "c": 0}))
-            st = self.state
-            if st is None or self.pos is None or st.get("round") != "stand" or st["phase"] not in ("countdown", "open"):
-                continue
-            self._plan(st)
-            if self.t >= (st.get("closes") or 0) - 150 or now < self.start_at or self.target is None:
-                continue
-            dx, dy = self.target[0] - self.pos[0], self.target[1] - self.pos[1]
-            d = math.hypot(dx, dy)
-            if d < 24:
-                continue
-            cx, cy = self.pos[0] - 800, self.pos[1] - 520       # round the stage rather than push into it
-            if math.hypot(cx, cy) < 130:
-                dx += cx * 1.5
-                dy += cy * 1.5
-                d = math.hypot(dx, dy) or 1
-            self.seq += 1
-            await ws.send(lm.encode_input(self.seq, [(round(127 * dx / d), round(127 * dy / d), 0)]))
+            self.phone.take(msg)
 
     async def _taps(self) -> None:
         """The button questions: read the state about every 0.7 s, tap once per question after a think."""
@@ -326,6 +275,9 @@ async def main() -> None:
     ap.add_argument("--skill", type=float, nargs=2, default=[0.3, 0.6], metavar=("LOW", "HIGH"),
                     help="each bot is right this often (a share between the two), so the boss lasts a short test")
     ap.add_argument("--think", type=float, default=5.5, help="a bot taps within this many seconds of the opening")
+    ap.add_argument("--kind", default=rounds.MIX, choices=[rounds.MIX, *rounds.RULES], help="the kind of every movement round, or all in turn")
+    ap.add_argument("--auto", action="store_true", help="play the teacher (start, next, the end)")
+    ap.add_argument("--record", default="", help="write what a projector receives to this file (with --auto)")
     ap.add_argument("--log", default="warning", choices=["debug", "info", "warning"], help="the room's own log (stderr)")
     a = ap.parse_args()
     if not a.local:
@@ -346,9 +298,10 @@ async def main() -> None:
 
     created = await rpc("live_create", {"p_source": {"container_id": a.container, "subject_ids": [a.subject], "count": a.questions},
                                         "p_settings": {"mode": "boss", "stand_every": a.every, "time_s": a.time, "boss": a.boss,
-                                                       **({"teams": a.teams} if a.teams else {}), **({"calm": True} if a.calm else {})}}, author)
+                                                       **({"teams": a.teams} if a.teams else {}), **({"calm": True} if a.calm else {}),
+                                                       **({"round_kind": a.kind} if a.kind != rounds.MIX else {})}}, author)
     game, host_token, pin = created["game_id"], created["host_token"], created["pin"]
-    api.hub = api.Hub()
+    api.hub = api.Hub(verifier=KindSource(a.kind))
     server = uvicorn.Server(uvicorn.Config(make_app(a.rest, anon), host="127.0.0.1", port=a.port, log_level="warning", lifespan="off",
                                            ws_max_size=65536))
     serve = asyncio.create_task(server.serve())
@@ -356,6 +309,15 @@ async def main() -> None:
         await asyncio.sleep(0.05)
     url = f"ws://127.0.0.1:{a.port}{api.WS_PATH}"
     print(json.dumps({"game": game, "host_token": host_token, "pin": pin, "url": url, "http": f"http://127.0.0.1:{a.port}"}), flush=True)
+
+    async def host_state() -> dict:
+        return await rpc("live_host_state", {"p_game": game, "p_host_token": host_token, "p_since_rev": None})
+
+    async def go_on(state: str) -> None:
+        await rpc("live_next", {"p_game": game, "p_host_token": host_token, "p_expect": state})
+
+    recorder = Recorder(url, game, host_token, host_state, go_on, a.bots, a.auto, poll_s=0.3) if (a.auto or a.record) else None
+    recording = asyncio.create_task(recorder.run()) if recorder else None
     # the bots join once the projector has opened the room (a phone before the host gets 4404 and retries anyway)
     while game not in api.hub.rooms:
         await asyncio.sleep(0.2)
@@ -367,6 +329,14 @@ async def main() -> None:
         bots.append(asyncio.create_task(Bot(i, pin, rpc, url, skill, a.seed * 100 + i, a.think).run()))
         await asyncio.sleep(a.join_s / max(1, a.bots) * (0.5 + rng.random()))
     try:
+        if recorder and a.auto:
+            await recorder.done.wait()
+            if a.record:
+                recorder.save(a.record)
+                print(json.dumps({"recorded": a.record, "messages": len(recorder.ws_log), "states": len(recorder.db_log)}), flush=True)
+            for t in [*bots, recording]:
+                t.cancel()
+            server.should_exit = True
         await serve
     finally:
         try:

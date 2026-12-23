@@ -6,12 +6,16 @@ import * as THREE from 'three';
 import { QUALITY_LEVELS, QualityGovernor } from '../quality';
 import type { MoveMap } from '../arenaPlan';
 import { floorRect, impactOf, stageOf } from '../arenaPlan';
-import type { CameraSpec, FrameStats, ViewOptions } from '../types';
+import type { CameraPlace, CameraSpec, FrameStats, ViewOptions } from '../types';
+import { Breath } from '../breathe';
+import { prefersLessMotion } from './calm';
 import type { KitImpl } from './game3d';
 import { UNITS } from './crowd';
 
 const HISTORY = 240;
 const _v = new THREE.Vector3();
+type Point3 = { x: number; y: number; z: number };
+const NO_SHIFT = { x: 0, y: 0 };
 
 function percentile(values: Float32Array, n: number, p: number, scratch: Float32Array): number {
   if (n === 0) return 0;
@@ -40,7 +44,8 @@ export class ViewImpl {
   private shakeLeft = 0;
   private shakeStrength = 0;
   private readonly base = { eye: new THREE.Vector3(), target: new THREE.Vector3() };
-  private fitTo: { map: MoveMap; margins: Required<NonNullable<CameraSpec['margins']>>; tilt: number } | null = null;
+  /** The arena the camera keeps whole at every size of the canvas; null: it stands where it was put. */
+  private fitTo: CameraSpec | null = null;
   /** The lens shift of an eye/target camera, shares of the view (CameraSpec.shift). */
   private readonly shift = { x: 0, y: 0 };
   /** Least ms between two drawn frames (setMaxFps; 0: every animation frame). */
@@ -78,6 +83,7 @@ export class ViewImpl {
     if (typeof options.quality === 'number') this.setQuality(options.quality);
     if (options.maxFps) this.setMaxFps(options.maxFps);
     this.kit.tags.scale = options.tagScale ?? 1;
+    this.kit.tags.tall = options.tagPx ?? null;
     this.kit.tags.declutter = options.tagDeclutter ?? true;
     if (options.tagHeight !== undefined) this.kit.crowd.tagY = options.tagHeight;
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.resize()) : null;
@@ -123,41 +129,42 @@ export class ViewImpl {
 
   /** Puts the camera in map units: eye and target (x, y on the map, z the height), field of view in degrees. */
   setCamera(spec: CameraSpec): void {
+    this.fitTo = spec.arena ? spec : null;
     if (spec.arena) {
-      this.shift.x = 0;
-      this.shift.y = 0;
-      this.fitTo = {
-        map: spec.arena,
-        margins: { top: 0, bottom: 0, left: 0, right: 0, ...(spec.margins ?? {}) },
-        tilt: spec.tilt ?? (Math.atan2(17, 33) * 180) / Math.PI,
-      };
-      this.camera.fov = spec.fov ?? 38;
-      this.camera.updateProjectionMatrix();
       this.fit();
       return;
     }
-    this.fitTo = null;
-    if (spec.fov) this.camera.fov = spec.fov;
-    this.shift.x = spec.shift?.x ?? 0;
-    this.shift.y = spec.shift?.y ?? 0;
-    if (this.shift.x === 0 && this.shift.y === 0) {
-      this.camera.clearViewOffset();
-      this.camera.updateProjectionMatrix();
-    } else {
-      this.applyShift();
-    }
-    const eye = spec.eye ?? { x: 0, y: 1000, z: 500 };
-    const target = spec.target ?? { x: 0, y: 0, z: 0 };
+    this.place(spec.eye ?? { x: 0, y: 1000, z: 500 }, spec.target ?? { x: 0, y: 0, z: 0 }, spec.fov ?? this.camera.fov, spec.shift);
+  }
+
+  private place(eye: Point3, target: Point3, fov: number, shift: { x?: number; y?: number } = NO_SHIFT): void {
+    this.shift.x = shift.x ?? 0;
+    this.shift.y = shift.y ?? 0;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.applyShift();
     this.base.eye.set(eye.x / UNITS, eye.z / UNITS, eye.y / UNITS);
     this.base.target.set(target.x / UNITS, target.z / UNITS, target.y / UNITS);
     this.placeCamera(0);
   }
 
-  /** The 3/4 view of the arena from the front: the whole floor and the boss on its stage, as tight as fits. */
+  /** Where the camera stands for this spec at the canvas's size now; the camera itself does not move. */
+  framing(spec: CameraSpec): CameraPlace {
+    if (spec.arena) return this.frameArena(spec, spec.arena);
+    const { fov = this.camera.fov, shift = NO_SHIFT } = spec;
+    return { eye: spec.eye ?? { x: 0, y: 1000, z: 500 }, target: spec.target ?? { x: 0, y: 0, z: 0 }, fov, shift: { x: shift.x ?? 0, y: shift.y ?? 0 } };
+  }
+
   private fit(): void {
-    const fit = this.fitTo;
-    if (!fit) return;
-    const { map, margins } = fit;
+    const { fitTo } = this;
+    if (!fitTo?.arena) return;
+    const at = this.frameArena(fitTo, fitTo.arena);
+    this.place(at.eye, at.target, at.fov, at.shift);
+  }
+
+  /** The 3/4 view of the arena from the front: the whole floor and the boss on its stage, as tight as fits. */
+  private frameArena(spec: CameraSpec, map: MoveMap): CameraPlace {
+    const margins = { top: 0, bottom: 0, left: 0, right: 0, ...(spec.margins ?? {}) };
     // the arena drawn for this map (its floor, its stage), or one made up from the map alone
     const drawn = this.kit.arenas.find((a) => a.impl.map === map)?.impl;
     const arena = drawn ?? { bounds: floorRect(map), stage: stageOf(map), impact: impactOf(map) };
@@ -170,7 +177,7 @@ export class ViewImpl {
     const inside = stage.y >= b.y;
     // a stage inside the floor: aim at the floor's middle; one beyond the far edge: a little behind the middle
     const target = new THREE.Vector3(X0 + W / 2, 0, Z0 + H / 2 - (inside ? 0 : H * 0.15));
-    const tilt = (Math.min(89, Math.max(5, fit.tilt)) * Math.PI) / 180;
+    const tilt = (Math.min(89, Math.max(5, spec.tilt ?? (Math.atan2(17, 33) * 180) / Math.PI)) * Math.PI) / 180;
     const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const bossTop = this.kit.bosses.length ? this.kit.bosses[0].impl.height + 0.8 : 7.4;
     // the floor's corners (the frame may be cut at the front), the signs' tops and the top of a boss on its stage
@@ -185,18 +192,19 @@ export class ViewImpl {
     ];
     const lim = { l: -1 + 2 * margins.left, r: 1 - 2 * margins.right, b: -1 + 2 * margins.bottom, t: 1 - 2 * margins.top };
     // as close as the picture fits between the margins; then the lens shifts it to their middle (no tilt changes)
-    this.camera.clearViewOffset();
+    const fov = spec.fov ?? 38;
+    const camera = new THREE.PerspectiveCamera(fov, this.width / this.height, 0.1, 400);
     let dist = Math.max(W, H) * 0.4;
     const box = { x0: 0, x1: 0, y0: 0, y1: 0 };
     for (let k = 0; k < 300; k++) {
-      this.camera.position.copy(target).addScaledVector(dir, dist);
-      this.camera.lookAt(target);
-      this.camera.updateMatrixWorld(true);
+      camera.position.copy(target).addScaledVector(dir, dist);
+      camera.lookAt(target);
+      camera.updateMatrixWorld(true);
       box.x0 = box.y0 = Infinity;
       box.x1 = box.y1 = -Infinity;
       let behind = false;
       for (const p of points) {
-        _v.copy(p).project(this.camera);
+        _v.copy(p).project(camera);
         if (_v.z > 1) behind = true;
         box.x0 = Math.min(box.x0, _v.x);
         box.x1 = Math.max(box.x1, _v.x);
@@ -206,19 +214,15 @@ export class ViewImpl {
       if (!behind && box.x1 - box.x0 <= lim.r - lim.l && box.y1 - box.y0 <= lim.t - lim.b) break;
       dist *= 1.02;
     }
-    const sx = (lim.l + lim.r) / 2 - (box.x0 + box.x1) / 2;
-    const sy = (lim.b + lim.t) / 2 - (box.y0 + box.y1) / 2;
-    if (Math.abs(sx) > 1e-4 || Math.abs(sy) > 1e-4) {
-      this.camera.setViewOffset(this.width, this.height, (-sx * this.width) / 2, (sy * this.height) / 2, this.width, this.height);
-    }
-    this.base.eye.copy(this.camera.position);
-    this.base.target.copy(target);
-    const scene = this.kit.scene;
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = dist * 1.25;
-      scene.fog.far = dist * 2.1;
-    }
-    this.placeCamera(0);
+    // the fog begins behind the floor, wherever the picture's shape puts the camera
+    this.kit.light.arenaFog(dist * 1.25, dist * 2.1);
+    const eye = camera.position;
+    return {
+      eye: { x: eye.x * UNITS, y: eye.z * UNITS, z: eye.y * UNITS },
+      target: { x: target.x * UNITS, y: target.z * UNITS, z: 0 },
+      fov,
+      shift: { x: ((lim.l + lim.r) / 2 - (box.x0 + box.x1) / 2) / 2, y: -((lim.b + lim.t) / 2 - (box.y0 + box.y1) / 2) / 2 },
+    };
   }
 
   private placeCamera(dt: number): void {
@@ -330,15 +334,31 @@ export class ViewImpl {
     this.resize();
   }
 
-  /** Compiles every shader and uploads the textures before the round, so the first frames do not stall. */
+  /**
+   * Compiles every shader and uploads the textures before the round, so the first frames do not stall. In parts, with
+   * the browser's turn between them: the lobby and the phone's buttons answer meanwhile. The parts are drawn into one
+   * corner pixel: a world built while the game is on the screen is compiled without a flash of it.
+   */
   async warmUp(): Promise<void> {
-    this.kit.showAllForWarmUp(true);
-    this.kit.prepareRender(this.camera);
-    const r = this.renderer as THREE.WebGLRenderer & { compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> };
-    if (r.compileAsync) await r.compileAsync(this.kit.scene, this.camera);
-    else this.renderer.compile(this.kit.scene, this.camera);
-    this.renderer.render(this.kit.scene, this.camera);
-    this.kit.showAllForWarmUp(false);
+    const { kit, renderer } = this;
+    const { scene } = kit;
+    const breath = new Breath();
+    for (const part of kit.warmUpParts()) {
+      for (const root of part.roots) {
+        if (this.disposed) return;
+        // the driver compiles beside the page where it can; the draw below then finds the programs ready
+        await renderer.compileAsync(root, this.camera, scene);
+      }
+      if (this.disposed) return;
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
+      part.show();
+      kit.prepareRender(this.camera);
+      renderer.render(scene, this.camera);
+      part.hide();
+      renderer.setScissorTest(false);
+      await breath.take();
+    }
     this.renderOnce();
   }
 
@@ -395,11 +415,3 @@ export function softwareRenderer(renderer: Pick<THREE.WebGLRenderer, 'getContext
 }
 
 const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i;
-
-function prefersLessMotion(): boolean {
-  try {
-    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
-}
