@@ -57,6 +57,8 @@ interface Now {
   tremble: boolean;
 }
 
+const lessMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export class FlatTrack implements FlatRound {
   private course: track.Course | null = null;
   private balls: readonly track.Ball[] = [];
@@ -68,6 +70,7 @@ export class FlatTrack implements FlatRound {
   private readonly stood = new Map<number, { x: number; y: number }>();
   private readonly hits = new Map<number, number>();
   private readonly body = newDraw();
+  private readonly calm = lessMotion();
   private readonly out: FlatActor = { x: 0, y: 0, z: 0, turn: 0, ghost: false };
 
   view(st: StandState, me: { x: number; y: number }): { x: number; y: number; w: number } {
@@ -99,7 +102,7 @@ export class FlatTrack implements FlatRound {
       const since = (t - st.closes - BLOW_MS) / 1000;
       if (since >= CLOSE_AFTER_S + 0.4 * seed) return null;
       Object.assign(body, { x: p.x, y: p.y, z: 0, lean: 0, pose: 'idle' });
-      if (from) thrown({ ...from, seed }, since, false, body);
+      if (from) thrown({ ...from, seed }, since, this.calm, body);
       return this.tell(from && since >= landsAt(seed) ? Math.PI / 2 : body.lean, false);
     }
     if (st.phase === 'open' || st.phase === 'countdown') {
@@ -112,7 +115,7 @@ export class FlatTrack implements FlatRound {
     const s = down ? (t - this.hits.get(id)!) / 1000 : HIT_S;
     if (s >= HIT_S || (p.flags & F_FROZEN) === 0) return null;
     Object.assign(body, { x: p.x, y: p.y, z: 0, lean: 0, pose: 'idle' });
-    knocked(s, 0, false, body);
+    knocked(s, 0, this.calm, body);
     return this.tell(body.pose === 'lie' && body.lean === 0 ? Math.PI / 2 : body.lean, (p.flags & F_GHOST) !== 0);
   }
 
@@ -209,7 +212,7 @@ export class FlatTrack implements FlatRound {
     rect(g, 0, track.PEN_TOP, track.TRACK_W, deep, '#17153a');
     c.pens.forEach((p, i) => {
       const wrong = since !== null && !right.includes(i);
-      const up = wrong ? flipAngle(since, false) : 0;
+      const up = wrong ? flipAngle(since, this.calm) : 0;
       const shake = n.tremble ? 3 * Math.sin(n.now / 11 + i * 2) : 0;
       const h = deep * Math.cos(up);
       g.save();
