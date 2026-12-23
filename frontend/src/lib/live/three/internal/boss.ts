@@ -5,12 +5,11 @@
  */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SKELETON_FIT } from '../crew.gen';
 import type { Blobs } from './blobs';
 import { canvasTexture, FONT, hullMaterial, toon, type SharedUniforms } from './materials';
-import { merged } from './place';
+import { merged, roundBox } from './place';
 import { UNITS } from './crowd';
 
 import type { BossKind, BossPhase } from '../types';
@@ -26,9 +25,6 @@ const SHADOW_R = 0.42;
 const RED = '#e2283d';
 const GOLD = '#ffcf3a';
 const DARK = '#2a2235';
-
-/** A box with round edges. It comes in loose triangles; welded, it is a third of the vertices (slow: once a shape). */
-const roundBox = (...size: ConstructorParameters<typeof RoundedBoxGeometry>) => mergeVertices(new RoundedBoxGeometry(...size));
 
 /** A geometry with every attribute the boss mesh needs, bound rigidly to one bone. */
 function rigid(g: THREE.BufferGeometry, bone: number, color: THREE.ColorRepresentation, matrix?: THREE.Matrix4): THREE.BufferGeometry {

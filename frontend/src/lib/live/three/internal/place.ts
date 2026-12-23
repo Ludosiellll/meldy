@@ -66,6 +66,31 @@ export class Place {
   }
 }
 
+/**
+ * A box with round edges, the shape of three's RoundedBoxGeometry. Theirs comes in loose triangles (675 to 1,800
+ * vertices): welding them costs more than building the box with an index in the first place. No texture coordinates.
+ */
+export function roundBox(w: number, h: number, d: number, segments: number, radius: number): THREE.BufferGeometry {
+  // an odd number of cells a side: the middle one is the flat face, the others bend round the edge
+  const n = segments * 2 + 1;
+  const r = Math.min(w / 2, h / 2, d / 2, radius);
+  const g = new THREE.BoxGeometry(1, 1, 1, n, n, n);
+  g.deleteAttribute('uv');
+  const p = g.attributes.position.array;
+  const normals = g.attributes.normal.array;
+  const half = [w / 2 - r, h / 2 - r, d / 2 - r];
+  const v = [0, 0, 0];
+  for (let i = 0; i < p.length; i += 3) {
+    for (let a = 0; a < 3; a++) v[a] = p[i + a] - (Math.sign(p[i + a]) * 0.5) / n;
+    const length = Math.hypot(v[0], v[1], v[2]);
+    for (let a = 0; a < 3; a++) {
+      normals[i + a] = v[a] / length;
+      p[i + a] = half[a] * Math.sign(p[i + a]) + (v[a] / length) * r;
+    }
+  }
+  return g;
+}
+
 /** A part painted in one colour, for merging with parts of other colours (a material with `vertexColors`). */
 export function painted(part: THREE.BufferGeometry, colour: THREE.ColorRepresentation): THREE.BufferGeometry {
   const c = new THREE.Color(colour);

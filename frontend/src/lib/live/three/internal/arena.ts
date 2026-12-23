@@ -4,7 +4,6 @@
  * in a ripple that starts under the stage.
  */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   COLLAPSE,
   EDGE_S,
@@ -30,7 +29,7 @@ import { ZONE_COLOURS } from '../constants';
 import { UNITS } from './crowd';
 import { Labels, type LabelSpot } from './labels';
 import { canvasTexture, makeRamp, toon, type SharedUniforms } from './materials';
-import { Place, merged, painted, shaded } from './place';
+import { Place, merged, painted, roundBox, shaded } from './place';
 import { TILE_COVER, tileGeometry } from './tile';
 
 export { ZONE_COLOURS };
@@ -219,7 +218,7 @@ export class ArenaImpl extends Place implements World {
     const H = this.bounds.h / UNITS;
     const parts: THREE.BufferGeometry[] = [];
     const box = (x: number, y: number, z: number, w: number, h: number, d: number, r: number, colour: string) =>
-      parts.push(painted(new RoundedBoxGeometry(w, h, d, 2, r).translate(x, y, z), colour));
+      parts.push(painted(roundBox(w, h, d, 2, r).translate(x, y, z), colour));
     // on the server's grid the map's own walls are the floor's border; without one the whole map gets a frame
     if (!gridded) {
       for (const [x, z, w, d] of [[W / 2, -1.3, W + 3.6, 2.6], [W / 2, H + 0.6, W + 3.6, 1.2], [-0.8, H / 2, 1.2, H + 4.4], [W + 0.8, H / 2, 1.2, H + 4.4]]) box(x, -0.2, z, w, 1, d, 0.2, FRAME);
@@ -290,8 +289,8 @@ export class ArenaImpl extends Place implements World {
           new THREE.Vector3(cx, 3.05, y < 160 ? -1.3 : y / UNITS - 1);
       this.labelSpots.push({ letter: zoneLetter(zone.id), colour: ZONE_COLOURS[zi % ZONE_COLOURS.length], at, width, height, flat });
       if (flat) return;
-      const board = new RoundedBoxGeometry(width + 0.4, height + 0.37, 0.25, 2, 0.1).rotateX(LEAN).translate(0, 0, -0.16);
-      const legs = [-1, 1].map((side) => new RoundedBoxGeometry(0.22, at.y, 0.22, 2, 0.06).translate(side * (width / 2 - 0.9 * scale), -at.y / 2, -0.25));
+      const board = roundBox(width + 0.4, height + 0.37, 0.25, 2, 0.1).rotateX(LEAN).translate(0, 0, -0.16);
+      const legs = [-1, 1].map((side) => roundBox(0.22, at.y, 0.22, 2, 0.06).translate(side * (width / 2 - 0.9 * scale), -at.y / 2, -0.25));
       parts.push(merged([board, ...legs]).translate(at.x, at.y, at.z));
       owners.push(zi);
     });
