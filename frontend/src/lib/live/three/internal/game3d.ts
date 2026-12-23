@@ -15,7 +15,7 @@ import { SnowWorld } from '../worlds/snow';
 import { TrackWorld } from '../worlds/track';
 import { buildBodies, type BakedBodies } from './bodies';
 import { Blobs } from './blobs';
-import { Breath } from './breathe';
+import { Breath } from '../breathe';
 import { Ice } from './ice';
 import { BossImpl } from './boss';
 import { BLOB_CAPACITY, Crowd, CrowdPlayer, MAX_PLAYERS, UNITS } from './crowd';

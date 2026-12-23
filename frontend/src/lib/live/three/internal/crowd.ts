@@ -5,11 +5,12 @@
  * into the row.
  */
 import * as THREE from 'three';
+import { JOINTS } from '../crew.gen';
 import { accessoryIndex, ACCESSORIES, clothesHex, MODELS, modelIndex, type PlayerLook } from '../look';
 import { isGait, smoothstep, type Pose } from '../pose';
 import type { Motion } from '../types';
 import { accessoryPair } from './accessories';
-import { JOINTS, jointIndex } from './bake';
+import { jointIndex } from './bake';
 import { Batch, MAX_PLAYERS, type Slot } from './batch';
 import type { BakedBodies } from './bodies';
 import { BodyMotion, footDown, gaitAt, gaitRate } from './bodyMotion';

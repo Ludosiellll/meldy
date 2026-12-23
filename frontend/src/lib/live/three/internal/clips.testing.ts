@@ -1,6 +1,6 @@
 /** The game's own clips, read from disk for the tests: the numbers that matter are those of the real files. */
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ANIMS_FILE } from '../assets.gen';
+import { ANIMS_FILE } from '../crew.gen';
 
 interface NodeFs {
   readFileSync(path: string, encoding: 'utf8' | 'base64'): string;

@@ -245,8 +245,8 @@ frames capped at 100 ms, as it was tuned.
 | no per-frame allocation | scratch vectors and matrices, arrays not Sets, tag sorting in place | about 50 bytes a player and frame are left (§5.1) |
 | name tags without layout | drawn once into a canvas atlas, all tags one instanced draw sorted far to near | — |
 | hidden tab | the loop stops on `visibilitychange` | — |
-| first frame without a hitch | `view.warmUp()`: compileAsync and one render for each part in turn (the floor, the boss, the crowd, the small things, each world), the browser gets its turn between them | §5.1 |
-| no block over 200 ms while loading on a CPU 4 times slower | the bodies are built in slices of 10 ms (`internal/breathe.ts`), the warm-up goes part by part | longest 174 ms of JavaScript, was 448 (§5.1) |
+| first frame without a hitch | `view.warmUp()`: compileAsync and one render for each part in turn (the floor, the boss, the crowd, the small things, each world), the browser gets its turn between them; the parts are drawn into one corner pixel, so a world built during a game is compiled without a flash of it | §5.1 |
+| no block over 200 ms while loading on a CPU 4 times slower | the bodies are built in slices of 10 ms (`breathe.ts`), the warm-up goes part by part | longest 174 ms of JavaScript, was 448 (§5.1) |
 | phone: the same 3D game, lighter; flat only without WebGL | pixel ratio ≤ 1.25, no outlines; the phone's own ladder (`phone/quality.ts`): glows off, resolution 0.85 → 0.72 → 0.6, then 30 fps; the first 1.5 s of each question are not judged, the slowest fifth of the frames is left out, a phone far over the budget drops two levels at once | §5.3 |
 | load ≤ 2 s | 3D chunk (709 KB, 194 KB gz) only on game routes, not in the service worker's precache; models 0.30 MB gz without the skeleton, 0.46 MB with it, a world's props 0.07–0.08 MB; immutable caching | 1.1–2.3 s to the first frame locally (21.10) |
 
@@ -341,7 +341,7 @@ light, `2D` the flat view).
 The two bosses' pictures for the game's setup: `bossPictureUrl(kind)` → `/game/boss/<kind>-<hash>.webp` (200 × 200,
 transparent, about 10 KB each; `node scripts/game-kit.mjs bosses` renders them from the kit and writes `bosses.gen.ts`).
 
-`thumbUrl(body, hat)` → `/game/thumbs/<hash>/<model>-<hat>.webp`: 65 files (5 bodies × 13), 320 × 160, 246 KB in all and
+`thumbUrl(body, hat)` → `/game/thumbs/<hash>/<model>-<hat>.webp`: 65 files (5 bodies × 13), 320 × 160, 242 KB in all and
 5 KB at most each: the left half is the character with white clothes, the right half a mask, opaque where the clothes
 are. Paint the player's colour with `paintThumb(canvas, img, colour)` or in CSS:
 

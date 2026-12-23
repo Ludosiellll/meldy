@@ -4,43 +4,20 @@
  */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { JOINTS } from '../crew.gen';
 import { BAKE_FPS, bakedRows, POSE_CLIPS, POSES, type BakedClip, type Pose } from '../pose';
-import type { Breath } from './breathe';
+import type { Breath } from '../breathe';
 import { RigBake, type Rig } from './rig';
 
-/** The bones that move a vertex of a body, parents first: the columns of the pose texture. */
-export const JOINTS = [
-  'hips',
-  'spine',
-  'chest',
-  'upperarm.l',
-  'lowerarm.l',
-  'wrist.l',
-  'hand.l',
-  'upperarm.r',
-  'lowerarm.r',
-  'wrist.r',
-  'hand.r',
-  'head',
-  'upperleg.l',
-  'lowerleg.l',
-  'foot.l',
-  'toes.l',
-  'upperleg.r',
-  'lowerleg.r',
-  'foot.r',
-  'toes.r',
-] as const;
 export type Joint = (typeof JOINTS)[number];
 
 export function jointIndex(name: Joint): number {
   return JOINTS.indexOf(name);
 }
 
-/** The clip of a pose in the file, or the one that stands in for it. */
 function clipFor(pose: Pose, clips: THREE.AnimationClip[]): THREE.AnimationClip {
-  const { clip, or } = POSE_CLIPS[pose];
-  const found = clips.find((c) => c.name === clip) ?? clips.find((c) => c.name === or);
+  const { clip } = POSE_CLIPS[pose];
+  const found = clips.find((c) => c.name === clip);
   if (!found) throw new Error(`no clip ${clip}`);
   return found;
 }

@@ -54,8 +54,6 @@ export interface PoseClip {
   /** The KayKit clip's name. */
   clip: string;
   end: PoseEnd;
-  /** The clip to play when the file has none of that name (the clips packed before the new games). */
-  or?: string;
   /** Seconds into the clip where a `once` pose starts: the wind-up of a throw is longer than a game can wait. */
   from?: number;
   /** A run asked meanwhile cuts this `once` pose short: feet must not slide through a landing. */
@@ -71,14 +69,14 @@ export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
   hit: { clip: 'Hit_B', end: 'once' },
   lie: { clip: 'Death_A', end: 'hold' },
   wave: { clip: 'Interact', end: 'loop' },
-  sprint: { clip: 'Running_C', or: 'Running_A', end: 'loop' },
-  jog: { clip: 'Running_B', or: 'Running_A', end: 'loop' },
-  land: { clip: 'Jump_Land', or: 'Hit_B', end: 'once', soft: true },
-  getup: { clip: 'Lie_StandUp', or: 'Hit_B', end: 'once' },
-  taunt: { clip: 'Taunt', or: 'Cheer', end: 'loop' },
-  ready: { clip: 'Unarmed_Idle', or: 'Idle', end: 'loop' },
-  throw: { clip: 'Throw', or: 'Interact', end: 'once', from: 0.42 },
-  nod: { clip: 'Hit_A', or: 'Hit_B', end: 'once', soft: true },
+  sprint: { clip: 'Running_C', end: 'loop' },
+  jog: { clip: 'Running_B', end: 'loop' },
+  land: { clip: 'Jump_Land', end: 'once', soft: true },
+  getup: { clip: 'Lie_StandUp', end: 'once' },
+  taunt: { clip: 'Taunt', end: 'loop' },
+  ready: { clip: 'Unarmed_Idle', end: 'loop' },
+  throw: { clip: 'Throw', end: 'once', from: 0.42 },
+  nod: { clip: 'Hit_A', end: 'once', soft: true },
 };
 
 /** Frames baked per second of a clip. */

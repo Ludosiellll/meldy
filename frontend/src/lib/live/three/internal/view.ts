@@ -7,7 +7,7 @@ import { QUALITY_LEVELS, QualityGovernor } from '../quality';
 import type { MoveMap } from '../arenaPlan';
 import { floorRect, impactOf, stageOf } from '../arenaPlan';
 import type { CameraPlace, CameraSpec, FrameStats, ViewOptions } from '../types';
-import { Breath } from './breathe';
+import { Breath } from '../breathe';
 import { prefersLessMotion } from './calm';
 import type { KitImpl } from './game3d';
 import { UNITS } from './crowd';
@@ -335,22 +335,27 @@ export class ViewImpl {
 
   /**
    * Compiles every shader and uploads the textures before the round, so the first frames do not stall. In parts, with
-   * the browser's turn between them: the lobby and the phone's buttons answer meanwhile.
+   * the browser's turn between them: the lobby and the phone's buttons answer meanwhile. The parts are drawn into one
+   * corner pixel: a world built while the game is on the screen is compiled without a flash of it.
    */
   async warmUp(): Promise<void> {
-    const { scene } = this.kit;
+    const { kit, renderer } = this;
+    const { scene } = kit;
     const breath = new Breath();
-    for (const part of this.kit.warmUpParts()) {
+    for (const part of kit.warmUpParts()) {
       for (const root of part.roots) {
         if (this.disposed) return;
         // the driver compiles beside the page where it can; the draw below then finds the programs ready
-        await this.renderer.compileAsync(root, this.camera, scene);
+        await renderer.compileAsync(root, this.camera, scene);
       }
       if (this.disposed) return;
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
       part.show();
-      this.kit.prepareRender(this.camera);
-      this.renderer.render(scene, this.camera);
+      kit.prepareRender(this.camera);
+      renderer.render(scene, this.camera);
       part.hide();
+      renderer.setScissorTest(false);
       await breath.take();
     }
     this.renderOnce();

@@ -11,7 +11,7 @@
  *   …
  *   kit.dispose();                                        // on unmount: frees the GPU and stops the loop
  *
- * Nothing here imports three.js: this file, look.ts, pose.ts, arenaPlan.ts, quality.ts and thumbs.ts stay in the
+ * Nothing here imports three.js: this file, look.ts, pose.ts, arenaPlan.ts, quality.ts, breathe.ts and thumbs.ts stay in the
  * screens' own chunks; only loadKit() fetches the 3D chunk.
  */
 import type { Kit, LoadOptions } from './types';
@@ -39,6 +39,7 @@ export {
 export { POSES, type Pose } from './pose';
 export { BOSS_KINDS, BOSS_PHASES, STAGE_BOSS_HEIGHT, ZONE_COLOURS } from './constants';
 export type { ArenaShape, FloorGrid, MoveMap } from './arenaPlan';
+export { Breath } from './breathe';
 export { thumbUrl, paintThumb, bossPictureUrl } from './thumbs';
 
 let chunk: Promise<unknown> | null = null;

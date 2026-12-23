@@ -6,12 +6,8 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MODELS, type ModelId } from '../look';
 import { bakeRig, jointIndex } from './bake';
-import { Breath } from './breathe';
-import { legacyBody } from './legacyBodies';
+import { Breath } from '../breathe';
 import type { Rig } from './rig';
-
-/** Head top of every body after scaling, metres (1 m = 50 map units): the same height for all, so hats line up. */
-export const BODY_HEIGHT = 2.2;
 
 /** Texture cells of the clothes in each body's atlas, glTF uv (v down), as on the style board. */
 const CLOTHES_CELLS: Record<ModelId, ReadonlyArray<readonly [number, number, number, number]>> = {
@@ -36,7 +32,7 @@ export interface BodyData {
   model: ModelId;
   /** position, normal, uv and `kitBones`: joint a, joint b, weight of a (0…255), 1 on the body's own hat. */
   geometry: THREE.BufferGeometry;
-  /** The outline's hull (position, normal, kitBones); the geometry itself where the file has none. */
+  /** The outline's hull: position, normal, kitBones. */
   outline: THREE.BufferGeometry;
   texture: THREE.Texture;
   fit: BodyFit;
@@ -99,9 +95,11 @@ function clothesTexture(image: CanvasImageSource, cells: ReadonlyArray<readonly 
   return t;
 }
 
-/** A geometry of the file with its bones under the shader's name. */
-function drawable(mesh: THREE.Mesh): THREE.BufferGeometry {
-  const geometry = mesh.geometry;
+/** The geometry of a node of the file, its bones under the shader's name. */
+function drawable(file: GLTF, node: string): THREE.BufferGeometry {
+  const mesh = file.scene.getObjectByName(node) as THREE.Mesh | undefined;
+  if (!mesh?.isMesh) throw new Error(`a body without its ${node}`);
+  const { geometry } = mesh;
   geometry.setAttribute('kitBones', geometry.attributes._bones);
   geometry.deleteAttribute('_bones');
   return geometry;
@@ -111,7 +109,7 @@ function drawable(mesh: THREE.Mesh): THREE.BufferGeometry {
  * Builds the crowd's data from the loaded body files (in MODELS order) and the shared clips. In slices: a weak laptop
  * needs a fifth of a second for all of it, and the page must not stand still that long.
  */
-export async function buildBodies(files: GLTF[], clips: GLTF, fits?: Readonly<Record<ModelId, BodyFit>>): Promise<BakedBodies> {
+export async function buildBodies(files: GLTF[], clips: GLTF, fits: Readonly<Record<ModelId, BodyFit>>): Promise<BakedBodies> {
   const breath = new Breath();
   const rig = await bakeRig(clips, breath);
   const hips = rig.pivot[jointIndex('hips') * 3 + 1];
@@ -119,12 +117,9 @@ export async function buildBodies(files: GLTF[], clips: GLTF, fits?: Readonly<Re
   const bodies: BodyData[] = [];
   for (const [i, file] of files.entries()) {
     const model = MODELS[i];
-    const body = file.scene.getObjectByName('body') as THREE.Mesh | undefined;
-    const outline = file.scene.getObjectByName('outline') as THREE.Mesh | undefined;
-    const old = body && fits ? null : legacyBody(file.scene);
-    const geometry = old ? old.geometry : drawable(body as THREE.Mesh);
-    const fit = old ? old.fit : (fits as Readonly<Record<ModelId, BodyFit>>)[model];
-    await breath.take();
+    const geometry = drawable(file, 'body');
+    const outline = drawable(file, 'outline');
+    const fit = fits[model];
     const { map, uri } = pictureOf(file);
     // two bodies wear one picture
     let texture = textures.get(uri);
@@ -133,7 +128,7 @@ export async function buildBodies(files: GLTF[], clips: GLTF, fits?: Readonly<Re
       textures.set(uri, texture);
     }
     map.dispose();
-    bodies.push({ model, geometry, outline: old || !outline ? geometry : drawable(outline), texture, fit, hips: hips * fit.scale + fit.lift });
+    bodies.push({ model, geometry, outline, texture, fit, hips: hips * fit.scale + fit.lift });
     await breath.take();
   }
   return { bodies, rig };

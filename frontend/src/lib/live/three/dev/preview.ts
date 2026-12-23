@@ -13,7 +13,7 @@
  *   ?scene=track&n=4           the world of «Полоса препятствий»: bars, balls, the pens spring up at 4 s
  *   ?scene=snow&n=4            the world of «Снежки»: the train, rings, heaps, the wagons tip at 4 s, then a snowman
  *   ?scene=motion&act=stop     strips of consecutive frames of a character's movement (motion.ts lists the acts)
- *   ?scene=thumbs              renders the phone's pictures (scripts/game-thumbs.mjs drives it)
+ *   ?scene=thumbs              renders the phone's pictures (scripts/game-kit.mjs thumbs drives it)
  *   ?scene=bossthumbs          renders the bosses' pictures for the game's setup (game-kit.mjs bosses)
  *   &capture                   no loop: window.__render(t) draws the state at t seconds (screenshots)
  *   &fps                       shows the frame rate (to check on a real projector laptop)

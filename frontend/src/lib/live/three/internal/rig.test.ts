@@ -3,9 +3,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { rng } from '../arenaPlan';
 import { clipFrame, POSE_CLIPS, POSES, type Pose } from '../pose';
-import { bakeRig, JOINTS, jointIndex } from './bake';
+import { JOINTS } from '../crew.gen';
+import { bakeRig, jointIndex } from './bake';
 import { BodyPose } from './bodyPose';
-import { Breath } from './breathe';
+import { Breath } from '../breathe';
 import { clipsFile } from './clips.testing';
 import { jointAt, MATRIX_STRIDE, mixPose, newPose, readPose, rigBytes, writeMatrices, type Rig } from './rig';
 

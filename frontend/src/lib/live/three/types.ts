@@ -131,12 +131,10 @@ export interface Arena {
   dispose(): void;
 }
 
-/** How an arena is drawn (the projector's look by default; a phone wants smaller signs and lighter tiles). */
+/** How an arena is drawn (the projector's look by default; a phone wants smaller signs). */
 export interface ArenaLook {
   /** Size of the zones' signs (upright and on the floor) against the projector's, 0.3…1 (default 1). */
   signScale?: number;
-  /** @deprecated Every floor has the light tile now; the phone still passes it (stand/phone/scene3d.ts). */
-  tileSegments?: number;
 }
 
 export interface ViewOptions {
@@ -348,7 +346,7 @@ export interface Kit extends MotionKit {
   loadBoss(kind: BossKind): Promise<void>;
   /**
    * The server's map; `shape` (mode A: the hello's floor and stage) lays the tiles on its grid and the stage in it;
-   * `look` draws it lighter (a phone: smaller signs, simpler tiles).
+   * `look`: a phone wants smaller signs.
    */
   createArena(map: MoveMap, shape?: ArenaShape, look?: ArenaLook): Arena;
   /** Draws the kit's scene on a canvas. One view per kit. */

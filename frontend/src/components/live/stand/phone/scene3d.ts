@@ -4,8 +4,8 @@
  * floor dropping, the ghosts; the camera is the projector's 3/4 view from the front, closer, following the own hero
  * (camera.ts). The own hero wears «Вы» and a white ring.
  *
- * Phones are weak, so the scene draws lighter than the projector: no outlines, at most 1.25 pixels a point, simpler
- * tiles; its own governor (quality.ts) lowers the resolution and at last the frame rate when frames run late. It never
+ * Phones are weak, so the scene draws lighter than the projector: no outlines, at most 1.25 pixels a point; its own
+ * governor (quality.ts) lowers the resolution and at last the frame rate when frames run late. It never
  * leaves 3D for being slow: only a phone without WebGL plays the flat view (sprites.ts).
  *
  * Nothing here makes React render. `frame()` is called by the view's own loop (one requestAnimationFrame for the
@@ -144,7 +144,7 @@ export class PhoneScene implements Backdrop {
   setMap(map: MapJson, shape?: ArenaShape): void {
     if (this.arena) return;
     // The stand arena's zones are rectangles (MODE_STAND §3), the kit's MoveMap shape.
-    this.arena = this.kit.createArena(map as unknown as MoveMap, shape, { signScale: SIGN_SCALE, tileSegments: 1 });
+    this.arena = this.kit.createArena(map as unknown as MoveMap, shape, { signScale: SIGN_SCALE });
     this.boss = this.kit.createBoss(this.bossKind, shape?.stage ? { height: STAGE_BOSS_HEIGHT[this.bossKind] } : {});
     this.copies.prepare();
     const f = shape?.floor;
