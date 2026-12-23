@@ -49,7 +49,7 @@ import { LETTERS, lastFor, outcomeOf, placeLine, playersLine, points, secondsLef
 
 /** The resting stick over a picture: its middle this far from the field's left and lower edges, and its half, px. */
 const REST = { x: 92, y: 92, half: 56 };
-/** The 2D screen's map is drawn this often while nobody touches the stick, seconds: dots walk well enough so. */
+/** The map is drawn this often, seconds: dots walk well enough so. At every frame only where it is what one steers by. */
 const MAP_REST_S = 1 / 20;
 
 export interface StandPlayProps {
@@ -376,7 +376,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
         button.paint(thumb);
       }
       sinceMap += dt;
-      if (L.place !== 'arena' || (!L.scene && !stick.active && sinceMap < MAP_REST_S)) return;
+      if (L.place !== 'arena' || ((L.scene || !stick.active) && sinceMap < MAP_REST_S)) return;
       sinceMap = 0;
       arena.setMap(map);
       arena.draw(poses, me, client.roster, L.myColour);
