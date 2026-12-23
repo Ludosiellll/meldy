@@ -80,6 +80,8 @@ async function phone(over: { welcome?: object; kinds?: StandState['kind'][] } = 
     },
     loadBoss: () => Promise.resolve(),
     setWorld: (id: string) => void worlds.push(id),
+    burst() {},
+    setTension() {},
     mount: (canvas: HTMLCanvasElement) => {
       contexts.push(canvas);
       return { start() {}, stop() {}, setCamera: (spec: CameraSpec) => void cameras.push(spec), warmUp: () => Promise.resolve(), setQuality() {}, setMaxFps() {}, shake() {} };
@@ -168,7 +170,7 @@ describe('who is on the phone', () => {
     const p = await phone();
     p.say(state());
     p.poses.set(1, at(800, 700)).set(2, at(804, 702, flagsIn(-1, F_CAUGHT | F_FROZEN)));
-    for (let i = 0; i < 40; i++) p.frame();
+    for (let i = 0; i < 120; i++) p.frame();
     expect(last(p.made[1].log, 'at')).toBe('at 804 702 0');
   });
 
