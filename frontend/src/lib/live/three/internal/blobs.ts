@@ -15,6 +15,9 @@ const SHADOW_LONG = 1.25;
 /** The quad is this much larger than the ring, so the shadow fits in it. */
 const MARGIN = 1.5;
 
+/** Instead of a shadow's strength: this ring is seen through whoever stands in front of it. */
+export const OVER = -1;
+
 const VERT = /* glsl */ `
 attribute vec4 blobPos;   // x, y (floor height), z, radius (metres)
 attribute vec4 blobRing;  // rgb (linear), ring opacity
@@ -29,6 +32,8 @@ void main() {
   vec3 p = vec3(blobPos.x + vAt.x * blobPos.w, blobPos.y, blobPos.z - vAt.y * blobPos.w);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
+  // OVER: in front of everything
+  if (blobShade.x < 0.0) gl_Position.z = -0.999 * gl_Position.w;
   vRing = blobRing;
   vShade = blobShade;
   #include <fog_vertex>
@@ -45,11 +50,13 @@ varying vec2 vShade;
 void main() {
   float d = length(vAt);
   float ring = smoothstep(0.6, 0.66, d) * (1.0 - smoothstep(0.8, 0.86, d)) * vRing.a;
+  // OVER: only the half nearer the viewer, so it never lies across the legs it goes round
+  if (vShade.x < 0.0) ring *= 1.0 - smoothstep(-0.12, 0.12, vAt.y);
   vec2 q = vAt - blobAway * ${(SHADOW_OFF / 0.62).toFixed(4)};
   float along = dot(q, blobAway) / ${SHADOW_LONG.toFixed(2)};
   float across = dot(q, vec2(-blobAway.y, blobAway.x));
   float s = length(vec2(along, across)) / max(vShade.y, 0.01);
-  float shade = (1.0 - smoothstep(0.25, 0.95, s)) * 0.42 * vShade.x;
+  float shade = (1.0 - smoothstep(0.25, 0.95, s)) * 0.42 * max(vShade.x, 0.0);
   float a = max(shade, ring);
   if (a < 0.004) discard;
   gl_FragColor = vec4(mix(vec3(0.03, 0.02, 0.08), vRing.rgb, ring / a), a);

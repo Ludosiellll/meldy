@@ -50,7 +50,7 @@ vec3 kitToLinear(vec3 c) { return mix(pow(c * 0.9478672986 + vec3(0.0521327014),
 vec3 kitToSrgb(vec3 c) { return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 `;
 
-/** kitAnim: the player's row of kitPose, and how solid a ghost is (0…1). */
+/** kitAnim: the player's row of kitPose, and how solid it is (0…1). */
 const VERT_PARS = /* glsl */ `
 uniform highp sampler2D kitPose;
 uniform float kitTime;
@@ -155,6 +155,17 @@ varying vec3 vKitTint;
 varying float vKitAlpha;
 `;
 
+/**
+ * A body less than solid keeps that share of its pixels, in a 4×4 pattern (Bayer's): no blending, no sorting, its own
+ * depth, and whoever stands behind it shows between them.
+ */
+const MESH_PARS = /* glsl */ `
+float kitBayer(vec2 p) { p = floor(p); return fract(p.x / 2.0 + p.y * p.y * 0.75); }
+`;
+const MESH_OUT = /* glsl */ `
+if (vKitAlpha < 0.99 && kitBayer(gl_FragCoord.xy * 0.5) * 0.25 + kitBayer(gl_FragCoord.xy) > vKitAlpha - 0.03) discard;
+`;
+
 const BODY_MAP = /* glsl */ `
 float kitClothes = 0.0;
 #ifdef USE_MAP
@@ -240,7 +251,8 @@ export function crowdMaterial(
     if (variant === 'outline') v = v.replace('#include <project_vertex>', `#include <project_vertex>\n${OUTLINE_PUSH}`);
     shader.vertexShader = v;
     let f = shader.fragmentShader;
-    f = f.replace('#include <common>', `#include <common>\n${FRAG_PARS}${COLOR_FNS}${part === 'acc' ? 'varying vec4 vKitColor;\n' : ''}`);
+    f = f.replace('#include <common>', `#include <common>\n${FRAG_PARS}${MESH_PARS}${COLOR_FNS}${part === 'acc' ? 'varying vec4 vKitColor;\n' : ''}`);
+    if (variant === 'solid' || variant === 'outline') f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${MESH_OUT}`);
     if (variant === 'solid') {
       f = f.replace('#include <map_fragment>', part === 'body' ? BODY_MAP : ACC_MAP);
       f = f.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (kitMask > 0.5) gl_FragColor = vec4(kitClothes);');

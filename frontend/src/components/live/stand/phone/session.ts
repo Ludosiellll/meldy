@@ -47,8 +47,8 @@ export interface SessionOptions {
 export class StandSession {
   readonly client: MoveClient;
   private view: StandView = { status: 'connecting', code: null, lost: false, ready: false, you: null, hello: null, state: null, me: null, world: 'arena' };
-  /** What a round's picture hears between the renders: another world, a moment of the round. */
-  readonly sceneHooks = new Set<Pick<SceneHooks, 'onWorld' | 'onEvent'>>();
+  /** What the picture hears between the renders: who came and went, another world, a moment of the round. */
+  readonly sceneHooks = new Set<Omit<SceneHooks, 'onHello' | 'onState'>>();
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -68,7 +68,10 @@ export class StandSession {
       delayMs: PHONE_DELAY_MS,
       WebSocketImpl: o.WebSocketImpl,
       now: this.now,
-      onWelcome: (w) => this.set({ ready: true, you: w.you ?? null, world: this.client.world ?? 'arena' }),
+      onWelcome: (w) => {
+        for (const h of this.sceneHooks) h.onWelcome?.(w);
+        this.set({ ready: true, you: w.you ?? null, world: this.client.world ?? 'arena' });
+      },
       onStand: (m) => this.onStand(m),
       onEvent: (e) => {
         if (e.t === 'map') {
@@ -77,6 +80,8 @@ export class StandSession {
           for (const h of this.sceneHooks) h.onWorld?.(world);
         } else if (e.t === 'ev') {
           for (const h of this.sceneHooks) h.onEvent?.(e);
+        } else if (e.t === 'add' || e.t === 'del') {
+          for (const h of this.sceneHooks) h.onRoster?.(e.t === 'add' ? e.e : null, e.t === 'add' ? e.e[0] : e.id);
         }
       },
       onStatus: (status, code) => this.set({ status, code: status === 'closed' ? (code ?? null) : null }),
@@ -110,7 +115,7 @@ export class StandSession {
     this.client.setJoystick(x, y);
   }
 
-  /** A button of the round («Прыгнуть»: B_JUMP): goes out at once, the own character jumps before the room answers. */
+  /** The round's button («Бросить»: the option plus one): goes out at once, however short the tap. */
   press(mask: number): void {
     this.client.press(mask);
   }

@@ -14,6 +14,8 @@ import { Leap, landing } from './leap';
 
 /** The other hunters are this much of the boss's height. */
 const COPY_SCALE = 0.62;
+/** And on a phone, where they stand between its camera and its hero, this much of that. */
+const PHONE_SCALE = 0.8;
 /** A copy grows, and shrinks, this long. */
 const GROW_S = 0.3;
 const PUFF = 9;
@@ -45,10 +47,10 @@ export class Pack {
   private readonly crowd: Pose[] = [];
 
   constructor(private readonly ctx: RoundCtx) {
-    const { boss, bossKind, kit, arena } = ctx;
+    const { boss, bossKind, kit, arena, side } = ctx;
     this.lead = new Hunter(boss, 0, arena.stage.x, arena.stage.y);
     this.leap = new Leap(boss);
-    this.copies = new BossCopies(() => kit, bossKind, STAGE_BOSS_HEIGHT[bossKind] * COPY_SCALE);
+    this.copies = new BossCopies(() => kit, bossKind, STAGE_BOSS_HEIGHT[bossKind] * COPY_SCALE * (side === 'phone' ? PHONE_SCALE : 1));
     this.copies.prepare();
   }
 

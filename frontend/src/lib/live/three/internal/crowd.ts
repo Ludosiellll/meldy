@@ -19,7 +19,7 @@ import { prefersLessMotion } from './calm';
 import { crowdMaterial, type CrowdPart, type CrowdVariant, type SharedUniforms } from './materials';
 import { jointAt, MATRIX_STRIDE } from './rig';
 import { TAG_AWAY, TAG_GHOST, TAG_LIVING, type Tags } from './tags';
-import type { Blobs } from './blobs';
+import { OVER, type Blobs } from './blobs';
 import { BREAK_S, FORM_S, ICE_CHIP_S, breakScale, formScale, type Ice } from './ice';
 
 export { MAX_PLAYERS } from './batch';
@@ -400,7 +400,7 @@ export class CrowdPlayer implements Motion {
     const seen = this.alpha > 0.02;
     _s.set(wide, tall, wide).multiplyScalar(seen ? fit.scale : 0);
     _m.compose(_p, _q, _s);
-    const solid = ghost ? this.alpha * spirit : 1;
+    const solid = ghost ? this.alpha * spirit : this.alpha;
     this.writeSlot(this.body, solid, this.acc >= 0 ? 1 : 0);
     this.writeSlot(this.hat, solid, this.model + 8 * (this.acc & 1));
     if (this.foot >= 0) this.stepAt(at);
@@ -433,6 +433,8 @@ export class CrowdPlayer implements Motion {
       // a white ring with a dark edge, outside the colour ring: two blobs in the same call, no shadow of their own
       blobs.push(wx, floor + 0.025, wz, 1.06, 0, 0.012, 0.01, 0.03, 0.9);
       blobs.push(wx, floor + 0.027, wz, 0.98, 0, _white.r, _white.g, _white.b, 1);
+      // and faintly through whoever stands in front: in a crowd the player still sees where he is
+      blobs.push(wx, floor + 0.027, wz, 0.98, OVER, _white.r, _white.g, _white.b, 0.5);
     }
   }
 
