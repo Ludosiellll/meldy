@@ -242,7 +242,7 @@ frames capped at 100 ms, as it was tuned.
 | no real-time shadows | blob shadows and the colour rings: one call for everyone | — |
 | pixel ratio ≤ 1.5, adaptive | levels: outlines off → glows, shock ring and dust off → render scale 0.85, 0.72, 0.6; back up after 6 s of calm, twice as long after each failure | `quality.test.ts` |
 | far/small characters | not needed: skinning runs on the GPU from the baked texture, so a player's animation costs the CPU nothing | — |
-| no per-frame allocation | scratch vectors and matrices, arrays not Sets, tag sorting in place | no object or array a player and frame; about 50–100 bytes of short-lived numbers a player (§5.1) |
+| no per-frame allocation | scratch vectors and matrices, arrays not Sets, tag sorting in place | about 50 bytes a player and frame are left (§5.1) |
 | name tags without layout | drawn once into a canvas atlas, all tags one instanced draw sorted far to near | — |
 | hidden tab | the loop stops on `visibilitychange` | — |
 | first frame without a hitch | `view.warmUp()`: compileAsync and one render for each part in turn (the floor, the boss, the crowd, the small things, each world), the browser gets its turn between them | §5.1 |
@@ -279,12 +279,13 @@ are left out: here it is SwiftShader, which compiles on the same four cores):
 | `view.warmUp` | 210 | 102 | 282 | 174 |
 | `loadProps` + `createWorld`, either world | — | 26 | — | — |
 
-With the driver's waits the longest block of the warm-up is 297–314 ms here (600–653 before); a real GPU's driver
-compiles on its own threads. `mount`, `createArena`, `createBoss` and the players are four calls: a page that makes them
+With the driver's waits the longest block of the warm-up is 297–314 ms here (600–653 before); on a
+real GPU it was not measured. `mount`, `createArena`, `createBoss` and the players are four calls: a page that makes them
 in one go has one block of about 200 ms, so let the browser have a turn between them.
 
 **What a frame leaves to the garbage collector** (40 s of the bench, 2,400 frames): 13.4 KB with 10 players, 14.9 KB with
-40: about 50 bytes a player. All of it is short-lived numbers and three.js's own lists.
+40: about 50 bytes a player. The profile names functions, not kinds of objects; the largest are three.js's uniforms and
+lists and the floor while it moves, and the size a player suggests a few boxed numbers rather than an object.
 
 JavaScript per frame, measured on 21.10 with the old crowd: mean 0.9–1.2 ms for 40 players, 4–5 ms on a CPU 4 times
 slower; not measured again.
