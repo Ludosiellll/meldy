@@ -274,7 +274,9 @@ this game, with its boss and time, `MODE_MIXED.md` §8):
 - A crowd on one spot is drawn apart (`stand/spread.ts`), for every kind of round: up to 22 units aside, never in another
   zone than the one the room counts a character in; those who run, fly or fall are where the room has them.
 - The camera (`stand/camera.ts`): the whole arena from 44° above the floor, the lowest at which a question with six
-  answers leaves its far signs clear of the pills; every move from there is a share of the way to a point of the floor.
+  answers leaves its far signs clear of the pills (a battle's board is lower: a second row of answers there lowers the
+  arena by about 4 % of the height, in one glide of the camera); every move from there is a share of the way to a point
+  of the floor.
   A viewer who asks for less motion gets the still view, no hops, no somersaults, no tottering.
 - A character is drawn from the room's first position of it (the model is made then): a mixed game's lobby sends no
   positions, and a character drawn before them stood in the arena's corner for the first second of a round.

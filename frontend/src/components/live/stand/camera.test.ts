@@ -50,6 +50,20 @@ describe('the projector’s camera over the arena', () => {
     expect(flat(c.frame(0, 0, null, 1))).toEqual(flat(STILL));
   });
 
+  it('goes over to the still view of a changed board, it does not cut to it', () => {
+    const { c } = cam();
+    c.frame(1 / 60, 0, null, 0.6);
+    const farther: CameraPlace = { ...STILL, eye: { x: 800, y: 1990, z: 1590 }, shift: { x: 0, y: 0.08 } };
+    c.fit({ framing: () => farther }, MAP, { ...BAND, top: 0.24 });
+    const first = c.frame(1 / 60, 0, null, 0.6);
+    expect(first.eye.y - 1900).toBeLessThan(5);
+    expect(first.shift.y - 0.05).toBeLessThan(0.003);
+    for (let i = 0; i < 90; i++) c.frame(1 / 60, 0, null, 0.6);
+    const last = c.frame(0, 0, null, 0.6);
+    flat(last).forEach((v, i) => expect(v).toBeCloseTo(flat(farther)[i], 0));
+    expect(last.shift.y).toBeCloseTo(0.08, 3);
+  });
+
   it('is nearly there in the time it is given, at any frame rate, and never goes past', () => {
     for (const fps of [10, 30, 60]) {
       const { c } = cam();

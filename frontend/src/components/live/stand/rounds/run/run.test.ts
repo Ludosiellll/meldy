@@ -1,5 +1,5 @@
 /** The run round against a kit that writes its calls down: the reveal's moments, the fall, the return, the hunters. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { F_GHOST, KIND_NPC, type Pose } from '../../../../../lib/live/move';
 import { fakeCtx, flagsIn, revealed, state } from '../../fakeKit';
 import { Pack } from './pack';
@@ -135,13 +135,34 @@ describe('the run round', () => {
     expect(w.kitLog.filter((l) => l.startsWith('paper'))).toEqual(['paper 12']);
   });
 
+  it('a battle’s second row of answers lowers the arena under it; a full game’s board has room for it', () => {
+    for (const mixed of [true, false]) {
+      const w = round({ mixed });
+      const tops: number[] = [];
+      vi.spyOn(w.ctx.view, 'framing').mockImplementation((spec) => {
+        tops.push(spec.margins!.top!);
+        return { eye: { x: 800, y: 1900, z: 1500 }, target: { x: 800, y: 520, z: 0 }, fov: 38, shift: { x: 0, y: 0 } };
+      });
+      const band = { top: 0.3, bottom: 1, aspect: 1.6 };
+      w.scene.camera(w.frame(16, state()), band);
+      const five = state({ qi: 1, phase: 'countdown', q: { text: 'Кто?', options: ['a', 'b', 'c', 'd', 'e'] } });
+      w.scene.change('question', five);
+      w.scene.camera(w.frame(26, five), band);
+      expect(tops.map((t) => +t.toFixed(3))).toEqual(mixed ? [0.3, 0.38] : [0.3]);
+    }
+  });
+
   it('asked for less motion: nobody hops or spins, the camera stands still', () => {
     const w = round({ calm: true });
+    w.scene.frame(w.frame(18, state()));
+    expect(w.arenaLog.some((l) => l.startsWith('tremble'))).toBe(false);
     w.scene.frame(w.frame(20.01, state()));
     w.scene.change('reveal', revealed());
     const blow = w.scene.blowAt()!;
     for (let t = blow + 0.7; t < blow + 2.5; t += 0.1) expect(w.drawn(w.stood, t)).toMatchObject({ pose: 'cheer', z: 0, squash: 0 });
-    expect(w.scene.camera(w.frame(blow + 2, revealed()), { top: 0.2, bottom: 0.9, aspect: 1.6 })).toBeNull();
+    const band = { top: 0.2, bottom: 0.9, aspect: 1.6 };
+    const still = structuredClone(w.scene.camera(w.frame(blow + 0.5, revealed()), band));
+    expect(w.scene.camera(w.frame(blow + 2, revealed()), band)).toEqual(still);
   });
 
   it('several right answers: every one of their zones stays, and whoever stands on any cheers', () => {
@@ -184,6 +205,17 @@ describe('the run round', () => {
       expect(landings).toBe(mixed ? 1 : 2);
       expect(w.drawn(w.fell, 26)).toMatchObject({ pose: 'idle', z: 0 });
     }
+  });
+
+  it('one who runs off his zone while the floor is still rising does not dip with a tile that is on its way', () => {
+    const w = round();
+    w.scene.frame(w.frame(20.01, state()));
+    w.scene.change('reveal', revealed());
+    w.scene.frame(w.frame(23, revealed()));
+    vi.spyOn(w.ctx.arena, 'floorAt').mockReturnValue(-60);
+    expect(w.drawn(w.stood, 23).z).toBe(-60);
+    w.scene.change('back', revealed({ floor: 'up' }));
+    expect(w.drawn(w.stood, 25, revealed({ floor: 'up' }), { ...w.stood, y: 500 })).toMatchObject({ z: 0, pose: 'idle' });
   });
 
   it('frames slower than the drop: the return waits, one frame shows the floor down with everyone where they stood', () => {

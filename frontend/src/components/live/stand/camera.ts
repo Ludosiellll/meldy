@@ -20,23 +20,34 @@ export function arenaSpec(map: MoveMap, band: Band): CameraSpec {
 
 /** ω·T of a critically damped spring that has done 95 % of its way at T. */
 const SETTLED = 4.74;
-const AXES = 6;
+/** The eye (x, y, z), the point it looks at (x, y, z), the lens's shift (x, y). */
+const AXES = 8;
 
 export class ProjectorCam {
-  private still: CameraPlace | null = null;
+  /** The still view, by axes; none yet: `fitted.top` is NaN. */
+  private readonly still = new Float64Array(AXES);
   private readonly fitted: Band = { top: NaN, bottom: NaN, aspect: NaN };
-  /** How far the eye (x, y, z) and the point it looks at (x, y, z) are from the still view, and how fast they move. */
+  /** How far the camera is from the still view, and how fast it moves. */
   private readonly off = new Float64Array(AXES);
   private readonly speed = new Float64Array(AXES);
   private readonly goal = new Float64Array(AXES);
   private readonly shot: CameraPlace = { eye: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 }, fov: 38, shift: { x: 0, y: 0 } };
 
-  /** The still view for this screen: asked for again only when the screen's shape changes. */
+  /**
+   * The still view for this screen: asked for again only when its free part changes (another window, a question with a
+   * second row of answers). The camera then goes there with its next move.
+   */
   fit(view: Pick<View, 'framing'>, map: MoveMap, band: Band): void {
-    const f = this.fitted;
-    if (this.still && f.top === band.top && f.bottom === band.bottom && f.aspect === band.aspect) return;
+    const { fitted: f, still, off } = this;
+    if (f.top === band.top && f.bottom === band.bottom && f.aspect === band.aspect) return;
+    const first = Number.isNaN(f.top);
     Object.assign(f, band);
-    this.still = view.framing(arenaSpec(map, band));
+    const { eye, target, shift, fov } = view.framing(arenaSpec(map, band));
+    [eye.x, eye.y, eye.z, target.x, target.y, target.z, shift.x, shift.y].forEach((v, i) => {
+      if (!first) off[i] += still[i] - v;
+      still[i] = v;
+    });
+    this.shot.fov = fov;
   }
 
   /** Back in the still view at once: a round begins. */
@@ -51,15 +62,9 @@ export class ProjectorCam {
    */
   frame(dt: number, k: number, to: { x: number; y: number } | null, seconds: number): CameraPlace {
     const { still, off, speed, goal, shot } = this;
-    if (!still) return shot;
-    const { eye, target } = still;
-    const at = to ?? target;
-    goal[0] = (at.x - eye.x) * k;
-    goal[1] = (at.y - eye.y) * k;
-    goal[2] = (0 - eye.z) * k;
-    goal[3] = (at.x - target.x) * k;
-    goal[4] = (at.y - target.y) * k;
-    goal[5] = (0 - target.z) * k;
+    const x = to ? to.x : still[3];
+    const y = to ? to.y : still[4];
+    for (let i = 0; i < 6; i++) goal[i] = ((i % 3 === 0 ? x : i % 3 === 1 ? y : 0) - still[i]) * k;
     const w = SETTLED / seconds;
     const step = Math.max(0, dt);
     const fade = Math.exp(-w * step);
@@ -69,14 +74,14 @@ export class ProjectorCam {
       off[i] = goal[i] + (e + c * step) * fade;
       speed[i] = (speed[i] - w * c * step) * fade;
     }
-    shot.eye.x = eye.x + off[0];
-    shot.eye.y = eye.y + off[1];
-    shot.eye.z = eye.z + off[2];
-    shot.target.x = target.x + off[3];
-    shot.target.y = target.y + off[4];
-    shot.target.z = target.z + off[5];
-    shot.fov = still.fov;
-    shot.shift = still.shift;
+    shot.eye.x = still[0] + off[0];
+    shot.eye.y = still[1] + off[1];
+    shot.eye.z = still[2] + off[2];
+    shot.target.x = still[3] + off[3];
+    shot.target.y = still[4] + off[4];
+    shot.target.z = still[5] + off[5];
+    shot.shift.x = still[6] + off[6];
+    shot.shift.y = still[7] + off[7];
     return shot;
   }
 }
