@@ -143,7 +143,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
 
   // ── the 3D scene ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, failed, plain } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
+  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
   const placesRef = useRef(3);
   placesRef.current = Math.min(3, (rs?.top ?? dbTop(s))?.length ?? 3);
 
@@ -262,16 +262,19 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const qCount = rs?.q_count ?? s.q_count;
   const res = rs?.res ?? null;
   const { words } = roundOf(rs);
+  // the round's result waits for its blow (useBlow.ts): until then the board and the pills keep the question, with 0 on
+  // the clock; the teacher's buttons and the music go by the room's phase
+  const shown: Phase = phase === 'reveal' && !told ? 'open' : phase;
   // every right zone of the question (several stay up in a question of several right answers)
-  const keys = phase === 'reveal' && res ? resKeys(res) : null;
+  const keys = shown === 'reveal' && res ? resKeys(res) : null;
   const inQuestion = phase === 'countdown' || phase === 'open' || phase === 'reveal';
   // the question's pictures: the database question's, while it is the round's
   const pics = useLivePictures(inQuestion && s.question && s.qi === qi ? s.question.pictures : undefined, game.picture);
   const stem = inQuestion && q ? pics.stem : undefined;
   const [big, setBig] = useState(false);
-  useEffect(() => setBig(false), [qi, phase]);
+  useEffect(() => setBig(false), [qi, shown]);
   const top = rs?.top ?? dbTop(s);
-  const fastest = phase === 'reveal' ? fastestName(rs, nameOf) : null;
+  const fastest = shown === 'reveal' ? fastestName(rs, nameOf) : null;
   const lastQuestion = qi >= qCount - 1;
   const canNext = (phase === 'reveal' && s.state === 'reveal') || (phase === 'leaderboard' && s.state === 'leaderboard');
   const nextLabel = phase === 'reveal' ? (lastQuestion ? STAND.nextLast : STAND.next) : STAND.nextQuestion;
@@ -283,7 +286,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const showFps = useMemo(() => fpsWanted(), []);
 
   return (
-    <div className="lvst" data-phase={phase}>
+    <div className="lvst" data-phase={phase} data-blown={shown === 'reveal' ? '' : undefined}>
       <canvas ref={canvasRef} className="lvst-canvas" data-plain={plain ? '' : undefined} aria-hidden="true" />
       <Stage fit={fit} label={STAND.name}>
         <div className="lvst-brand">
@@ -343,11 +346,11 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         </section>
 
         {inQuestion && q ? (
-          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={res?.counts ?? null} pics={pics.options} countRefs={countRefs} />
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} />
         ) : null}
         </div>
 
-        {phase === 'reveal' && res ? (
+        {shown === 'reveal' && res ? (
           <div className="lvst-result" key={`res${qi}`}>
             <Counted words={words} n={res.stood} of={res.of} />
             {fastest ? <div className="lvst-fastest">{STAND.fastest(fastest.name, fastest.pts)}</div> : null}
@@ -355,7 +358,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         ) : null}
 
         <div className="lvst-side">
-          {phase === 'countdown' || phase === 'open' ? (
+          {shown === 'countdown' || shown === 'open' ? (
             <div className="lvst-timer" ref={timerRef} role="timer">
               <b />
             </div>

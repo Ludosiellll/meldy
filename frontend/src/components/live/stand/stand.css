@@ -111,6 +111,10 @@
   padding: 10px 16px; border-radius: 14px; background: #2c6b3a; color: #fff; font: 700 19px/1.2 var(--ph-sans, system-ui);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25); text-align: right; animation: lvst-pop 0.5s var(--lvh-pop, ease-out) both 1.6s;
 }
+/* a movement round's result comes with its blow (useBlow.ts): the answer in that frame, then the count, then the fastest */
+[data-blown] .lvst-q--reveal .lvst-answer { animation-delay: 0s; }
+[data-blown] .lvst-stood { animation-delay: 0.25s; }
+[data-blown] .lvst-fastest { animation-delay: 0.6s; }
 
 /* ───────── the five best and the podium, over a darkened arena ───────── */
 .lvst-veil {

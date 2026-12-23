@@ -28,7 +28,8 @@ import { hostSound, type HostSound } from '../host/sound';
 import { useStageWidth } from '../host/Stage';
 import { BigPicture, StemFigure } from './figure';
 import { FpsReadout, fpsWanted } from './FpsReadout';
-import { arenaOn, revealPlan, strongest } from './mixed';
+import { ROUND_HITS_SPREAD_MS, arenaOn, hpBefore, revealPlan, strongest } from './mixed';
+import { STALE_MS } from './plan';
 import { useStandRoom } from './room';
 import { Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
 import { roundOf } from './rounds/registry';
@@ -69,23 +70,32 @@ export interface RevealView {
 export const NO_REVEAL: RevealView = { qi: -1, hp: null, max: null, chips: [], strike: false, banner: null };
 
 /**
- * A movement round's reveal on the projector: plays once per round, fresh (the room's result just came) or as it is
- * (seen late: a reload, a reconnect).
+ * A movement round's reveal on the projector, from its blow (`told`, useBlow.ts): plays once per round, fresh (the
+ * room's result just came) or as it is (seen late: a reload, a reconnect).
  */
-export function useMixedReveal(rs: StandState | null, scene: RefObject<StandScene | null>, sound: HostSound, nameOf: (id: number) => string, serverNow: () => number | null): RevealView {
+export function useMixedReveal(rs: StandState | null, told: boolean, scene: RefObject<StandScene | null>, sound: HostSound, nameOf: (id: number) => string, serverNow: () => number | null): RevealView {
   const [view, setView] = useState<RevealView>(NO_REVEAL);
+  const came = useRef({ qi: -1, late: false });
   const played = useRef(-1);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const banners = useRef(0);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const res = rs && rs.round === 'stand' && rs.phase === 'reveal' ? rs.res : null;
+  // the result is here, its blow may not be: the bar stays at the HP the round began with (the database has the new one)
   useEffect(() => {
-    if (!res || played.current === res.qi) return;
-    played.current = res.qi;
+    if (!res || came.current.qi === res.qi) return;
+    const now = serverNow();
+    came.current = { qi: res.qi, late: res.void === true || (now !== null && now - res.at > STALE_MS) };
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    setView({ qi: res.qi, hp: hpBefore(res) ?? res.hp ?? null, max: res.hp_max ?? null, chips: [], strike: false, banner: null });
+  }, [res, serverNow]);
+  const { hitsAfterMs } = roundOf(rs);
+  useEffect(() => {
+    if (!res || !told || played.current === res.qi) return;
+    played.current = res.qi;
     const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
-    const plan = revealPlan(res);
+    const plan = revealPlan(res, { after: hitsAfterMs, spread: ROUND_HITS_SPREAD_MS });
     const max = res.hp_max ?? null;
     const top = (r: StandResult) => strongest(r).map((h) => ({ key: `top-${h.id}`, name: nameOf(h.id), dmg: h.dmg }));
     const banner = (b: { title: string; sub: string }, stay = false) => ({ id: ++banners.current, ...b, stay });
@@ -96,13 +106,11 @@ export function useMixedReveal(rs: StandState | null, scene: RefObject<StandScen
       if ((res.healed ?? 0) > 0) return banner(BANNER.heal(res.healed ?? 0));
       return null;
     };
-    const now = serverNow();
-    if (res.void || (now !== null && now - res.at > 1500)) {
+    if (came.current.late) {
       // nothing to play (a round that did not count), or seen late: drawn as it is
       setView({ qi: res.qi, hp: res.hp ?? null, max, chips: res.void ? [] : top(res), strike: !res.void, banner: res.void ? banner(MIXED.void, true) : null });
       return;
     }
-    setView({ qi: res.qi, hp: plan.from, max, chips: [], strike: false, banner: null });
     plan.hits.forEach((h, i) =>
       at(h.at, () => {
         setView((v) => ({ ...v, hp: h.hp, chips: [...v.chips, { key: `${h.id}-${i}`, name: nameOf(h.id), dmg: h.dmg }].slice(-5) }));
@@ -127,7 +135,7 @@ export function useMixedReveal(rs: StandState | null, scene: RefObject<StandScen
       });
     }
     at(plan.end, () => setView((v) => ({ ...v, hp: res.hp ?? v.hp, chips: top(res), strike: true })));
-  }, [res, nameOf, serverNow, scene, sound]);
+  }, [res, told, hitsAfterMs, nameOf, scene, sound]);
   return view;
 }
 
@@ -150,6 +158,8 @@ export const ArenaHp = memo(function ArenaHp({ hp, max, width }: { hp: number; m
 interface BoardProps {
   s: HostState;
   rs: StandState | null;
+  /** The room's result may be shown (useBlow.ts); until then the board keeps the question. */
+  told: boolean;
   /** The database question's pictures (BattleHost): shown while that question is the round's. */
   pics?: ShownPictures;
   reveal: RevealView;
@@ -164,17 +174,19 @@ interface BoardProps {
 }
 
 /** The movement round over the arena, in the stage's units (HostScreen's stage, its bar above). */
-export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, loading, failed, lost }: BoardProps) {
+export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, loading, failed, lost }: BoardProps) {
   const width = useStageWidth();
   const [big, setBig] = useState(false);
   // the room's picture of this question when it has one, else the database's
   const own = rs && rs.round === 'stand' && rs.qi >= s.qi ? rs : null;
-  const phase = own?.phase ?? s.state;
+  const real = own?.phase ?? s.state;
+  // the round's result waits for its blow: until then the question stands, with 0 on the clock
+  const phase = own?.phase === 'reveal' && !told ? 'open' : real;
   const qi = own ? own.qi : s.qi;
   const q = own?.q ?? (s.question ? { text: s.question.text, options: s.question.options } : null);
   const res = phase === 'reveal' ? (own?.res ?? null) : null;
-  const told = res ? resKeys(res) : phase === 'reveal' && s.result && s.result.qi === qi ? rightKeys(s.result) : [];
-  const keys = told.length > 0 ? told : null;
+  const right = res ? resKeys(res) : phase === 'reveal' && s.result && s.result.qi === qi ? rightKeys(s.result) : [];
+  const keys = right.length > 0 ? right : null;
   // several right zones: the database's question says how many (the room's q too)
   const multi = own?.q?.multi ?? (s.question && s.question.qi === qi ? s.question.multi : undefined);
   // a number played as ranges (20261102090200_live_ranges.sql): the hint, and the true value at the reveal
@@ -182,7 +194,10 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
   const dbNum = phase === 'reveal' && s.result && s.result.qi === qi && s.result.ranges ? { forms: s.result.forms ?? [], tolerance: s.result.tolerance ?? null, unit: s.result.unit ?? null } : null;
   const num = res?.num ?? dbNum;
   const shown = reveal.qi === qi && reveal.hp !== null;
-  const hp = shown ? reveal.hp! : s.boss.hp;
+  // the database may have the round's result a moment before the room says it: the bar does not run ahead
+  const standing = useRef(s.boss.hp);
+  if (!own || own.phase === 'reveal' || s.state !== 'reveal') standing.current = s.boss.hp;
+  const hp = shown ? reveal.hp! : standing.current;
   const max = shown && reveal.max ? reveal.max : s.boss.hp_max;
   const hits = phase === 'reveal' && reveal.qi === qi && (reveal.chips.length > 0 || reveal.strike);
   const counts = res?.counts ?? (phase === 'reveal' && s.result && s.result.qi === qi ? s.result.counts : null);
@@ -195,7 +210,7 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
   const stem = ownPics?.stem;
   const { words } = roundOf(own);
   return (
-    <div className="lvmx" data-phase={phase}>
+    <div className="lvmx" data-phase={real} data-blown={phase === 'reveal' ? '' : undefined}>
       {max > 0 ? <ArenaHp hp={hp} max={max} width={width} /> : null}
       <div className="lvst-head lvmx-head" style={{ width: Math.min(1100, width - 700), top: BOARD_TOP }}>
         <section className="lvst-board lvbt-board" aria-live="polite" data-pic={q && stem !== undefined ? '' : undefined}>
@@ -287,7 +302,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
 
   // ── the 3D arena: loaded in the lobby, drawn only during movement rounds ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
   useEffect(() => {
     if (on) sceneRef.current?.resume();
     else sceneRef.current?.pause();
@@ -295,7 +310,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
 
   const nameOf = useCallback((id: number) => room?.client.roster.get(id)?.[3] ?? '', [room]);
   const serverNow = useCallback(() => room?.client.serverNow() ?? null, [room]);
-  const reveal = useMixedReveal(rs, sceneRef, sound, nameOf, serverNow);
+  const reveal = useMixedReveal(rs, told, sceneRef, sound, nameOf, serverNow);
   const lost = !!view && view.status !== 'open' && view.status !== 'closed' && !!view.welcome;
   const showFps = useMemo(() => fpsWanted(), []);
 
@@ -309,6 +324,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
     <MixedBoard
       s={s}
       rs={rs}
+      told={told}
       reveal={reveal}
       nameOf={nameOf}
       timerRef={timerRef}

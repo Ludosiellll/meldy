@@ -171,7 +171,11 @@ export interface RoundScene {
   event(e: Readonly<Record<string, unknown>>): void;
   /** null: the screen's own camera (the whole arena on the projector, behind the own character on the phone). */
   camera(f: RoundFrame, band: Band): CameraSpec | null;
-  /** The blow of this result, kit second; null until it is planned. */
+  /**
+   * The blow of this result, kit second: the board, the pills and the phone's card wait for the first frame drawn at or
+   * after it. Known by the time `change('reveal')` returns; null in a reveal means there is nothing to wait for (seen
+   * late, a round that did not count).
+   */
   blowAt(): number | null;
   /** The picture after the blow has been drawn at least once: `back` waits for it (a slow projector). */
   settled(at: number): boolean;

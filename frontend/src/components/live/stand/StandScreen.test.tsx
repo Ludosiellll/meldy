@@ -14,14 +14,14 @@ import type { StandHud } from './scene';
 import { StandScreen } from './StandScreen';
 
 /** What the scene tells the screen: the test plays the scene. */
-const scene = vi.hoisted(() => ({ hud: null as unknown }));
+const scene = vi.hoisted(() => ({ hud: null as unknown, fail: false }));
 const hud = () => scene.hud as StandHud;
 vi.mock('./scene', () => ({
   StandScene: class {
     constructor(_canvas: unknown, _room: unknown, told: unknown) {
       scene.hud = told;
     }
-    start = () => Promise.resolve();
+    start = () => (scene.fail ? Promise.reject(new Error('no WebGL in the test')) : Promise.resolve());
     dispose() {}
     setLooks() {}
   },
@@ -35,6 +35,9 @@ const db = (over: Partial<HostState> = {}) =>
     settings: { mode: 'stand', time_s: 10, speed: true, who: 'pin', chat_names: true }, skipped: 0, roster, answered_ids: [], result: null, final: null, ...over,
   }) as HostState;
 const game = { status: 'ok', state: null, offline: false, busy: false, offset: () => 0, next() {}, refresh() {}, retry() {}, kick: () => Promise.resolve(true), end: () => Promise.resolve(true), picture: () => Promise.resolve('') } as unknown as HostGame;
+
+/** The scene draws the blow of question 0. */
+const blow = () => act(async () => hud().blow(0));
 
 async function tick(ms: number) {
   await act(async () => {
@@ -61,11 +64,13 @@ beforeEach(() => {
   vi.useFakeTimers({ now: Date.UTC(2026, 9, 21, 9, 0, 0) });
   window.sessionStorage.clear();
   FakeSocket.all = [];
+  scene.fail = false;
   vi.stubGlobal('WebSocket', FakeSocket);
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -76,6 +81,70 @@ it('beside a chase: who is alive, and the ghosts once there are any; no count of
   expect(pills()).toEqual(['Живы 3']);
   hud().tally([1, 1, 0, 0], 2, 1, 0);
   expect(pills()).toEqual(['Живы 2', 'Призраки 1']);
+});
+
+describe('the result waits for the blow', () => {
+  /** Everything the screen shows of the round's result; `[]` while it keeps the question. */
+  function shownOf(view: { container: HTMLElement }) {
+    const has = ['.lvst-answer', '.lvst-options[data-revealed]', 'li[data-key]', 'li[data-dim]', '.lvst-stood', '.lvst-fastest', '[data-blown]'];
+    return has.filter((sel) => view.container.querySelector(sel));
+  }
+
+  /** The question open with the class on its zones, its clock at a red 0; then the room's result. */
+  async function zero() {
+    const s = await start();
+    await say(state());
+    hud().tally([1, 1, 1, 0], 3, 0, 0);
+    hud().timer({ sec: 0, ready: false, hot: true, left: 0 });
+    const st = revealed({ players: 3 });
+    st.res = { ...st.res!, counts: [1, 2, 0, 0], stood: 2, of: 3, fastest: { id: 1, pts: 940, ms: 2000 } };
+    await say(st);
+    return s;
+  }
+
+  it('until the blow: the question, its live counts, who is alive and the red 0', async () => {
+    const { view, text, all } = await zero();
+    await tick(1100);
+    expect(shownOf(view)).toEqual([]);
+    expect(text('.lvst-q-text')).toBe('Кто?');
+    expect(all('.lvst-opt-count')).toEqual(['1', '1', '1', '0']);
+    expect(text('.lvst-pill')).toBe('Живы 3');
+    expect(text('.lvst-timer b')).toBe('0');
+    expect(view.container.querySelector('.lvst-timer')?.hasAttribute('data-hot')).toBe(true);
+    // the round is over for the room: the screen says so to whoever drives it
+    expect(view.container.querySelector('.lvst')?.getAttribute('data-phase')).toBe('reveal');
+  });
+
+  it('with the blow, all of it in that very frame', async () => {
+    const { view, text, all } = await zero();
+    let same: string[] = [];
+    await act(async () => {
+      hud().blow(0);
+      // still inside the scene's frame
+      same = shownOf(view);
+    });
+    expect(same).toEqual(['.lvst-answer', '.lvst-options[data-revealed]', 'li[data-key]', 'li[data-dim]', '.lvst-stood', '.lvst-fastest', '[data-blown]']);
+    // the round's own counts, a 0 over a live 1 too
+    expect(all('.lvst-opt-count')).toEqual(['1', '2', '0', '0']);
+    expect(text('.lvst-stood')).toBe('Устояли 2 из 3');
+    expect(text('.lvst-fastest')).toBe('Быстрее всех Аня, +940');
+    expect(view.container.querySelector('.lvst-timer')).toBeNull();
+  });
+
+  it('1200 ms after the result at the latest', async () => {
+    const { view } = await zero();
+    await tick(1199);
+    expect(shownOf(view)).toEqual([]);
+    await tick(1);
+    expect(shownOf(view)).toContain('.lvst-answer');
+  });
+
+  it('a browser without WebGL has no blow: at once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    scene.fail = true;
+    const { view } = await zero();
+    expect(shownOf(view)).toContain('.lvst-answer');
+  });
 });
 
 describe('a question of several right answers', () => {
@@ -89,6 +158,7 @@ describe('a question of several right answers', () => {
     const res = revealed({ q });
     res.res = { ...res.res!, key: 0, keys: [0, 2], counts: [1, 0, 1, 1], stood: 2, of: 3 };
     await say(res);
+    await blow();
     expect(text('.lvst-hint')).toBe('Верные ответы');
     expect(all('.lvst-answer .lvbt-key')).toEqual(['А2', 'В4']);
     expect(all('.lvst-options li[data-key] .lvst-opt-text')).toEqual(['2', '4']);
@@ -101,6 +171,7 @@ describe('a question of several right answers', () => {
     await say(state());
     expect(text('.lvbt-multi')).toBeNull();
     await say(revealed());
+    await blow();
     expect(text('.lvst-hint')).toBe('Верный ответ');
     expect(all('.lvst-answer .lvbt-key')).toEqual(['Бb']);
   });

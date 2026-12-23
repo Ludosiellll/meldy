@@ -54,7 +54,7 @@ const BOARD_TOP = 132;
 /** Everyone answered before the time: «Все ответили» for a beat, then the key (as the flat screen). */
 const ALL_IN_BEAT_MS = 700;
 /** A button question's first hit lands this long after the key is shown. */
-const TAP_HITS_AFTER_MS = 950;
+const TAP_HITS = { after: 950, spread: 2400, gap: 60 };
 /** The podium's blocks land (3rd, 2nd, 1st), ms from the podium: stand.css rises each over 0.6 s, 0.25 s apart. */
 const PODIUM_HITS_MS = [300, 550, 800] as const;
 
@@ -145,7 +145,7 @@ function useTapReveal(s: HostState, scene: RefObject<StandScene | null>, sound: 
     const play = () => {
       onBeat(null);
       sound.reveal();
-      const plan = revealPlan(res, TAP_HITS_AFTER_MS);
+      const plan = revealPlan(res, TAP_HITS);
       const max = res.hp_max ?? null;
       setView({ qi: result.qi, hp: plan.from, max, chips: [], strike: false, banner: null });
       const leapMs = LEAP_OUT_S * 1000;
@@ -158,7 +158,7 @@ function useTapReveal(s: HostState, scene: RefObject<StandScene | null>, sound: 
         });
       });
       // the blow (or, without hits, the moment it would come): the boss reels, the ice forms and breaks
-      const blow = plan.blow ?? TAP_HITS_AFTER_MS;
+      const blow = plan.blow ?? TAP_HITS.after;
       at(blow, () => {
         if (plan.blow !== null) {
           sound.hit();
@@ -449,7 +449,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
   }, [sound]);
 
   // ── the 3D arena: the whole game ──
-  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, world: STAND_WORLD, prepare: (scene) => scene.setFormation(!on) });
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, world: STAND_WORLD, prepare: (scene) => scene.setFormation(!on) });
   useEffect(() => {
     sceneRef.current?.setFormation(!on);
   }, [on, ready, sceneRef]);
@@ -472,7 +472,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
   // ── a movement round's reveal (the room's) ──
   const nameOfEntity = useCallback((id: number) => room?.client.roster.get(id)?.[3] ?? '', [room]);
   const serverNow = useCallback(() => room?.client.serverNow() ?? null, [room]);
-  const mixedReveal = useMixedReveal(rs, sceneRef, sound, nameOfEntity, serverNow);
+  const mixedReveal = useMixedReveal(rs, told, sceneRef, sound, nameOfEntity, serverNow);
 
   // ── a button question ──
   const q = s.question;
@@ -676,7 +676,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
   // Without WebGL: the battle's flat screen (a movement round shows its board over it, as a mixed game's always did).
   if (failed) {
     const board = on ? (
-      <MixedBoard s={s} rs={rs} reveal={mixedReveal} nameOf={nameOfEntity} timerRef={timerRef} countRefs={countRefs} frozenRef={frozenRef} frozenPillRef={frozenPillRef} loading={false} failed lost={false} />
+      <MixedBoard s={s} rs={rs} told={told} reveal={mixedReveal} nameOf={nameOfEntity} timerRef={timerRef} countRefs={countRefs} frozenRef={frozenRef} frozenPillRef={frozenPillRef} loading={false} failed lost={false} />
     ) : null;
     return <HostScreen {...props} mixed={plan ? { backdrop, board, onKick: (pid) => room?.kick(pid) } : null} />;
   }
@@ -757,6 +757,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
         <MixedBoard
           s={s}
           rs={rs}
+          told={told}
           pics={pics}
           reveal={mixedReveal}
           nameOf={nameOfEntity}

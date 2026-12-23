@@ -37,6 +37,8 @@ describe('the timer', () => {
     expect(timerFace(open, 21_999).hot).toBe(false);
     expect(timerFace(open, 22_000)).toMatchObject({ sec: 3, hot: true });
     expect(timerFace(open, 26_000)).toMatchObject({ sec: 0, hot: true });
+    // the result is here and waits for its blow: still the red 0
+    expect(timerFace(reveal, 26_000)).toMatchObject({ sec: 0, hot: true });
   });
 
   it('shows nothing without a question or before the room clock is known', () => {

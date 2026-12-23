@@ -64,6 +64,8 @@ export function RoundOptions({ options, keys, counts, pics, countRefs }: RoundOp
           <OptionPic pic={pics?.[i]} />
           <span className="lvst-opt-text">{text}</span>
           <b
+            // its own element once the round's counts are here: the scene wrote the live ones past React
+            key={counts ? 'final' : 'live'}
             className="lvst-opt-count"
             ref={(el) => {
               if (countRefs.current) countRefs.current[i] = el;

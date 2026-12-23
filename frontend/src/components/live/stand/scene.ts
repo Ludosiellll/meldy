@@ -33,6 +33,8 @@ export interface StandHud {
   timer(face: TimerFace): void;
   /** Players per zone, alive, ghosts and (a mixed game) frozen in the battle. */
   tally(counts: readonly number[], alive: number, ghosts: number, iced: number): void;
+  /** The blow of question `qi` is in the frame drawn now: the board may tell the result (useBlow.ts). */
+  blow(qi: number): void;
   /** A moment to be heard; `kind`: the round it belongs to; `n`: which one of several. */
   cue(cue: SceneCue, kind: RoundId, n: number): void;
   /** This round has no picture (its files did not load): the board plays alone. */
@@ -110,6 +112,8 @@ export class StandScene {
   private lastFace: TimerFace = { sec: null, ready: false, hot: false, left: 0 };
   private readonly sums = { counts: [0, 0, 0, 0], alive: 0, ghosts: 0, iced: 0 };
   private told = '';
+  /** The question whose blow the screen has heard of. */
+  private blownQi = -1;
   private readonly hooks: Parameters<StandRoom['sceneHooks']['add']>[0];
 
   constructor(
@@ -420,6 +424,7 @@ export class StandScene {
     const f = this.frameInfo;
     Object.assign(f, { dt, now, at, t, state: this.state });
     this.rounds.frame(f);
+    const waits = this.waitsForBlow(at);
     this.tellTimer(t);
     this.flags.length = 0;
     let froze = false;
@@ -434,7 +439,8 @@ export class StandScene {
       if (ice === 'formed') froze = true;
       else if (ice === 'broke') thawed = true;
     }
-    this.tellTally();
+    // the room has the fallen as ghosts with the result, the picture not before the blow
+    if (!waits) this.tellTally();
     // one sound each, however many
     if (froze) this.cue('freeze');
     if (thawed) this.cue('thaw');
@@ -493,6 +499,16 @@ export class StandScene {
     a.player.setIce(want, instant);
     if (instant) return null;
     return want ? 'formed' : 'broke';
+  }
+
+  /** Whether the result is here and its blow is not drawn yet; tells the screen when it is. */
+  private waitsForBlow(at: number): boolean {
+    const st = this.state;
+    if (st?.phase !== 'reveal' || !st.res || this.blownQi === st.res.qi) return false;
+    if (at < (this.rounds.active?.blowAt() ?? -Infinity)) return true;
+    this.blownQi = st.res.qi;
+    this.hud.blow(st.res.qi);
+    return false;
   }
 
   private tellTimer(t: number | null): void {

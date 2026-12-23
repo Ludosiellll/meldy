@@ -4,16 +4,18 @@
  * questions with the next mini-game named in the bar, the arena's board for a movement round with the battle's HP bar,
  * the hits on the boss one by one after the stomp, and a round that did not count.
  */
+import { createRef } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeServer } from '../../../lib/live/fake';
+import type { StandState } from '../../../lib/live/move';
 import type { HostState, Settings } from '../../../lib/live/types';
 import { LiveHostView } from '../../../pages/live/LiveHostPage';
 import { saveHostInfo, saveHostToken } from '../host/hostSession';
 import { FakeSocket, say as room, welcomeOf } from './fakeRoom';
 // the lazy screen, loaded before the clock is faked
-import './MixedHost';
+import { MixedBoard, NO_REVEAL } from './MixedHost';
 
 // No WebGL here: the kit does not load, the board still plays.
 vi.mock('../../../lib/live/three', async (importOriginal) => ({
@@ -154,4 +156,21 @@ describe('the projector of a battle with movement rounds', () => {
     expect(view.container.querySelector('.lvmx .lvh-banner')?.textContent).toContain('Мини-игра не засчитана');
     expect(view.container.querySelector('.lvmx-hits')).toBeNull();
   });
+});
+
+it('the database has the result a moment before the room says it: the boss\'s bar does not run ahead', () => {
+  const question = { qi: 2, text: 'Кто?', options: ['a', 'b', 'c', 'd'], opens_at: '', closes_at: '', phase: 0, picture: null, stand: true };
+  const db = (over: Partial<HostState>) => ({ state: 'open', mode: 'boss', qi: 2, q_count: 6, players: 4, question, boss: { hp: 900, hp_max: 1000, phase: 0, defeated: false }, result: null, calm: false, ...over }) as HostState;
+  const open = state({ phase: 'open', qi: 2, q: { text: 'Кто?', options: question.options }, opens: 0, closes: 10_000, round: 'stand' }) as unknown as StandState;
+  const board = (s: HostState, rs: StandState | null) => (
+    <MixedBoard s={s} rs={rs} told reveal={NO_REVEAL} nameOf={() => 'x'} timerRef={createRef()} countRefs={{ current: [] }} frozenRef={createRef()} frozenPillRef={createRef()} loading={false} failed={false} lost={false} />
+  );
+  const view = render(board(db({}), open));
+  const bar = () => view.container.querySelector('.lvh-hp-num')?.textContent?.replace(/\s/g, ' ');
+  const closed = db({ state: 'reveal', boss: { hp: 700, hp_max: 1000, phase: 0, defeated: false } });
+  view.rerender(board(closed, open));
+  expect(bar()).toBe('900 из 1 000');
+  // without the room the database is all there is
+  view.rerender(board(closed, null));
+  expect(bar()).toBe('700 из 1 000');
 });

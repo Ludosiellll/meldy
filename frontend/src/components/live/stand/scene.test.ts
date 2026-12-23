@@ -69,6 +69,7 @@ function world() {
   const heard: string[] = [];
   const hud: StandHud = {
     timer: (f) => void heard.push(`timer ${f.sec}`),
+    blow: (qi) => void heard.push(`blow ${qi}`),
     tally: (c, alive, ghosts, iced) => void heard.push(`tally ${c.join()} ${alive} ${ghosts} ${iced}`),
     cue: (cue, kind) => void heard.push(`${kind} ${cue}`),
     plain: (on) => void heard.push(`plain ${on}`),
@@ -165,6 +166,64 @@ describe('the projector’s characters', () => {
     w.bossLog.length = 0;
     expect(s.bossBlow(true)).toBe(true);
     expect(w.bossLog).toEqual([]);
+  });
+});
+
+describe('the result and the blow', () => {
+  /** A round with 1 on the right zone Б and 2 on А, one second before zero. */
+  async function round(options = {}) {
+    const w = world();
+    const s = w.scene(options);
+    w.join();
+    await s.start();
+    w.say(state());
+    w.poses.set(1, { x: 1200, y: 300, flags: flagsIn(1) });
+    w.poses.set(2, { x: 200, y: 300, flags: flagsIn(0) });
+    w.clock.room = 19_900;
+    w.frame();
+    return w;
+  }
+
+  it('the blow is told once, in the first frame drawn at or after it; the pills keep still until then', async () => {
+    const w = await round();
+    // zero passes in this frame: the clock boss jumps as it begins, and lands 0.85 s later
+    const jump = w.clock.now;
+    w.frame(0.1);
+    w.heard.length = 0;
+    // the result: the room has the fallen as a ghost at once
+    w.say(revealed());
+    w.poses.set(2, { x: 200, y: 300, flags: flagsIn(0, F_GHOST) });
+    while (!w.heard.includes('blow 0') && w.clock.now < jump + 3) w.frame();
+    expect(w.clock.now - jump).toBeGreaterThanOrEqual(0.85);
+    expect(w.clock.now - jump).toBeLessThan(0.85 + 1 / 60);
+    expect(w.heard).toEqual(['stand blow', 'blow 0', 'tally 1,1,0,0 1 1 0']);
+    for (let i = 0; i < 60; i++) w.frame();
+    expect(w.heard.filter((h) => h.startsWith('blow'))).toHaveLength(1);
+  });
+
+  it('a projector joining the reveal, and a round without its picture, have no blow to wait for', async () => {
+    const late = world();
+    const s = late.scene();
+    late.join();
+    late.clock.room = 22_000;
+    late.say(revealed());
+    await s.start();
+    late.frame();
+    expect(late.heard).toContain('blow 0');
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(ROUNDS.track, 'load').mockRejectedValue(new Error('404'));
+    const plain = world();
+    const p = plain.scene();
+    plain.join();
+    await p.start();
+    plain.clock.room = 20_100;
+    plain.say({ ...state(), kind: 'track' });
+    await settle();
+    plain.say({ ...revealed(), kind: 'track' });
+    plain.frame();
+    expect(plain.heard).toContain('plain true');
+    expect(plain.heard).toContain('blow 0');
   });
 });
 

@@ -36,7 +36,7 @@ const roomState = (over: Partial<StandState>): StandState => ({
 });
 function board(s: HostState, rs: StandState | null) {
   return render(
-    <MixedBoard s={s} rs={rs} reveal={NO_REVEAL} nameOf={() => 'x'} timerRef={createRef()} countRefs={{ current: [] }} frozenRef={createRef()}
+    <MixedBoard s={s} rs={rs} told reveal={NO_REVEAL} nameOf={() => 'x'} timerRef={createRef()} countRefs={{ current: [] }} frozenRef={createRef()}
       frozenPillRef={createRef()} loading={false} failed={false} lost={false} />,
   );
 }

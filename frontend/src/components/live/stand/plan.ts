@@ -32,7 +32,8 @@ export function timerFace(st: StandState | null, now: number | null, alarmMs = 3
     const total = Math.max(1, st.closes - st.opens);
     return { sec: Math.max(0, Math.ceil(ms / 1000)), ready: false, hot: ms <= alarmMs, left: Math.min(1, Math.max(0, ms / total)) };
   }
-  if (st.phase === 'reveal') return { sec: 0, ready: false, hot: false, left: 0 };
+  // the result is here, the blow is not yet (useBlow.ts): the clock stands at its red 0
+  if (st.phase === 'reveal') return { sec: 0, ready: false, hot: true, left: 0 };
   return { sec: null, ready: false, hot: false, left: 0 };
 }
 

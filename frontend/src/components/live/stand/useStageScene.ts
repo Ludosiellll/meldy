@@ -3,7 +3,7 @@
  * flat screen (MixedHost): the canvas and its scene for the life of the room, what the scene writes into the board
  * without a render (the timer, the counts, the pills), and its moments as sounds.
  */
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { StandState } from '../../../lib/live/move';
 import type { BossKind, RosterRow } from '../../../lib/live/types';
 import { nb } from '../host/copy';
@@ -12,6 +12,7 @@ import { CuePlayer } from './cues';
 import type { TimerFace } from './plan';
 import type { StandRoom } from './room';
 import { StandScene, type SceneOptions, type StandHud } from './scene';
+import { useBlow } from './useBlow';
 
 export interface StageSceneProps {
   room: StandRoom | null;
@@ -46,6 +47,8 @@ export interface StageScene {
   failed: boolean;
   /** This round has no picture: the board plays alone. */
   plain: boolean;
+  /** The round's result may be shown: its blow is drawn, or nothing will be (useBlow.ts). */
+  told: boolean;
 }
 
 /** Knobs for a slow machine (a recording on a CPU-only browser): ?q=0…5 pins the quality, ?aa=0, ?px=0.6, ?pdb=1. */
@@ -105,6 +108,8 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [plain, setPlain] = useState(false);
+  const serverNow = useCallback(() => room?.client.serverNow() ?? null, [room]);
+  const { told, blow } = useBlow(rs, ready && !failed && !plain, serverNow);
   // what the scene's callbacks read of the last render
   const latest = useRef({ rs, prepare });
   latest.current = { rs, prepare };
@@ -121,7 +126,7 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
         writeTimer(timerRef.current, face);
       },
       tally(counts, alive, ghosts, iced) {
-        // the reveal shows the room's counts; the live ones only while the question runs
+        // once the result is told the board has the round's own counts
         if (latest.current.rs?.phase !== 'reveal') {
           counts.forEach((c, i) => {
             const el = countRefs.current[i];
@@ -135,9 +140,10 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
       cue(cue, kind, n) {
         cues.play(cue, n, { kind, battle, boss: bossKind, right: latest.current.rs?.res?.stood ?? 0 });
       },
+      blow,
       plain: setPlain,
     };
-  }, [sound, battle, bossKind]);
+  }, [sound, battle, bossKind, blow]);
 
   const view = useMemo(viewKnobs, []);
   useEffect(() => {
@@ -166,5 +172,5 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
     sceneRef.current?.setLooks(looks);
   }, [looks, room, ready]);
 
-  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, ready, failed, plain };
+  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, ready, failed, plain, told };
 }

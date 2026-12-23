@@ -49,7 +49,7 @@ describe('the projector\'s reveal', () => {
 
   it('starts from the HP before the hits and lands them one by one, then the news of the phase', () => {
     expect(res.hits?.length).toBeGreaterThan(0);
-    const plan = revealPlan(res);
+    const plan = revealPlan(res, { after: 500, spread: 1500 });
     expect(plan.from).toBe(hpBefore(res));
     expect(plan.from).toBe(res.hits![0][2] + res.hits![0][1]);
     expect(plan.hits.map((h) => h.hp)).toEqual(res.hits!.map((h) => h[2]));
@@ -61,12 +61,14 @@ describe('the projector\'s reveal', () => {
     expect(plan.end).toBeGreaterThan(plan.news!);
   });
 
-  it('thirty hits still land within about two and a half seconds; a void round plays nothing', () => {
+  it('a whole class’s hits land within the spread, unless they must be a gap apart; a void round plays nothing', () => {
     const many: StandResult = { ...res, hits: Array.from({ length: 30 }, (_, i) => [i, 100, 3000 - 100 * (i + 1)] as [number, number, number]), phase_changed: null, healed: 0, defeated: false };
-    const plan = revealPlan(many);
-    expect(plan.hits[29].at - plan.hits[0].at).toBeLessThanOrEqual(2500);
+    const plan = revealPlan(many, { after: 500, spread: 1500 });
+    expect(plan.hits[0].at).toBe(500);
+    expect(plan.hits[29].at).toBeCloseTo(2000);
+    expect(revealPlan(many, { after: 950, spread: 1500, gap: 60 }).hits[29].at).toBe(950 + 29 * 60);
     expect(plan.news).toBeNull();
-    const nothing = revealPlan({ ...res, void: true });
+    const nothing = revealPlan({ ...res, void: true }, { after: 500, spread: 1500 });
     expect(nothing.hits).toEqual([]);
     expect(nothing.blow).toBeNull();
     expect(nothing.news).toBeNull();
