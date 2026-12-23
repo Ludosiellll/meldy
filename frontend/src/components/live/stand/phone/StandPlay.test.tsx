@@ -174,6 +174,16 @@ describe('the snow round', () => {
     expect(document.querySelector('.sp-play')!.getAttribute('data-world')).toBe('snow');
   });
 
+  it('between two questions the class is still there: no invitation to run where nothing is seen', () => {
+    const p = phone(snow());
+    p.toYard();
+    p.at({ x: 300, y: 1200, flags: flagsIn(2) });
+    p.say(state({ phase: 'leaderboard' }));
+    p.frame();
+    expect(p.line()).toBe('Ждём следующий вопрос');
+    expect(document.querySelector('.sp-play')!.getAttribute('data-world')).toBe('snow');
+  });
+
   it('there is no button in the other rounds', () => {
     phone(state()).frame();
     expect(screen.queryByRole('button')).toBeNull();

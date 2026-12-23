@@ -289,14 +289,15 @@ cards over the arena. On its side the phone has the card on the left and the are
   answer, who caught the player, «Время вышло» from the zero to the blow.
 - **The result waits for the own tile**: the card, its vibration, the ghost's look and the line come in the frame in
   which the player's own tile falls (`useBlow`), not when the room's message comes.
-- **The own hero is always seen**: its ring and name are drawn over everybody, and whoever stands before it is thinned
-  out (`veil.ts`).
+- **The own hero is always seen**: its ring and name are drawn over everybody, whoever stands before it is thinned
+  out (`veil.ts`), and on a phone on its side it is kept between the card and the small map or the round button.
 
 A weak phone draws the same 3D lighter (resolution, then 30 frames a second); a phone without
 WebGL 2 plays the flat view, and any phone plays it while its 3D is still loading or being tried again (KIT_3D.md:
 the 3D comes in between questions). A number question is played as four ranges (`20261102090200_live_ranges.sql`,
 CONTRACT.md §4): the card says «Встаньте на промежуток с ответом», the reveal names the true value beside the right
-range (`res.num`). The lobby, the leaderboard and the podium are pages with the 2D map. Others carry no
+range (`res.num`). The lobby, the leaderboard and the podium are pages with the 2D map
+(the leaderboard after a round in another place has none: that place is seen only in its round's picture). Others carry no
 name tag on a phone (§5 of CONTRACT.md: a phone is told no one else's name). The
 database is read at the join, at the podium (`final.unlocked_now`) and when the room is gone, never while it works.
 The hero picker shows the kit's pictures before the join when the link says `mode=stand` (else after the join, in the

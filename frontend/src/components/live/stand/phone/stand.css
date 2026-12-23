@@ -143,8 +143,9 @@
 }
 .sp-side { display: contents; }
 .sp-mapbox { position: relative; flex: 1 1 auto; min-height: 0; }
-/* The small map is the arena's: another world shows the whole of itself. */
+/* The small map is the arena's: another world shows the whole of itself, and between two questions nothing to run in. */
 .sp-play[data-world='track'] .sp-map, .sp-play[data-world='snow'] .sp-map { visibility: hidden; }
+.sp-play:not([data-world='arena'])[data-phase='leaderboard'] .sp-stick, .sp-play:not([data-world='arena'])[data-phase='leaderboard'] .sp-knob { display: none; }
 /* The one line of the round: where the own answer is, a catch, a fall; seen and read aloud. */
 .sp-status {
   align-self: center;
@@ -223,7 +224,7 @@
 .sp-place { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: sp-rise 0.42s var(--lp-ease) both; }
 .sp-place__big { margin: 0; font: 800 30px/1.1 var(--ph-sans, sans-serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .sp-board { list-style: none; margin: 0; padding: 4px 0; display: grid; gap: 2px; flex: none; background: var(--lp-card); border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--lp-line); }
-.sp-board__row { display: flex; align-items: center; gap: 8px; padding: 2px 14px 2px 10px; min-height: 38px; font: 600 15px/1.2 var(--ph-sans, sans-serif); }
+.sp-board__row { display: flex; align-items: center; gap: 8px; margin: 0 4px; padding: 2px 10px 2px 6px; border-radius: 14px; min-height: 38px; font: 600 15px/1.2 var(--ph-sans, sans-serif); }
 .sp-board__row[data-me='true'] { background: var(--lp-soft); }
 .sp-board__n { width: 18px; text-align: right; color: var(--lp-ink-2); font-variant-numeric: tabular-nums; }
 .sp-board__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -86,6 +86,8 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
   const phase = st?.phase ?? fallbackPhase;
   const kind = roundOf(st);
   const { words, world, control } = kind;
+  // between two questions the class is still in the place of the last round, which only its picture can show
+  const place = world !== 'arena' ? world : (session.client.world ?? 'arena');
   const played = phase === 'countdown' || phase === 'open' || phase === 'reveal';
   /** The result is on the screen; before that the question is, in the reveal's first moment too. */
   const closed = phase === 'reveal' && told;
@@ -152,7 +154,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
   // What the loop needs from the last render (read each frame, never a reason to restart it).
   const roomClock = useMemo(() => () => session.client.serverNow(), [session]);
   const now = {
-    phase, asking, kind: kind.id, words, first: keyed ? words.keys : words.first, world, control, options: options.length, opens: st?.opens ?? null, closes: st?.closes ?? null, timeS: view.hello?.time_s ?? 15,
+    phase, asking, kind: kind.id, words, first: keyed ? words.keys : words.first, world, place, control, options: options.length, opens: st?.opens ?? null, closes: st?.closes ?? null, timeS: view.hello?.time_s ?? 15,
     myColour: clothesHex(look.colour), haptic, ghost, scene: use3d ? scene : null, clock: clock ?? roomClock,
   };
   const live = useRef(now);
@@ -334,7 +336,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
           else if (learning) text = L.first;
           else if (L.asking) text = L.words.here(zone < 0 ? null : zone, LETTERS);
           else if (L.phase === 'reveal') text = L.ghost && L.world === 'arena' ? 'Вы призрак. Можно бегать' : 'Ждём следующий вопрос';
-          else text = 'Можно бегать';
+          else text = L.place === 'arena' ? 'Можно бегать' : 'Ждём следующий вопрос';
           if (status.textContent !== text) status.textContent = text;
           status.dataset.zone = onAnswer && !down ? String(zone) : '';
         }
@@ -374,7 +376,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
         button.paint(thumb);
       }
       sinceMap += dt;
-      if (L.world !== 'arena' || (client.world ?? 'arena') !== 'arena' || (!L.scene && !stick.active && sinceMap < MAP_REST_S)) return;
+      if (L.place !== 'arena' || (!L.scene && !stick.active && sinceMap < MAP_REST_S)) return;
       sinceMap = 0;
       arena.setMap(map);
       arena.draw(poses, me, client.roster, L.myColour);
@@ -506,7 +508,7 @@ export function StandPlay({ session, view, fallbackPhase, look, name, pin, playe
       ref={playRef}
       data-phase={phase}
       data-view={use3d ? '3d' : '2d'}
-      data-world={played ? world : undefined}
+      data-world={place}
     >
       {head}
       {q && options.length > 0 && (!use3d || res) && (
