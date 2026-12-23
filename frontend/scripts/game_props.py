@@ -157,8 +157,8 @@ WHEELS = ('holiday', 6, 2)  # the red cell, which only wheels have
 # id: (world, pack, file, how it is placed, tinted cells, colour of the tinted part if a place names none, share of the
 # triangles kept; for the train the share of its wheels too: a wheel that loses as much as a box is a pentagon)
 PROPS = {
-    'arch': ('track', 'platformer', 'blue/arch_blue.gltf', None, [(0, 3)], '#29a8e0', 0.45),
-    'arch-wide': ('track', 'platformer', 'blue/arch_wide_blue.gltf', None, [(0, 3)], '#29a8e0', 0.45),
+    'arch': ('track', 'platformer', 'blue/arch_blue.gltf', None, [(0, 3)], '#29a8e0', 0.38),
+    'arch-wide': ('track', 'platformer', 'blue/arch_wide_blue.gltf', None, [(0, 3)], '#29a8e0', 0.4),
     'swiper': ('track', 'minigame', 'swiperDouble_teamYellow.gltf.glb', lambda m: scaled(turned(m), 1.25), ['Yellow'], '#ffc531', 0.45),
     'ball': ('track', 'platformer', 'yellow/ball_yellow.gltf', lambda m: scaled(m, 1.56), [(2, 3)], '#fdce62', 0.7),
     'railing': ('track', 'platformer', 'blue/railing_straight_padded_blue.gltf', centred, [(0, 3)], '#29a8e0', 0.55),

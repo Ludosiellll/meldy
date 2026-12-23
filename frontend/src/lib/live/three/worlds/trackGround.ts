@@ -69,7 +69,7 @@ class Parts {
 
   /** A roll of padding along x, its ends round. */
   roll(x: number, y: number, z: number, length: number, r: number, colour: string): void {
-    this.add(new THREE.CapsuleGeometry(r, length - 2 * r, 3, 10).rotateZ(Math.PI / 2).translate(x, y, z), colour);
+    this.add(new THREE.CapsuleGeometry(r, length - 2 * r, 2, 10).rotateZ(Math.PI / 2).translate(x, y, z), colour);
   }
 
   post(x: number, y: number, z: number, r: number, h: number, colour: string, sides = 14, top = r): void {
