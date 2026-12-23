@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * The 3D kit's dev tools, run from frontend/ (they start their own Vite server on the dev preview page,
- * scripts/game-preview.html, and drive it with Playwright's Chromium):
+ * The 3D kit's dev tools, run from frontend/ (they start their own Vite server on the dev pages scripts/game-preview.html
+ * and scripts/game-sheets.html, and drive them with Playwright's Chromium):
  *
  *   node scripts/game-kit.mjs shots <dir>          screenshots: the lineup, the arena (both bosses) at key moments
  *   node scripts/game-kit.mjs perf [players…]      the perf harness: draw calls and JS time per frame, also at 4× CPU slowdown
  *   node scripts/game-kit.mjs thumbs               the phone's pictures → public/game/thumbs/<hash>/ + thumbs.gen.ts
  *   node scripts/game-kit.mjs bosses               the bosses' pictures for the setup → public/game/boss/ + bosses.gen.ts
+ *   node scripts/game-kit.mjs props <dir>          every prop from four sides with its size and triangles, and among the heroes
+ *   node scripts/game-kit.mjs bodies <dir> <KayKit Adventurers dir>   the author's bodies over the shipped ones, 170 and 84 px tall
+ *   node scripts/game-kit.mjs clips <dir> [body]   every clip as a strip of ten moments (knight, mage, barbarian, rogue, hooded, skeleton)
  *
+ * VITE_CACHE=<dir>: the server's own bundle cache, for checkouts that share one node_modules.
  * Playwright: the project's own package if installed, else one on NODE_PATH (e.g. NODE_PATH=/opt/node-tools/node_modules).
  * Headless WebGL needs SwiftShader (the flags below); real GPUs are much faster, so read the numbers as relative.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,18 +35,26 @@ async function loadPlaywright() {
 
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
 
-async function withServer(run) {
+/** `page`: a page of scripts/; `folders`: folders outside the checkout it may read. */
+async function withServer(run, page = 'game-preview.html', folders = []) {
   const { createServer } = await import('vite');
   const server = await createServer({
     root,
     configFile: false,
     logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, strictPort: false },
-    optimizeDeps: { entries: ['scripts/game-preview.html'] },
+    ...(process.env.VITE_CACHE ? { cacheDir: process.env.VITE_CACHE } : {}),
+    server: {
+      host: '127.0.0.1',
+      port: 0,
+      strictPort: false,
+      // node_modules may be a link to another checkout
+      fs: { allow: [root, realpathSync(join(root, 'node_modules')), ...folders] },
+    },
+    optimizeDeps: { entries: [`scripts/${page}`] },
   });
   await server.listen();
   const address = server.httpServer.address();
-  const base = `http://127.0.0.1:${address.port}/scripts/game-preview.html`;
+  const base = `http://127.0.0.1:${address.port}/scripts/${page}`;
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ args: ARGS });
   try {
@@ -67,6 +79,7 @@ async function open(browser, url, viewport) {
   return { page, loadMs: Date.now() - t0 };
 }
 
+/** `q=0`: with the quality left to the kit, it refuses a WebGL that runs without a GPU, as here. */
 async function shots(dir) {
   mkdirSync(dir, { recursive: true });
   await withServer(async (browser, base) => {
@@ -74,8 +87,8 @@ async function shots(dir) {
       ['lineup.png', 'scene=lineup', [0.9]],
       ['hats.png', 'scene=hats', [0.5]],
       ['thumbs.png', 'scene=thumbsheet', [0]],
-      ['arena-skeleton', 'scene=arena&boss=skeleton', [2.0, 3.3, 4.85, 6.4, 8.2]],
-      ['arena-clock', 'scene=arena&boss=clock', [2.0, 3.3, 5.0, 6.4, 8.2]],
+      ['arena-skeleton', 'scene=arena&boss=skeleton&q=0', [2.0, 3.3, 4.85, 6.4, 8.2]],
+      ['arena-clock', 'scene=arena&boss=clock&q=0', [2.0, 3.3, 5.0, 6.4, 8.2]],
     ];
     for (const [name, query, times] of list) {
       const { page, loadMs } = await open(browser, `${base}?capture&${query}`, { width: 1536, height: 864 });
@@ -192,12 +205,42 @@ async function bosses() {
   );
 }
 
+/** Draws sheets of scripts/game-sheets.ts: [file, sheet's name, its options]. */
+async function sheets(dir, list, folders) {
+  mkdirSync(dir, { recursive: true });
+  await withServer(async (browser, base) => {
+    const page = await browser.newPage({ viewport: { width: 1700, height: 1000 }, deviceScaleFactor: 1 });
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.type(), m.text().slice(0, 300));
+    });
+    page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__sheet, null, { timeout: 60000 });
+    for (const [file, name, options] of list) {
+      await page.evaluate(([n, o]) => window.__sheet(n, o), [name, options]);
+      await page.locator('#sheet').screenshot({ path: join(dir, file) });
+      console.log(join(dir, file));
+    }
+  }, 'game-sheets.html', folders);
+}
+
+const WORLDS = ['track', 'snow'];
+const props = (dir) => sheets(dir, WORLDS.flatMap((world) => [[`props-${world}.png`, 'props', { world }], [`style-${world}.png`, 'style', { world }]]));
+const clips = (dir, body = 'knight') => sheets(dir, [[`clips-${body}.png`, 'clips', { body }]]);
+const bodies = (dir, source) => {
+  const folder = resolve(source);
+  return sheets(dir, [170, 84].map((px) => [`bodies-${px}.png`, 'bodies', { folder: `/@fs${folder}`, px }]), [folder]);
+};
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'shots') await shots(rest[0] ?? join(root, '..', 'qa-screens', 'game-kit'));
 else if (cmd === 'perf') await perf(rest.length ? rest.map(Number) : [30, 40]);
 else if (cmd === 'bosses') await bosses();
 else if (cmd === 'thumbs') await thumbs();
+else if (cmd === 'props' && rest.length === 1) await props(rest[0]);
+else if (cmd === 'clips' && rest.length) await clips(...rest);
+else if (cmd === 'bodies' && rest.length === 2) await bodies(rest[0], rest[1]);
 else {
-  console.log('usage: node scripts/game-kit.mjs shots <dir> | perf [players…] | thumbs | bosses');
+  console.log('usage: node scripts/game-kit.mjs shots <dir> | perf [players…] | thumbs | bosses | props <dir> | bodies <dir> <KayKit Adventurers dir> | clips <dir> [body]');
   process.exit(1);
 }
