@@ -69,7 +69,7 @@ export interface Backdrop {
    * The part of the screen the round may use, client px: from the question card's bottom edge (`top`) to the top edge of
    * the controls (`bottom`). Told on layout changes, never per frame.
    */
-  setBand(top: number, bottom: number, left?: number): void;
+  setBand(top: number, bottom: number, left?: number, right?: number): void;
   /** The round's button was pressed for this option. */
   press?(option: number): void;
 }
@@ -114,8 +114,9 @@ export class SpriteView implements Backdrop {
   private readonly ro: ResizeObserver | null;
   /** Where the band between the cards is centred, a share of the canvas's height (setBand). */
   private middle = 0.52;
-  /** And its middle across, a share of the width: a phone on its side has the card on the left. */
+  /** And its middle and its width across, shares of the canvas's width: a phone on its side has cards beside it. */
   private across = 0.5;
+  private wide = 1;
   private readonly hooks = {
     onEvent: (e: Parameters<FlatRound['event']>[0]) => {
       const t = this.room.client.serverNow();
@@ -190,10 +191,13 @@ export class SpriteView implements Backdrop {
     );
   }
 
-  setBand(top: number, bottom: number, left = 0): void {
+  setBand(top: number, bottom: number, left = 0, right = Infinity): void {
     const r = this.canvas.getBoundingClientRect();
     if (r.height <= 0) return;
-    this.across = 0.5 + Math.max(0, left - r.left) / r.width / 2;
+    const x0 = Math.max(0, left - r.left) / r.width;
+    const x1 = Math.min(1, (right - r.left) / r.width);
+    this.across = (x0 + x1) / 2;
+    this.wide = x1 - x0;
     this.middle = Math.min(0.75, Math.max(0.3, ((top + bottom) / 2 - r.top) / r.height));
   }
 
@@ -262,7 +266,7 @@ export class SpriteView implements Backdrop {
       cam.x = v.x;
       cam.y = v.y;
       // the whole of its width in the free part of the screen
-      units = v.w / (2 * (1 - this.across));
+      units = v.w / this.wide;
       cam.ready = false;
     } else if (me) {
       const far = Math.hypot(me.x - cam.x, me.y - 60 - cam.y) > 500;

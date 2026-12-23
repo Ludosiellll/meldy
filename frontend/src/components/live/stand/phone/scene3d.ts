@@ -56,6 +56,9 @@ export interface PhoneSceneOptions {
 const SIGN_SCALE = 0.7;
 /** «Дедлайн» against the projector's: next to the own hero it must not hide it. */
 const BOSS_SCALE = 0.8;
+/** How fast the picture goes over to a new free part of the screen, 1/s. */
+const BAND_RATE = 7;
+const SIDES = ['top', 'bottom', 'left', 'right'] as const;
 /** The own name's height, CSS pixels. */
 const TAG_PX = 29;
 /** The camera keeps leaning to the boss this long after its blow, seconds. */
@@ -108,10 +111,13 @@ export class PhoneScene implements Backdrop {
   private zones: readonly Rect[] = [];
   private readonly governor: PhoneGovernor;
   private level: number;
-  /** The canvas's CSS size and the band the arena may use (StandPlay's setBand). */
-  private readonly screen: Screen = { width: 390, height: 844, top: 200, bottom: 170, left: 0 };
+  /** The canvas's CSS size and the band the arena may use (StandPlay's setBand); where the camera has it by now. */
+  private readonly free: Screen = { width: 390, height: 844, top: 200, bottom: 170, left: 0, right: 0 };
+  private readonly screen: Screen = { ...this.free };
+  /** The next frame has the band at once: the picture comes on, or the screen has another size. */
+  private snap = true;
   private readonly share: Band = { top: 0, bottom: 1, aspect: 390 / 844 };
-  private band: { top: number; bottom: number; left: number } | null = null;
+  private band: { top: number; bottom: number; left: number; right: number } | null = null;
   /** A round's own shot, moved into the free part of the screen. */
   private readonly aside: CameraSpec = {};
   /** How far a body hides what is behind it from the camera of the last frame (veil.ts). */
@@ -229,18 +235,20 @@ export class PhoneScene implements Backdrop {
 
   stop(): void {
     this.view?.stop();
+    this.snap = true;
     this.roomToKit = null;
     this.later.length = 0;
   }
 
   /**
    * The part of the screen the arena may use, client px: below the question card (`top`, its bottom edge) and above the
-   * controls (`bottom`, their top edge), and right of `left`: the card's right edge on a phone on its side. The arena's
-   * whole depth is put in it.
+   * controls (`bottom`, their top edge); on a phone on its side between the card (`left`) and the controls (`right`).
+   * The arena's whole depth is put in it.
    */
-  setBand(top: number, bottom: number, left = 0): void {
-    if (this.band && this.band.top === top && this.band.bottom === bottom && this.band.left === left) return;
-    this.band = { top, bottom, left };
+  setBand(top: number, bottom: number, left = 0, right = Infinity): void {
+    const b = this.band;
+    if (b && b.top === top && b.bottom === bottom && b.left === left && b.right === right) return;
+    this.band = { top, bottom, left, right };
     this.measure();
   }
 
@@ -249,17 +257,31 @@ export class PhoneScene implements Backdrop {
     const c = this.canvas;
     if (!c) return;
     const r = c.getBoundingClientRect();
-    const s = this.screen;
-    s.width = Math.max(1, r.width || c.clientWidth || 390);
-    s.height = Math.max(1, r.height || c.clientHeight || 844);
+    const s = this.free;
+    const width = Math.max(1, r.width || c.clientWidth || 390);
+    const height = Math.max(1, r.height || c.clientHeight || 844);
+    if (width !== s.width || height !== s.height) this.snap = true;
+    s.width = width;
+    s.height = height;
     if (this.band) {
       s.top = Math.max(0, this.band.top - r.top);
       s.bottom = Math.max(0, r.bottom - this.band.bottom);
       s.left = Math.max(0, this.band.left - r.left);
+      s.right = Math.max(0, r.right - this.band.right);
     }
     this.share.top = s.top / s.height;
     this.share.bottom = 1 - s.bottom / s.height;
-    this.share.aspect = (s.width - s.left) / s.height;
+    this.share.aspect = (s.width - s.left - s.right) / s.height;
+  }
+
+  /** The camera goes over to a new band (the result's card is lower than the question's): no jump of the picture. */
+  private glide(dt: number): void {
+    const k = this.snap || this.calm ? 1 : 1 - Math.exp(-dt * BAND_RATE);
+    this.snap = false;
+    const { screen: s, free } = this;
+    s.width = free.width;
+    s.height = free.height;
+    for (const side of SIDES) s[side] += (free[side] - s[side]) * k;
   }
 
   // ── what a round draws with ──
@@ -453,12 +475,13 @@ export class PhoneScene implements Backdrop {
   private shoot(f: RoundFrame): void {
     const { view, cam } = this;
     if (!view || !cam) return;
+    this.glide(f.dt);
     const shot = this.rounds.active?.camera(f, this.share);
     if (shot) {
       this.led = true;
       if (shot.eye && shot.target) this.deep = hides(shot.eye, shot.target);
-      const { left, width } = this.screen;
-      view.setCamera(left > 0 ? Object.assign(this.aside, shot, { shift: { x: (shot.shift?.x ?? 0) + left / width / 2, y: shot.shift?.y ?? 0 } }) : shot);
+      const aside = (this.screen.left - this.screen.right) / this.screen.width / 2;
+      view.setCamera(aside !== 0 ? Object.assign(this.aside, shot, { shift: { x: (shot.shift?.x ?? 0) + aside, y: shot.shift?.y ?? 0 } }) : shot);
       return;
     }
     if (this.led) cam.reset();

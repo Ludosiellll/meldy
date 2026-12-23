@@ -101,7 +101,9 @@ async function phone(over: { welcome?: object; kinds?: StandState['kind'][] } = 
   const heard: string[] = [];
   const hud = { blow: (qi: number) => void heard.push(`blow ${qi}`), plain: (on: boolean) => void heard.push(`plain ${on}`) };
   const scene = await PhoneScene.load({ client, sceneHooks: hooks } as unknown as StandSession, 'clock', { pin: 'auto', mixed: false, hud });
-  expect(scene.mount(document.createElement('canvas'))).toBe(true);
+  const canvas = document.createElement('canvas');
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) as DOMRect;
+  expect(scene.mount(canvas)).toBe(true);
   await scene.build();
   let map = mapFromJson(client.welcome.map);
   return {
@@ -225,9 +227,13 @@ describe('another world’s round', () => {
     // on the line at once, and as the round draws it
     expect(last(p.you(), 'at')).toBe('at 600 2000 40');
     // on a phone on its side the round's own shot stands beside the card
-    p.scene.setBand(10, 380, 195);
+    p.scene.setBand(10, 380, 195, 312);
+    const aside = () => p.cameras[p.cameras.length - 1].shift?.x ?? 0;
     p.frame();
-    expect(p.cameras[p.cameras.length - 1]).toEqual({ ...shot, shift: { x: 0.25, y: 0 } });
+    expect(aside()).toBeGreaterThan(0);
+    expect(aside()).toBeLessThan(0.05);
+    for (let i = 0; i < 120; i++) p.frame();
+    expect(aside()).toBeCloseTo(0.15, 3);
     p.scene.setBand(200, 674);
     p.scene.press(2);
     expect(log.slice(-1)).toEqual(['press 2']);

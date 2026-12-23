@@ -22,9 +22,9 @@ describe('the small map', () => {
     map.resize(156, 86, 2);
     map.setMap(mapFromJson(STAND_ARENA));
     map.setFloor({ options: 3, keep: null });
-    const pose = (id: number): Pose => ({ id, x: 300, y: 300, dir: 0, flags: 0 }) as Pose;
+    const pose: Pose = { x: 300, y: 300, flags: 0 };
     const roster = new Map<number, RosterEntry>();
-    map.draw(new Map([[1, pose(1)], [2, pose(2)]]), pose(2), roster, '#ff00aa');
+    map.draw(new Map([[1, pose], [2, pose]]), { id: 2, ...pose }, roster, '#ff00aa');
     expect(drawn.filter((d) => /^[А-Я]$/.test(d))).toEqual(['А', 'Б', 'В']);
     expect(drawn.indexOf('А')).toBeGreaterThan(drawn.indexOf('#8b93a3'));
     expect(drawn.indexOf('#ff00aa')).toBeGreaterThan(drawn.indexOf('В'));
