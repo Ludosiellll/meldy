@@ -4,6 +4,7 @@
  * text.
  */
 import type { MapJson } from './sim';
+import type { WorldId } from './worlds';
 
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/api/live/move/ws';
@@ -16,6 +17,7 @@ export const KIND_PLAYER = 0;
 export const KIND_NPC = 1;
 export const F_AWAY = 1 << 2;
 export const F_FROZEN = 1 << 3;
+/** A monster caught it, a bar or a ball hit it, or it is (or was just) under the snow: it cannot be hit again yet. */
 export const F_CAUGHT = 1 << 4;
 /** Mode A «Встань на ответ»: the character fell and floats as a ghost. Bits 5–7 belong to the modes. */
 export const F_GHOST = 1 << 5;
@@ -24,6 +26,10 @@ export const F_GHOST = 1 << 5;
  * none from phase 1) — draw it with ice; standing on the right zone thaws it. Only in a mixed room.
  */
 export const F_ICE = 1 << 6;
+/** «Снежки» (docs/live/MODE_SNOW.md): the character throws, 300 ms; the option is in its zone. */
+export const F_THROW = 1 << 7;
+/** A command's buttons 0–2: the option pressed plus one, 0 for none. */
+export const PRESS_MASK = 0b111;
 export const ZONE_SHIFT = 8;
 
 const SNAP_HEAD = 16; // type u8, version u8, count u16, tick u32, t_ms u32, ack u32
@@ -70,6 +76,8 @@ export interface Welcome {
   speed: number;
   r: number;
   npc_r: number;
+  /** The place the map belongs to; absent in a room without a mode and from a room before the places. */
+  world?: WorldId;
   map: MapJson;
   roster: RosterEntry[];
   frozen: boolean;
@@ -102,6 +110,10 @@ export interface RoomStats {
 // ─────────────── Mode A «Встань на ответ» (docs/live/MODE_STAND.md) ───────────────
 
 export type BossKind = 'clock' | 'skeleton';
+/**
+ * What a movement round is: «Встань на ответ», «Убеги от Дедлайна», «Полоса препятствий», «Снежки» (docs/live/MOVE.md §7).
+ */
+export type MoveKind = 'stand' | 'chase' | 'track' | 'snow';
 export type StandPhase = 'lobby' | 'countdown' | 'open' | 'reveal' | 'leaderboard' | 'podium' | 'ended';
 
 /** Zone index = option index; these are only the labels drawn on the floor. Match zones by index, never by id. */
@@ -165,6 +177,8 @@ export interface StandHello {
   floor_ms: number;
   /** A mixed room only (MODE_MIXED.md): N and the qi of every movement round. */
   mixed?: { every: number; rounds: number[] };
+  /** The kinds this game can come to, to load their places early; absent from a room before them. */
+  kinds?: MoveKind[];
 }
 
 export interface StandQuestion {
@@ -266,6 +280,10 @@ export interface StandState {
    * (the room's NPC entities, kind 1) until 2 s before zero. False outside a question.
    */
   chase?: boolean;
+  /** This round's kind (`roundKind` reads it; absent in the lobby, between a battle's movement rounds, and from an older room). */
+  kind?: MoveKind;
+  /** «Полоса препятствий»: the round's balls come from it (course.ts `ballPlan`). */
+  seed?: number;
   /** Catches in this round so far (a chase round). */
   caught?: number;
 }
@@ -312,6 +330,8 @@ export type StandMessage = StandHello | StandState | StandMe;
 
 const STAND_PHASES: ReadonlySet<string> = new Set(['lobby', 'countdown', 'open', 'reveal', 'leaderboard', 'podium', 'ended']);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const MOVE_KINDS: ReadonlySet<unknown> = new Set(['stand', 'chase', 'track', 'snow']);
+const isKind = (v: unknown): v is MoveKind => MOVE_KINDS.has(v);
 const isNumOrNull = (v: unknown): boolean => v === null || isNum(v);
 
 /** A stand message with the fields a screen relies on, or null (an unknown or broken one is ignored). */
@@ -324,6 +344,7 @@ export function parseStand(obj: unknown): StandMessage | null {
       const x = m.mixed as { every?: unknown; rounds?: unknown } | null;
       if (!x || typeof x !== 'object' || !isNum(x.every) || !Array.isArray(x.rounds) || !x.rounds.every(isNum)) return null;
     }
+    if (m.kinds !== undefined && (!Array.isArray(m.kinds) || !m.kinds.every(isKind))) return null;
     return isNum(m.q_count) && isNum(m.time_s) && (m.boss === 'clock' || m.boss === 'skeleton') && Array.isArray(m.stage)
       ? (m as unknown as StandHello)
       : null;
@@ -334,6 +355,7 @@ export function parseStand(obj: unknown): StandMessage | null {
     if (m.floor !== 'up' && m.floor !== 'down') return null;
     if (m.round !== undefined && m.round !== null && m.round !== 'stand' && m.round !== 'tap') return null;
     if ((m.chase !== undefined && typeof m.chase !== 'boolean') || (m.caught !== undefined && !isNum(m.caught))) return null;
+    if ((m.kind !== undefined && !isKind(m.kind)) || (m.kind === 'track' && !isNum(m.seed))) return null;
     if (m.q !== null && (typeof m.q !== 'object' || !Array.isArray((m.q as StandQuestion).options))) return null;
     if (m.res !== null) {
       const r = m.res as Partial<StandResult> | undefined;
@@ -361,6 +383,9 @@ export const isGhost = (flags: number): boolean => (flags & F_GHOST) !== 0;
 /** A mixed room: the character is frozen in the battle (draw the ice). */
 export const isIced = (flags: number): boolean => (flags & F_ICE) !== 0;
 
+/** The kind of the round in this state; a room from before the kinds says only whether «Дедлайн» hunts. */
+export const roundKind = (state: StandState): MoveKind => state.kind ?? (state.chase ? 'chase' : 'stand');
+
 /**
  * Whether the arena is on screen: a stand room always (its lobby is a run-around too); a mixed room only during a
  * movement round's countdown, open and reveal — between them it sends no snapshots, only this state and pongs.
@@ -383,12 +408,29 @@ export function standPoints(elapsedMs: number, timeS: number, streakAfter: numbe
   return 10 * Math.floor((base * mult) / 10 + 0.5);
 }
 
+/** «Снежки»: the boss throws. Room ms of the throw and of the landing, and the middles of the rings (radius LOB_R). */
+export interface LobEvent {
+  t: 'ev';
+  k: 'lob';
+  at: number;
+  land: number;
+  s: Array<[number, number]>;
+}
+
+/** A volley with everything a screen draws it from, or null. */
+export function parseLob(obj: unknown): LobEvent | null {
+  const m = obj as Partial<LobEvent> | null;
+  if (!m || m.t !== 'ev' || m.k !== 'lob' || !isNum(m.at) || !isNum(m.land) || !Array.isArray(m.s)) return null;
+  return m.s.every((p) => Array.isArray(p) && isNum(p[0]) && isNum(p[1])) ? (m as LobEvent) : null;
+}
+
 export type ServerEvent =
   | { t: 'add'; e: RosterEntry }
   | { t: 'del'; id: number }
-  | { t: 'map'; map: MapJson }
+  | { t: 'map'; world?: WorldId; map: MapJson }
   | { t: 'freeze'; on: boolean }
-  | { t: 'ev'; k: string; id: number; by?: number }
+  | { t: 'ev'; k: 'caught'; id: number; by?: number }
+  | LobEvent
   | { t: 'say'; data: unknown }
   | { t: 'pong'; c: number | null; tick: number; ms: number }
   | { t: 'zones'; tick: number; z: Record<string, number[]> }

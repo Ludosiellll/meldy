@@ -11,6 +11,7 @@
  *   nothing for `staleMs` is dropped and opened again.
  * - A mode's messages: mode A «Встань на ответ» (docs/live/MODE_STAND.md) keeps its latest `hello`, `state` and `me` in
  *   `stand` and calls `onStand`; at the question's zero it lets the stick go by itself until the next state.
+ * - The place the round is played in is `world`; its map comes with the room's «map» event just before the state.
  */
 import { SnapshotBuffer, ServerClock, type Pose } from './interp';
 import { CommandClock, Predictor } from './predict';
@@ -20,7 +21,9 @@ import {
   encodeInput,
   F_FROZEN,
   MAX_CMDS_PER_MSG,
+  parseLob,
   parseStand,
+  PRESS_MASK,
   PROTOCOL_VERSION,
   retryable,
   WS_PATH,
@@ -35,6 +38,7 @@ import {
   type Welcome,
 } from './protocol';
 import { mapFromJson, toAxes, type GameMap } from './sim';
+import { worlds, type WorldId } from './worlds';
 
 export type MoveStatus = 'connecting' | 'open' | 'waiting' | 'closed';
 
@@ -51,6 +55,8 @@ export interface MoveClientOptions {
   delayMs?: number;
   pingMs?: number;
   staleMs?: number;
+  /** The places this page can draw (worlds.ts); by default the page's own word. */
+  worlds?: number;
   onWelcome?: (w: Welcome) => void;
   onEvent?: (e: ServerEvent) => void;
   /** Mode A «Встань на ответ»: each hello, state and me (also kept in `client.stand`). */
@@ -88,6 +94,8 @@ export class MoveClient {
   status: MoveStatus = 'connecting';
   welcome: Welcome | null = null;
   map: GameMap | null = null;
+  /** The place the map belongs to; null in a room that does not say. */
+  world: WorldId | null = null;
   roster = new Map<number, RosterEntry>();
   rttMs: number | null = null;
   frozen = false;
@@ -104,6 +112,8 @@ export class MoveClient {
   private seq = 0;
   private axes: [number, number] = [0, 0];
   private buttons = 0;
+  /** The option pressed, until one command has carried it (0: none). */
+  private pressed = 0;
   private lastIdle = true;
   /** Commands made and not yet sent (they go in frames at `sendHz`). */
   private outbox: Command[] = [];
@@ -147,6 +157,14 @@ export class MoveClient {
 
   setButtons(buttons: number): void {
     this.buttons = buttons & 0xff;
+  }
+
+  /**
+   * A tap: the next command carries these buttons (the option plus one), and only that one, however short the tap was.
+   * At the question's zero a tap that no command has carried yet is dropped.
+   */
+  press(mask: number): void {
+    this.pressed = mask & PRESS_MASK;
   }
 
   /** A host command (ignored for a player by the server). */
@@ -217,7 +235,17 @@ export class MoveClient {
     this.setStatus(this.attempt ? 'waiting' : 'connecting');
     ws.onopen = () => {
       if (this.ws !== ws) return;
-      ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, game: this.o.game, token: this.o.token, role: this.o.role }));
+      const places = this.o.worlds ?? worlds();
+      ws.send(
+        JSON.stringify({
+          t: 'hello',
+          v: PROTOCOL_VERSION,
+          game: this.o.game,
+          token: this.o.token,
+          role: this.o.role,
+          ...(places > 0 ? { worlds: places } : {}),
+        }),
+      );
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (this.ws !== ws) return;
@@ -271,9 +299,15 @@ export class MoveClient {
       case 'del':
         this.roster.delete(msg.id as number);
         break;
-      case 'map':
-        this.map = mapFromJson((msg as unknown as { map: Welcome['map'] }).map);
+      case 'map': {
+        const m = msg as unknown as Pick<Welcome, 'map' | 'world'>;
+        this.map = mapFromJson(m.map);
+        this.world = m.world ?? null;
         this.predictor?.setMap(this.map);
+        break;
+      }
+      case 'ev':
+        if (msg.k === 'lob' && !parseLob(msg)) return;
         break;
       case 'freeze':
         this.frozen = Boolean(msg.on);
@@ -298,12 +332,14 @@ export class MoveClient {
     this.welcome = w;
     this.attempt = 0;
     this.map = mapFromJson(w.map);
+    this.world = w.world ?? null;
     this.frozen = w.frozen;
     this.roster = new Map(w.roster.map((e) => [e[0], e]));
     this.buffer.clear();
     this.clock.reset();
     this.seq = 0;
     this.lastIdle = true;
+    this.pressed = 0;
     this.outbox = [];
     this.stepping = false;
     const rules = { tickHz: w.hz, speed: w.speed, r: w.r };
@@ -360,6 +396,10 @@ export class MoveClient {
       return;
     }
     this.pump(now);
+    this.flush(ws);
+  }
+
+  private flush(ws: WebSocket): void {
     if (this.outbox.length === 0) return;
     const cmds = this.outbox;
     this.outbox = [];
@@ -379,18 +419,26 @@ export class MoveClient {
     const n = this.cmdClock.due(now);
     if (n <= 0) return;
     this.stepping = false;
-    const [jx, jy] = this.holding(now) ? [0, 0] : this.axes;
-    const idle = jx === 0 && jy === 0 && this.buttons === 0;
+    const zero = this.holding(now);
+    if (zero) this.pressed = 0;
+    const press = this.pressed;
+    const [jx, jy] = zero ? [0, 0] : this.axes;
+    const idle = jx === 0 && jy === 0 && this.buttons === 0 && press === 0;
     if (idle && this.lastIdle) return;
     const count = idle ? 1 : n; // one still command tells the server the stick and buttons were let go
     this.lastIdle = idle;
     const frozen = this.frozen || (this.myFlags & F_FROZEN) !== 0;
     for (let i = 0; i < count; i++) {
-      const cmd = { seq: ++this.seq, jx, jy, buttons: this.buttons };
+      const cmd = { seq: ++this.seq, jx, jy, buttons: i === 0 && press ? (this.buttons & ~PRESS_MASK) | press : this.buttons };
       this.predictor.apply(cmd, frozen);
       this.outbox.push(cmd);
     }
     this.stepping = true;
+    if (press) {
+      // a throw is counted from the moment it reaches the room: it does not wait for the next send
+      this.pressed = 0;
+      this.flush(ws);
+    }
   }
 
   private ping(): void {
