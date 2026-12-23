@@ -259,7 +259,8 @@
   position: sticky;
   top: 60px;
   z-index: 19;
-  padding: 12px max(var(--sf-g), calc((100% - 720px) / 2)) 6px;
+  /* The question's own column. The page's gutter (--sf-g) is not set here, outside .sf-page. */
+  padding: 12px max(32px, calc((100% - 720px) / 2)) 6px;
   background: linear-gradient(var(--m-yellow-soft), var(--m-yellow-soft)) var(--sf-canvas);
   box-shadow: 0 1px 0 var(--sf-line);
   color: var(--m-yellow-ink);
@@ -269,7 +270,7 @@
 .qt-refused > p + p { margin-top: 6px; }
 .qt-refused-acts { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .qt-refused .sf-link { min-height: 44px; color: inherit; font-size: 16px; }
-@media (max-width: 639px) { .qt-refused { top: 56px; } }
+@media (max-width: 639px) { .qt-refused { top: 56px; padding-inline: 16px; } }
 @media (orientation: landscape) and (max-height: 500px) { .qt-refused { top: 44px; } }
 .qt-under { justify-content: space-between; }
 .qt-forward { margin: 0; font-size: 15px; line-height: 1.45; color: var(--sf-muted); }
