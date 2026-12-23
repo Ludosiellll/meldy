@@ -32,7 +32,7 @@ import { DEFAULT_TOPS, FollowCam, type Screen } from './camera';
 import { LIGHT_LEVEL, PHONE_LEVELS, PHONE_PIXEL_RATIO, PhoneGovernor } from './quality';
 import { PHONE_DELAY_MS, type StandSession } from './session';
 import type { Backdrop, FrameInput } from './sprites';
-import { veil, veilStep } from './veil';
+import { hides, veil, veilStep } from './veil';
 
 /** How the phone pins its view (StandGame: localStorage `meldy.live.view`): auto, the best level, the light level. */
 export type PhonePin = 'auto' | '3d' | 'light';
@@ -114,6 +114,8 @@ export class PhoneScene implements Backdrop {
   private band: { top: number; bottom: number; left: number } | null = null;
   /** A round's own shot, moved into the free part of the screen. */
   private readonly aside: CameraSpec = {};
+  /** How far a body hides what is behind it from the camera of the last frame (veil.ts). */
+  private deep = 0;
   private canvas: HTMLCanvasElement | null = null;
   /** Why the last mount failed (for the arena's trace). */
   mountError: string | null = null;
@@ -405,7 +407,7 @@ export class PhoneScene implements Backdrop {
     const { out, pace } = d;
     const x = out.x + this.sep.dx(a.id);
     const y = out.y + this.sep.dy(a.id);
-    d.solid = veilStep(d.solid, own && !out.ghost ? veil(x - own.x, y - own.y) : 1, dt);
+    d.solid = veilStep(d.solid, own && !out.ghost ? veil(x - own.x, y - own.y, this.deep) : 1, dt);
     if (!out.ghost) out.alpha *= d.solid;
     p.setGhost(out.ghost);
     p.setAway((a.flags & F_AWAY) !== 0);
@@ -454,6 +456,7 @@ export class PhoneScene implements Backdrop {
     const shot = this.rounds.active?.camera(f, this.share);
     if (shot) {
       this.led = true;
+      if (shot.eye && shot.target) this.deep = hides(shot.eye, shot.target);
       const { left, width } = this.screen;
       view.setCamera(left > 0 ? Object.assign(this.aside, shot, { shift: { x: (shot.shift?.x ?? 0) + left / width / 2, y: shot.shift?.y ?? 0 } }) : shot);
       return;
@@ -462,7 +465,9 @@ export class PhoneScene implements Backdrop {
     this.led = false;
     const you = this.room.client.welcome?.you;
     const me = you === undefined ? undefined : this.crowd.get(you);
-    view.setCamera(cam.update(f.dt, me?.placed ? me : null, this.screen, !this.calm && this.leans(f)));
+    const own = cam.update(f.dt, me?.placed ? me : null, this.screen, !this.calm && this.leans(f));
+    this.deep = hides(own.eye, own.target);
+    view.setCamera(own);
   }
 
   /** The last seconds and the blow: the camera looks towards the boss. */

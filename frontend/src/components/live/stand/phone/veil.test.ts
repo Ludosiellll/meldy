@@ -1,18 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { veil, veilStep } from './veil';
+import { hides, veil, veilStep } from './veil';
+
+/** The arena's camera, 52° down; the course's, 30°. */
+const ARENA = hides({ x: 0, y: 1016, z: 1300 }, { x: 0, y: 0, z: 0 });
+const COURSE = hides({ x: 0, y: 866, z: 500 }, { x: 0, y: 0, z: 0 });
 
 describe('veil', () => {
   it('thins out only whoever stands in front of the own hero, close by', () => {
-    expect(veil(0, 40)).toBeCloseTo(0.2);
-    expect(veil(20, 25)).toBeCloseTo(0.2);
-    for (const [dx, dy] of [[0, -20], [0, 0], [60, 30], [-60, 30], [0, 120]]) expect(veil(dx, dy)).toBe(1);
+    expect(veil(0, 40, ARENA)).toBeCloseTo(0.2);
+    expect(veil(20, 25, ARENA)).toBeCloseTo(0.2);
+    for (const [dx, dy] of [[0, -20], [0, 0], [60, 30], [-60, 30], [0, 120]]) expect(veil(dx, dy, ARENA)).toBe(1);
+  });
+
+  it('reaches further where the camera looks lower', () => {
+    expect(veil(0, 110, ARENA)).toBe(1);
+    expect(veil(0, 110, COURSE)).toBeCloseTo(0.2);
+    expect(veil(0, 190, COURSE)).toBe(1);
   });
 
   it('has no jump anywhere a character can walk', () => {
     for (let dy = -10; dy < 110; dy += 1) {
       for (let dx = -60; dx < 60; dx += 1) {
-        expect(Math.abs(veil(dx, dy) - veil(dx + 1, dy))).toBeLessThan(0.12);
-        expect(Math.abs(veil(dx, dy) - veil(dx, dy + 1))).toBeLessThan(0.12);
+        expect(Math.abs(veil(dx, dy, ARENA) - veil(dx + 1, dy, ARENA))).toBeLessThan(0.12);
+        expect(Math.abs(veil(dx, dy, ARENA) - veil(dx, dy + 1, ARENA))).toBeLessThan(0.12);
       }
     }
   });
