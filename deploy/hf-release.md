@@ -4,6 +4,52 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-23 — Release 61.6: two new mini-games, and the run to the answer is redrawn (from the commit of this entry)
+
+- **Why**: the owner: «я еще хочу чтобы ты улучшил режимы игры (тот где бег к нужному ответу, оптимизировал, сделал лучше
+  анимации), а также добавил бы ещё пару режимов интересных разных с идеальными анимациями и модельками.»
+- **What**:
+  - «Полоса препятствий»: the class runs from a start line to the gates with the answers, past turning bars and the
+    balls the boss throws. At zero the wrong gates shut and throw their pupils back onto the track.
+  - «Снежки»: a train with the answers goes to and fro, pupils throw a snowball into a wagon. The boss answers with snow:
+    whoever is hit is under it for a moment and has to throw again. When half the class is right, the train turns him
+    into a snowman.
+  - A full game («Все вопросы») plays the four mini-games in turn, a battle takes them for its movement rounds. The
+    teacher cannot choose one of them yet: that needs a migration and comes in the next release.
+  - «Встань на ответ» and «Убеги от Дедлайна» are played by the same rules and move better: the floor cracks and falls
+    away in pieces, the fallen tumble and come back as ghosts, pupils lean, stop and land like characters. Those who
+    stood right are spread over their zone, so that their faces and names are seen.
+  - On the projector: the answers are set larger and go into two rows only when one is too narrow; after the result the
+    wrong ones are dim; the question stays on the board; the corner names the game being played.
+  - On the phone: the obstacle track and the snowballs are in 3D as well, with signs at the edge for the answers outside
+    the picture. The arena is on before the other places are built. A phone without 3D has a flat picture of each game.
+  - A model or a script that did not come is asked for again; until it is here the game goes on, on the board alone.
+  - In the room: a throw made before zero counts when it arrives up to 250 ms after it, as a step does; with more than 20
+    pupils the start rows of the track change places from question to question.
+  - A page opened before the release goes on with the two old games: the room sends a class to the new places only when
+    the projector and the phones say they can draw them.
+- **Known limits**:
+  - Frame rates are not known on a real graphics card or a real phone: every picture and every run here was drawn by the
+    processor.
+  - The train, the snowman and the snowballs are from KayKit «Holiday Bits» (CC0 on the author's page). Our copy came from
+    a third party and was not compared with the author's own archive.
+  - In «Убеги от Дедлайна» the boss in a far corner hides the sign over that zone for about two seconds.
+  - A projector tab that plays several games in a row without a reload keeps about 1 MB more for each of them.
+- **Checks**: on the released code the full Vitest run (8074: 8071 passed, 3 skipped), the type check, the production build and
+  the size check of the Space's files. On the games' own branch: type check clean; production build done (298 files, 5,792 KiB in the offline cache); 915 frontend tests of the live
+  game and the Games page passed, 3 skipped; 263 backend tests of the live game and 2 of the binary files passed.
+  Played with a real local room and a copy of the database, the clock slowed because the processor draws the pictures:
+  - 39 bots and a phone page with touch, «Полоса препятствий», «Снежки», «Убеги от Дедлайна» to the podium: at most
+    209,582 triangles and 47 draw calls (budget 210,000 and 100), no page errors. Before the park of the track was
+    thinned it was 214,871. «Встань на ответ» was not played with 40 in this run.
+  - A battle with 12 bots and a phone, six questions, the obstacle track on the third and the snowballs on the sixth:
+    to the podium, the answers of the phone counted, no page errors.
+  - A full game of all four with 14 bots and a phone; a socket cut in the middle of a question in the track and in the
+    snowballs: the phone was back in 3.1 and 3.4 s with the same character and its answers counted. These three runs were
+    made on an earlier commit of the same day; after it came small changes of the picture and the thinner park.
+  - Not checked: a real graphics card, real phones, a real class, the live database, the author's archive of «Holiday
+    Bits».
+
 ## 2026-12-23 — Release 61.5: the test constructor stops losing work (from the commit of this entry)
 
 - **Why**: the owner, 23.12: «может и конструктор стоит как-то переделать по-удобнее и понятнее?». Before the new
