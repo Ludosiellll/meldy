@@ -94,6 +94,10 @@ Nobody is buried in the last 3.5 s. A tick with 60 throwers: p50 0.10 ms, p99 0.
 
 A press is drawn at once on the phone that made it (`RoundScene.press`). Without 3D: `flat.ts`, the yard from above.
 
+Weight on the projector with 40 players (1600 × 900, outlines on, 23.12): 199,700 triangles in the round, 205,710 at most
+with 24 right, 207,558 with nobody right and all 40 under the snow; 45 draw calls, 58 as the ghosts come out. The budget
+is 210,000 and 100.
+
 ## 7. Tests
 
 `backend/tests/test_live_snow.py` (presses at zero, two in one tick, the cooldown, the burial and the time that comes

@@ -427,7 +427,9 @@ light; the round's own `setCamera` comes after it. `createWorld` asked twice giv
 uploads its geometry, the last one's `dispose` frees it, and the picture goes with the last prop of its set. `tint`
 colours only the part of the model that lies on the atlas's white cell. `shadow` is the radius in metres of a soft
 shadow on the floor; the kit has room for 80 of them besides the characters' and the bosses'. `set` keeps a spot until
-it is set again; nothing shows before `commit`.
+it is set again; nothing shows before `commit`. An empty spot (`null`) below the count costs its triangles all the same:
+props that come and go (snowballs, heaps) go through `worlds/loose.ts`, which draws only those that are there. What a
+round is played with has an outline, the place round it has none.
 
 **Bursts** (`internal/fx.ts`): dust and snow are small opaque clouds, chips and paper thin boxes that tumble. A piece's
 flight is worked out in the shader from the moment it was born, so a burst writes its floats once and then costs
@@ -447,4 +449,5 @@ behind.
 
 **A new world**: a class that extends `Place` (`internal/place.ts`: one group, its outlines, everything to free) and
 implements `World`, one line in `createWorld`. Merge what stands still (`merged`, `painted`), give what moves a
-`PropBatch`, and add nothing that casts light.
+`PropBatch`, and add nothing that casts light. No triangle of the ground longer than 100 m: one from the horizon to
+behind the camera was drawn without its fog at some cameras (`yardGround.test.ts`).
