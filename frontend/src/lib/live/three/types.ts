@@ -329,7 +329,7 @@ export interface Motion {
   /**
    * The body's own turns and shape, until the next call (what is left out goes back to 0, `alpha` to 1). Radians about
    * the hips: `lean` forwards, `roll` to its right, `spin` about its long axis. `squash`: that share lower and half of it
-   * wider. `alpha`: how solid a ghost is; anyone at 0 is not drawn at all.
+   * wider. `alpha`: how solid it is, a ghost by blending, a body as if through a fine mesh; at 0 it is not drawn at all.
    */
   setBody(b: { spin?: number; lean?: number; roll?: number; squash?: number; alpha?: number }): void;
   /**
