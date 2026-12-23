@@ -96,6 +96,19 @@ describe('a volley of the boss', () => {
     expect(w.cues).toEqual(['lob', 'land']);
   });
 
+  it('one that landed while the picture stood still is not thrown afterwards', async () => {
+    // the kit's clock stops with the frames, the room's goes on: 9 s in a hidden tab
+    let behind = 0;
+    const w = await yard({ kitAt: (ms) => ms / 1000 - behind });
+    w.run(11.9, 12);
+    w.scene.event({ ...lob, s: [...lob.s] });
+    w.run(12, 12.1);
+    behind = 9;
+    w.run(12.1, 12.2);
+    expect(w.told.get('ring 1')![3]).toBe(-1);
+    expect(w.bursts).toHaveLength(0);
+  });
+
   it('the snow holds a pupil as long as the room does, and it throws again', async () => {
     const w = await yard();
     w.stand(1, 900, 700, 1);

@@ -23,6 +23,8 @@ const PACK_S = 0.75;
 const PACK_EACH_S = 0.22;
 /** The snow of a ball lies this long where it burst. */
 const MELT_S = 0.9;
+/** The two clocks never differ by so much while the picture runs. */
+const AWAY_S = 0.3;
 /** Where they lie, from the middle of the mound: three below, two over them, one on top. */
 const PILE = [[196, 26], [146, 26], [171, 68], [246, 26], [221, 68], [196, 110]] as const;
 
@@ -74,10 +76,23 @@ export class Volley {
   frame(at: number): void {
     const world = this.world();
     if (!world) return;
+    if (this.lob) this.keepTime(this.lob);
     if (this.lob && at >= this.land) this.crash(at - this.land < 0.4);
     if (this.lob) this.fly(world, at);
     else this.lie(world, at);
     if (this.left.length > 0) this.melt(world, at - this.leftAt);
+  }
+
+  /** A tab that was away has a clock of its own left behind: the balls go by the room's. */
+  private keepTime(lob: LobEvent): void {
+    const gone = this.ctx.kitAt(lob.land) - this.land;
+    if (Math.abs(gone) < AWAY_S) return;
+    this.from += gone;
+    this.land += gone;
+    for (const b of this.balls) {
+      b.start += gone;
+      b.land += gone;
+    }
   }
 
   private fly(world: SnowWorld, at: number): void {

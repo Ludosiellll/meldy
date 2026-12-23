@@ -12,6 +12,7 @@ import type { Air, Spot } from './air';
 import type { BossAct } from './bossAct';
 import { mix, settle, share } from './ease';
 import type { Heaps } from './heaps';
+import { joy } from './joy';
 import {
   BURST_S, CHEER_FROM_S, CHEER_UNTIL_S, FILM_S, REST_S, SHOTS, SHOTS_S, SHOT_FLIGHT_S, SPILL_FLIGHT_S, SPILL_S, SPILL_WAVE_S, STIR_S, TAUNT_S, VERDICT_S,
 } from './times';
@@ -26,6 +27,8 @@ const PILE = [{ x: -78, y: 34, k: 1.1 }, { x: 74, y: 40, k: 1.2 }, { x: 4, y: 74
 const CHEST_Z = MOUND.z + 170;
 /** The snowman against its model: as big as the boss it stands for. */
 const MAN = 1.12;
+/** Pieces of paper over the fastest. */
+const PAPER = 12;
 
 type Move = readonly [s: number, play: () => void];
 
@@ -44,6 +47,8 @@ export class Finale {
   /** The boss as a snowman: this result's, or a battle's end. */
   private snowman = false;
   private stays = false;
+  /** The fastest one's paper has flown. */
+  private paper = false;
   private readonly verdict: Verdict = { s: 0, right: [], fired: 0 };
 
   constructor(
@@ -91,7 +96,7 @@ export class Finale {
     this.moves = [];
     this.won.clear();
     this.shots = this.fired = this.hits = 0;
-    this.snowman = this.stays = false;
+    this.snowman = this.stays = this.paper = false;
     const world = this.parts.world();
     world?.snowman(0);
     PILE.forEach((_, i) => world?.heap(this.parts.pile + i, 0, 0, 0));
@@ -253,10 +258,14 @@ export class Finale {
   /** The right ones hop for joy, their faces to the viewer; until then the class looks at the boss. */
   draw(a: ActorView, at: number, out: ActorDraw): boolean {
     if (!this.won.has(a.id) || out.pose !== 'idle') return false;
-    const s = at - this.blow - cheerDelay(a.id);
-    if (s < CHEER_FROM_S || s >= CHEER_UNTIL_S) return false;
-    out.pose = 'cheer';
-    out.facing = (a.seed - 0.5) * 0.5;
+    const late = cheerDelay(a.id);
+    const s = at - this.blow - CHEER_FROM_S - late;
+    const fastest = a.id === this.res?.fastest?.id;
+    if (!joy({ seed: a.seed, fastest }, s, CHEER_UNTIL_S - CHEER_FROM_S - late, this.ctx.calm, out)) return false;
+    if (fastest && !this.paper) {
+      this.paper = true;
+      this.ctx.kit.burst('paper', { x: a.x, y: a.y, z: 115 }, PAPER, { up: 270, speed: 100 });
+    }
     return true;
   }
 }
