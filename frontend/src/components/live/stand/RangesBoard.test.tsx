@@ -2,7 +2,7 @@
  * A number played as ranges on the arena (20261102090200_live_ranges.sql): the round's board says «Встаньте на
  * промежуток с ответом» over the four ranges and, at the reveal, the right range with the true value under it (the
  * room's `num`, else the database's result); the flat projector says the value under its tiles; the phone's review
- * says «Вы стояли на … · верный ответ …»; the room's messages with `num` and `ranges` parse.
+ * says «Ваш ответ … · верный ответ …»; the room's messages with `num` and `ranges` parse.
  */
 import { createRef } from 'react';
 import { cleanup, render } from '@testing-library/react';
@@ -94,7 +94,7 @@ describe('the room\'s messages of a range round', () => {
 });
 
 describe('the phone\'s review of a range round', () => {
-  it('«Вы стояли на … · верный ответ …», the right range when missed; none stood', () => {
+  it('«Ваш ответ … · верный ответ …», the right range when missed; no answer', () => {
     const items = [
       { qi: 0, text: 'Скорость звука?', options: RANGES, key: 1, choice: 2, correct: false, kind: 'number' as const, ranges: true, stand: true, forms: ['343'], tolerance: 10, unit: 'м/с', typed: null },
       { qi: 1, text: 'Байт?', options: RANGES, key: 3, choice: 3, correct: true, kind: 'number' as const, ranges: true, stand: true, forms: ['1024'], tolerance: null, unit: null, typed: null },
@@ -102,11 +102,11 @@ describe('the phone\'s review of a range round', () => {
     ];
     const view = render(<ReviewScreen ctl={{} as PlayerController} review={{ items }} error={null} standalone back="final" />);
     const li = view.container.querySelectorAll('.lp-rv-item');
-    expect([...li].map((x) => x.querySelector('.lp-rv-badge')?.textContent)).toEqual(['Неверно', 'Верно', 'Не встали на ответ']);
-    expect(li[0].textContent).toContain(`Вы стояли на 400–500 · верный ответ 343${NB}±${NB}10${NB}м/с`);
+    expect([...li].map((x) => x.querySelector('.lp-rv-badge')?.textContent)).toEqual(['Неверно', 'Верно', 'Без ответа']);
+    expect(li[0].textContent).toContain(`Ваш ответ 400–500 · верный ответ 343${NB}±${NB}10${NB}м/с`);
     expect(li[0].textContent).toContain('Верный промежуток: 300–400');
-    expect(li[1].textContent).toContain(`Вы стояли на больше${NB}500 · верный ответ 1024`);
+    expect(li[1].textContent).toContain(`Ваш ответ больше${NB}500 · верный ответ 1024`);
     expect(li[1].textContent).not.toContain('Верный промежуток');
-    expect(li[2].textContent).toContain('Вы не встали ни на один промежуток · верный ответ 8');
+    expect(li[2].textContent).toContain('Без ответа · верный ответ 8');
   });
 });

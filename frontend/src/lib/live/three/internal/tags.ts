@@ -129,6 +129,8 @@ export class Tags {
   private n = 0;
   private dirty = false;
   scale = 1;
+  /** A tag's height in CSS pixels whatever the screen's; null: it grows with the screen. */
+  tall: number | null = null;
   /** False hides every tag (thumbnails). */
   enabled = true;
   /** Leave out tags that would overlap others (default). False draws every tag, nearer on top. */
@@ -237,11 +239,15 @@ export class Tags {
   }
 
   setViewport(width: number, height: number): void {
-    // a tag is TAG_PX tall on a 1080-high screen and scales with the screen
-    const k = (height / 1080) * this.scale * (TAG_PX / CELL_H);
-    this.uniforms.tagPx.value.set((2 / width) * k, (2 / height) * k);
     this.vw = width;
     this.vh = height;
+    const k = this.pxPerCell();
+    this.uniforms.tagPx.value.set((2 / width) * k, (2 / height) * k);
+  }
+
+  /** CSS pixels per pixel of a cell: a tag is TAG_PX tall on a 1080-high screen and grows with it, or `tall`. */
+  private pxPerCell(): number {
+    return (this.tall ?? (this.vh / 1080) * this.scale * TAG_PX) / CELL_H;
   }
 
   begin(): void {
@@ -313,7 +319,7 @@ export class Tags {
   private leaveOut(camera: THREE.Camera): void {
     const n = this.n;
     const e = this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
-    const kpx = (this.vh / 1080) * this.scale * (TAG_PX / CELL_H);
+    const kpx = this.pxPerCell();
     const h = (CELL_H - 14) * kpx;
     const lift = 7 * kpx;
     const b = this.boxes;

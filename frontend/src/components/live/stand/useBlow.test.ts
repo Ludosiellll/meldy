@@ -76,3 +76,11 @@ it('the next question waits for its own blow', () => {
   s.wait(TELL_AT_LATEST_MS);
   expect(s.told()).toBe(true);
 });
+
+it('a phone may wait longer: for the player’s own tile', () => {
+  const { result } = renderHook(() => useBlow(revealed(), true, () => 20_200, 2000));
+  act(() => void vi.advanceTimersByTime(1999));
+  expect(result.current.told).toBe(false);
+  act(() => void vi.advanceTimersByTime(1));
+  expect(result.current.told).toBe(true);
+});

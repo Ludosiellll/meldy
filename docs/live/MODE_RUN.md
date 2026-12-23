@@ -49,8 +49,9 @@ with 4 pupils, 6.0 with 24, 12.9 with 60; nobody more than twice; 95–99 % in t
   the hunter next to the caught character; while the room rests the hunter for its second it rings over its catch,
   and runs on when it moves again. (Before, the boss was put into «roar» at its first catch and kept it to the end of
   the chase: it slid with its arms up.)
-- Phone: the 3D view draws the boss the same way (scene3d.ts `hunt`), the small map a red dot; the question card
-  carries «Дедлайн гонится!»; a catch vibrates and the line says «Дедлайн поймал вас. Бегите обратно».
+- Phone: the 3D view plays the same round (`rounds/run`) with the hunters a fifth smaller, so that they do not hide the
+  own hero; the flat view and the small map draw them too; the question card carries «Дедлайн гонится»; the own catch
+  vibrates (40 ms) and the status line says «Дедлайн поймал вас. Бегите обратно».
 
 ## 4. Tests
 

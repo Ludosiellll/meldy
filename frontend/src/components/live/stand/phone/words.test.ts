@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ZONE_COLOURS as ARENA_COLOURS } from '../../../../lib/live/three/internal/arena';
 import { STAND_LETTERS, type StandLast, type StandMe, type StandState } from '../../../../lib/live/move/protocol';
+import { WORDS } from '../rounds/words';
 import { mapHeight, VIEW, MAX_STRETCH } from './map';
-import { LETTERS, lastFor, outcomeOf, placeLine, playersLine, points, secondsLeft, streakLine, zoneLine, ZONE_COLOURS } from './words';
+import { LETTERS, lastFor, outcomeOf, placeLine, playersLine, points, secondsLeft, streakLine, ZONE_COLOURS } from './words';
 
 const last = (over: Partial<StandLast> = {}): StandLast => ({ qi: 2, choice: 1, ok: true, pts: 620, ms: 4210, fell: false, revived: false, late: false, ...over });
 
@@ -12,20 +13,16 @@ describe('the phone of «Встань на ответ» says it in plain words (
     expect([...ZONE_COLOURS]).toEqual([...ARENA_COLOURS]);
   });
 
-  it('tells where the own character stands', () => {
-    expect(zoneLine(1, 4)).toBe('Вы на Б');
-    expect(zoneLine(-1, 4)).toBe('Бегите к ответу');
-    expect(zoneLine(3, 3)).toBe('Здесь нет ответа');
-  });
-
   it('gives the result of a question from the room’s numbers', () => {
-    expect(outcomeOf(last(), 1)).toEqual({ tone: 'ok', title: 'Верно', big: '+620', lines: [] });
-    expect(outcomeOf(last({ pts: 1160 }), 3).lines).toEqual(['3\u00a0верных подряд']);
-    expect(outcomeOf(last({ ok: false, pts: 0, fell: true }), 0)).toMatchObject({ tone: 'fell', title: 'Мимо', big: null, lines: ['Теперь вы призрак.', 'Встаньте на верный ответ, и вы вернётесь.'] });
-    expect(outcomeOf(last({ ok: false, pts: 0, choice: null, fell: true }), 0).title).toBe('Вы не встали на ответ');
-    expect(outcomeOf(last({ ok: false, pts: 0, fell: false }), 0).lines[0]).toBe('Вы пока призрак.');
-    expect(outcomeOf(last({ pts: 380, revived: true }), 0)).toEqual({ tone: 'ghost', title: 'Призрак на верном ответе', big: '+380', lines: ['Скоро вернётесь.'] });
-    expect(outcomeOf(last({ late: true, ok: false, pts: 0 }), 0)).toEqual({ tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] });
+    const outcome = (l: StandLast, streak: number) => outcomeOf(l, streak, WORDS.stand.missed);
+    expect(outcome(last(), 1)).toEqual({ tone: 'ok', title: 'Верно', big: '+620', lines: [] });
+    expect(outcome(last({ pts: 1160 }), 3).lines).toEqual(['3\u00a0верных подряд']);
+    expect(outcome(last({ ok: false, pts: 0, fell: true }), 0)).toMatchObject({ tone: 'fell', title: 'Мимо', big: null, lines: ['Теперь вы призрак.', 'Ответьте верно, и вы вернётесь.'] });
+    expect(outcome(last({ ok: false, pts: 0, choice: null, fell: true }), 0).title).toBe('Вы не встали на ответ');
+    expect(outcomeOf(last({ ok: false, pts: 0, choice: null, fell: true }), 0, WORDS.track.missed).title).toBe('Вы не добежали до ворот');
+    expect(outcome(last({ ok: false, pts: 0, fell: false }), 0).lines[0]).toBe('Вы пока призрак.');
+    expect(outcome(last({ pts: 380, revived: true }), 0)).toEqual({ tone: 'ghost', title: 'Призрак на верном ответе', big: '+380', lines: ['Скоро вернётесь.'] });
+    expect(outcome(last({ late: true, ok: false, pts: 0 }), 0)).toEqual({ tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] });
   });
 
   it('numbers first, with the noun: places, points, streaks, players', () => {

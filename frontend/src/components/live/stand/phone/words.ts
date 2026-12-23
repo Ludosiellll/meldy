@@ -20,13 +20,6 @@ export const placeLine = (place: number, of: number) => `${place}${NBSP}мест
 export const streakLine = (n: number) => `${n}${NBSP}${plural(n, 'верный', 'верных', 'верных')} подряд`;
 export const playersLine = (n: number) => `${plural(n, 'Играет', 'Играют', 'Играют')} ${n}`;
 
-/** Where the own character stands: a live zone, a closed one (fewer options than zones), or none. */
-export function zoneLine(zone: number, options: number): string {
-  if (zone < 0) return 'Бегите к ответу';
-  if (zone >= options) return 'Здесь нет ответа';
-  return `Вы на ${LETTERS[zone]}`;
-}
-
 /** ok: right; fell: wrong or none (now a ghost: calm, not alarming); ghost: a ghost on the right answer; seen: late. */
 export type Tone = 'ok' | 'fell' | 'ghost' | 'seen';
 
@@ -40,15 +33,16 @@ export interface Outcome {
 
 /**
  * The reveal's sheet from the room's `me.last` (§4.3): right, wrong (the fall), a ghost on the right answer, a late
- * joiner. A ghost's wrong answer is no new fall (`fell` false): it stays a ghost.
+ * joiner. A ghost's wrong answer is no new fall (`fell` false): it stays a ghost. `missed`: the round's own words for
+ * no answer (rounds/words.ts).
  */
-export function outcomeOf(last: StandLast, streak: number): Outcome {
+export function outcomeOf(last: StandLast, streak: number, missed: string): Outcome {
   if (last.late) return { tone: 'seen', title: 'Вы зашли позже', big: null, lines: ['Этот вопрос не считаем.'] };
   if (last.ok && last.revived) return { tone: 'ghost', title: 'Призрак на верном ответе', big: `+${nb(last.pts)}`, lines: ['Скоро вернётесь.'] };
   if (last.ok) return { tone: 'ok', title: 'Верно', big: `+${nb(last.pts)}`, lines: streak >= 2 ? [streakLine(streak)] : [] };
-  const what = last.choice === null ? 'Вы не встали на ответ' : 'Мимо';
-  if (last.fell) return { tone: 'fell', title: what, big: null, lines: ['Теперь вы призрак.', 'Встаньте на верный ответ, и вы вернётесь.'] };
-  return { tone: 'fell', title: what, big: null, lines: ['Вы пока призрак.', 'Встаньте на верный ответ, и вы вернётесь.'] };
+  const what = last.choice === null ? missed : 'Мимо';
+  if (last.fell) return { tone: 'fell', title: what, big: null, lines: ['Теперь вы призрак.', 'Ответьте верно, и вы вернётесь.'] };
+  return { tone: 'fell', title: what, big: null, lines: ['Вы пока призрак.', 'Ответьте верно, и вы вернётесь.'] };
 }
 
 /** The own result of the question in this state, once the room has sent it (`me` can come a moment after `state`). */

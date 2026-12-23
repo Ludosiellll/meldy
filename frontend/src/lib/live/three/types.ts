@@ -147,6 +147,8 @@ export interface ViewOptions {
   antialias?: boolean;
   /** Name tag size: 1 = 34 px tall on a 1080-high screen. */
   tagScale?: number;
+  /** Instead of `tagScale`: that many CSS pixels tall on any screen (a phone, upright or on its side). */
+  tagPx?: number;
   /** Leave out name tags that would overlap others in a crowd (default true): no tag is ever cut by another. */
   tagDeclutter?: boolean;
   /** How high over the feet the name tags sit, metres (default 2.95; a close phone camera wants them lower). */
@@ -329,7 +331,7 @@ export interface Motion {
   /**
    * The body's own turns and shape, until the next call (what is left out goes back to 0, `alpha` to 1). Radians about
    * the hips: `lean` forwards, `roll` to its right, `spin` about its long axis. `squash`: that share lower and half of it
-   * wider. `alpha`: how solid a ghost is; anyone at 0 is not drawn at all.
+   * wider. `alpha`: how solid it is, a ghost by blending, a body as if through a fine mesh; at 0 it is not drawn at all.
    */
   setBody(b: { spin?: number; lean?: number; roll?: number; squash?: number; alpha?: number }): void;
   /**

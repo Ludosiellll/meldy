@@ -9,7 +9,8 @@
  * - The arena shows while `arenaOn` says so: the room's state when it knows the question, else `question.stand` from
  *   live_state. Until the room speaks for the question its card, its options and its time come from the database.
  * - The own result from the room's `me` (or live_state's result when the room never sent one): «Верно. −141»,
- *   «Лёд растаял», «Мимо. Вы заморожены», «Вы не встали ни на один ответ», «Вы зашли позже», «Мини-игра не засчитана».
+ *   «Лёд растаял», «Мимо. Вы заморожены», the round's own words without an answer, «Вы зашли позже», «Мини-игра не
+ *   засчитана»; told when the picture has shown it.
  *   The own ice from `me.frozen` (live_state's between rounds), everyone else's from the snapshots (F_ICE).
  * - «Нет связи с ареной» while the socket is not open during a movement round.
  */
@@ -22,6 +23,7 @@ import { nb } from '../../player/copy';
 import type { HapticKind, PlayerPlatform } from '../../player/platform';
 import { FpsReadout, fpsWanted } from '../FpsReadout';
 import { arenaOn, lastOfResult, mixedOutcome } from '../mixed';
+import { roundOf } from '../rounds/registry';
 import { usePhoneArena } from './arena';
 import { StandSession } from './session';
 import { StandPlay } from './StandPlay';
@@ -88,25 +90,35 @@ export default function MixedPhone({ ctl, s, platform: _platform, haptic, childr
   const deviceClock = useMemo(() => (local ? () => Date.now() : undefined), [local]);
   const view = useMemo(() => ({ ...v, state: shown }), [v, shown]);
 
+  const question = on && (shown.phase === 'countdown' || shown.phase === 'open' || shown.phase === 'reveal');
+  // the picture (flat without WebGL 2, or until the 3D is in): loaded in the lobby, the canvases kept for the whole
+  // game; a 3D that gets ready during a movement round comes in after it. It plays the room's word: the database does
+  // not say which kind of round it is, and the room does a moment later.
+  const { canvasRef, canvasKey, spritesRef, scene, sprites, flat, backdrop, told, view3d, why } = usePhoneArena(session, v, {
+    state: on && (room || v.status !== 'open') ? shown : null,
+    showing: question,
+    look: st.me.look,
+    mixed: true,
+    clock: deviceClock,
+  });
+
   // The own result: the room's `me` for this round, else live_state's result (no socket).
-  const qi = shown.qi;
-  const roomLast: StandLast | null = shown.phase === 'reveal' && v.me?.last && v.me.last.qi === qi ? v.me.last : null;
-  const dbLast = shown.phase === 'reveal' && st.result && st.result.qi === qi && st.state === 'reveal' ? lastOfResult(st.result, st.me.choice, s.frozenBefore) : null;
+  const { qi } = shown;
+  const closed = shown.phase === 'reveal' && told;
+  const roomLast: StandLast | null = closed && v.me?.last && v.me.last.qi === qi ? v.me.last : null;
+  const dbLast = closed && st.result && st.result.qi === qi && st.state === 'reveal' ? lastOfResult(st.result, st.me.choice, s.frozenBefore) : null;
   const last = roomLast ?? (v.status === 'open' && !st.result ? null : dbLast);
-  // frozen in the battle: the room's word after its reveal, else the database's
-  const frozen = roomLast ? !!v.me?.frozen : st.me.frozen;
+  // frozen in the battle: as before the round until its result is told; then the room's word, else the database's
+  const frozen = question && !told ? s.frozenBefore : roomLast ? !!v.me?.frozen : st.me.frozen;
   const streak = roomLast ? (v.me?.streak ?? 0) : st.me.streak;
+  const { missed } = roundOf(shown).words;
   const outcome = useMemo(() => {
     if (!last) return null;
-    const o = mixedOutcome(last, frozen, nb);
+    const o = mixedOutcome(last, frozen, nb, missed);
     return o.tone === 'ok' && streak >= 2 ? { ...o, lines: [...o.lines, streakLine(streak)] } : o;
-  }, [last, frozen, streak]);
+  }, [last, frozen, streak, missed]);
   const mixed = useMemo(() => ({ frozen, outcome }), [frozen, outcome]);
 
-  const question = on && (shown.phase === 'countdown' || shown.phase === 'open' || shown.phase === 'reveal');
-  // the 3D arena (the flat view without WebGL 2, or until the 3D is in): loaded in the lobby, the canvases kept for
-  // the whole game; a 3D that gets ready during a movement round comes in after it
-  const { canvasRef, canvasKey, spritesRef, scene, sprites, flat, backdrop, view3d, why } = usePhoneArena(session, v, question);
   // the question's pictures: the database question's, while it is the round's
   const pictures = useLivePictures(question && st.question && st.qi === qi ? st.question.pictures : undefined, ctl.picture);
   const noLink = on && v.status !== 'open';
@@ -136,6 +148,7 @@ export default function MixedPhone({ ctl, s, platform: _platform, haptic, childr
           onEdit={() => {}}
           haptic={haptic}
           scene={backdrop}
+          told={told}
           mixed={mixed}
           clock={deviceClock}
           pictures={pictures}

@@ -201,20 +201,23 @@ export class MoveClient {
     return t;
   }
 
+  /**
+   * The local player's character where it is drawn now; null for the host and before its first place. The commands owed
+   * by this frame are made here, not at the next send: the character moves on every frame.
+   */
+  me(nowMs: number = this.now()): RenderState['me'] {
+    const you = this.welcome?.you;
+    if (you === undefined || !this.predictor || !this.buffer.latest()) return null;
+    this.pump(nowMs);
+    const p = this.predictor.render(nowMs, this.stepping ? this.cmdClock.phase(nowMs) : 1);
+    return { id: you, x: p.x, y: p.y, flags: this.myFlags };
+  }
+
   /** What to draw now. */
   frame(nowMs: number = this.now()): RenderState {
-    const t = this.clock.now(nowMs);
-    const others = t === null ? new Map<number, Pose>() : this.buffer.sample(t - this.o.delayMs);
-    let me: RenderState['me'] = null;
-    const you = this.welcome?.you;
-    if (you !== undefined && this.predictor && this.buffer.latest()) {
-      // the commands owed by this frame are made now, not at the next send: the character moves on every frame
-      this.pump(nowMs);
-      const p = this.predictor.render(nowMs, this.stepping ? this.cmdClock.phase(nowMs) : 1);
-      me = { id: you, x: p.x, y: p.y, flags: this.myFlags };
-      others.delete(you);
-    }
-    return { me, others, t };
+    const others = new Map<number, Pose>();
+    const t = this.frameInto(others, nowMs);
+    return { me: this.me(nowMs), others, t };
   }
 
   // ── the socket ──
