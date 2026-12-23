@@ -5,12 +5,12 @@
 import { applyFix } from '../../../lib/studio/checker';
 import { foresee } from '../../../lib/studio/changeRule';
 import { DEFAULT_TITLE } from '../../../lib/studio/doc';
-import { patchedRow, rowTakes } from '../../../lib/studio/questionEdits';
+import { rowTakes } from '../../../lib/studio/questionEdits';
 import { cleanDraft, lackOf, sheetDraft, sheetKind } from '../../../lib/studio/sheetModel';
 import type { TestItem } from '../../../types/container';
 import { isNewRef, newRef, type SheetData, type SheetDraft, type SheetPage, type TextPlan } from '../../../types/sheet';
 import type { QuestionBlock } from '../../../types/testDoc';
-import { inputOf, patchOf } from '../../containers/keys/editorModel';
+import { inputOf, patchedRow, patchOf } from '../../containers/keys/editorModel';
 import { itemFromInput } from '../../test/buildModel';
 import { originOf, type Core } from './sheetCore';
 

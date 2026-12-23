@@ -23,7 +23,6 @@ import {
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type DocHistory } from '../../lib/studio/history';
 import { appendQuestions, pageOfInsert, pageRanges, pagesBySubject, pagesFit, type SubjectsOf } from '../../lib/studio/pages';
 import { unfinishedWords } from '../../lib/studio/drafts';
-import { patchedRow } from '../../lib/studio/questionEdits';
 import { templateDoc, type TemplateId } from '../../lib/studio/templates';
 import type { TextResult } from '../../lib/studio/textFormat';
 import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../types/container';
@@ -34,8 +33,6 @@ import { copyInput, itemFromInput, numbered } from '../test/buildModel';
 import type { Build } from '../test/useBuild';
 import { STUDIO, type QuestionType } from './copyStudio';
 import { draftInput } from './newQuestion';
-
-export { patchedRow };
 
 /**
  * The studio's state in one place (plan docs/superpowers/plans/2026-10-18-studio.md, «Canvas UI», «Saving»):

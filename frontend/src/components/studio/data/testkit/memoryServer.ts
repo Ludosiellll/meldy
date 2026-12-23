@@ -8,12 +8,12 @@ import { ContainerApiError } from '../../../../api/containers';
 import type { StoredDrafts } from '../../../../api/testDocs';
 import { foresee } from '../../../../lib/studio/changeRule';
 import { docProblems, isObj, jsonbTextBytes } from '../../../../lib/studio/doc';
-import { patchedRow } from '../../../../lib/studio/questionEdits';
 import { lackOf, sheetDraft } from '../../../../lib/studio/sheetModel';
 import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../../../types/container';
 import type { ItemPeople } from '../../../../types/itemRule';
 import { NOBODY } from '../../../../types/sheet';
 import type { TestDoc } from '../../../../types/testDoc';
+import { patchedRow } from '../../../containers/keys/editorModel';
 import { itemFromInput } from '../../../test/buildModel';
 import type { SheetServer, StoredRow } from '../sheetServer';
 

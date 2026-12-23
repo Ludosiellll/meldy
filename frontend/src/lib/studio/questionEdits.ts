@@ -7,10 +7,10 @@
  * «в» corrected to «г» read the same.
  */
 import { AI_KEY } from '../../components/containers/aiKey';
-import { draftProblems, formsOf, patchOf, type DraftOption } from '../../components/containers/keys/editorModel';
+import { draftProblems, formsOf, patchedRow, patchOf, type DraftOption } from '../../components/containers/keys/editorModel';
 import { BUILD } from '../../components/test/copyTest';
 import type { ItemChangeSaved, SeenItem } from '../../types/itemRule';
-import { PARTIAL_KINDS, type ItemImages, type ItemPatch, type TestItem } from '../../types/container';
+import type { ItemImages, ItemPatch, TestItem } from '../../types/container';
 import type { SheetDraft } from '../../types/sheet';
 import { gapCount } from '../kinds/cloze';
 import { putBack, putBackShape } from './changeRule';
@@ -86,29 +86,6 @@ export function rowOf(item: SeenItem, before?: SheetDraft): Row {
   return { item, draft };
 }
 
-/** The fields a patch and a row hold alike: saved as sent, so kept as sent. */
-const KEPT_AS_SENT = [
-  'stem', 'options', 'correct', 'answers', 'kind', 'file_no', 'topic', 'code', 'keep_order', 'images', 'explanation', 'tolerance', 'unit', 'partial', 'material_ids', 'points',
-] as const satisfies ReadonlyArray<keyof ItemPatch & keyof TestItem>;
-
-/**
- * The local copy of a row after container_item_update. It must hold every field the patch sent: a question is saved when
- * nothing in its draft differs from this row, so a field left out keeps it «не сохранён» for ever. A new kind takes away
- * what only the old one had, and a new key becomes the author's own, as the server does both.
- */
-export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
-  const local: Partial<TestItem> = { rev };
-  if (patch.kind !== undefined) {
-    if (patch.kind !== 'number') Object.assign(local, { tolerance: null, unit: null });
-    if (!PARTIAL_KINDS.includes(patch.kind)) local.partial = false;
-    if (patch.kind !== 'essay') local.material_ids = [];
-  }
-  for (const field of KEPT_AS_SENT) if (patch[field] !== undefined) Object.assign(local, { [field]: patch[field] });
-  const newKey = patch.correct !== undefined || patch.answers !== undefined || patch.tolerance !== undefined || patch.unit !== undefined;
-  if (patch.key_source !== undefined) local.key_source = patch.key_source;
-  else if (newKey) local.key_source = 'manual';
-  return local;
-}
 /** The row after its server said «saved»: with the numbers of the answer, never counted here. */
 export function rowAfter(row: Row, stage: Stage, answer: ItemChangeSaved): Row {
   const flags = answer.ai_key ? row.item.flags : row.item.flags.filter((flag) => flag !== AI_KEY);
