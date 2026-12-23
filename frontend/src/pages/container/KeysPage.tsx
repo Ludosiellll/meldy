@@ -337,7 +337,8 @@ export default function KeysPage() {
       if (patch.images !== undefined) local.images = patch.images;
       if (patch.explanation !== undefined) local.explanation = patch.explanation;
       if (patch.points !== undefined) local.points = result.points ?? patch.points;
-      if (patch.correct !== undefined || patch.answers !== undefined) local.key_source = 'manual';
+      if (patch.key_source !== undefined) local.key_source = patch.key_source;
+      else if (patch.correct !== undefined || patch.answers !== undefined) local.key_source = 'manual';
       const flags = flagsAfter(item, patch, result.ai_key);
       if (flags) local.flags = flags;
       setPatched((current) => ({ ...current, [item.id]: { ...current[item.id], ...local } }));

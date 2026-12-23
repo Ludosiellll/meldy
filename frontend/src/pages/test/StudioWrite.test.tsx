@@ -34,6 +34,7 @@ vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOrigin
 vi.mock('../../api/social', () => ({ getProfile: vi.fn(async () => ({ onboarding_status: {} })), markOnboardingTourSeen: vi.fn(async () => undefined) }));
 
 import StudioPage from './StudioPage';
+import { EDITOR } from '../../components/containers/copyImport';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { emptyDoc } from '../../lib/studio/doc';
@@ -270,5 +271,31 @@ describe('a question just added', () => {
     const sheet = await screen.findByRole('dialog', { name: STUDIO.panelsLabel });
     expect(within(sheet).getByLabelText('Текст вопроса')).not.toHaveFocus();
     expect(sheet).toHaveFocus();
+  });
+});
+
+describe('the answer of a new question', () => {
+  it('the palette’s «0» is no answer until the author writes one; a «0» of theirs is', async () => {
+    const user = userEvent.setup();
+    api.state.items = new Map();
+    await openStudio([]);
+    await user.click(within(screen.getByRole('complementary', { name: STUDIO.palette })).getByRole('button', { name: STUDIO.qtypes.number }));
+    await waitFor(() => expect(stem()).toHaveFocus());
+    await user.keyboard('Чему равен синус нуля?');
+    const number = () => within(side()).getByLabelText('Верное число');
+    expect(number()).toHaveValue('');
+    expect(within(side()).getByText(EDITOR.noAnswer)).toBeInTheDocument();
+    await user.click(within(side()).getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(expect.any(String), { stem: 'Чему равен синус нуля?' }));
+    expect(await within(last()).findByText(STUDIO.hints.questionSampleKey)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: STUDIO.send })).toBeDisabled();
+
+    await user.type(number(), '0');
+    expect(within(side()).queryByText(EDITOR.noAnswer)).toBeNull();
+    await user.click(within(side()).getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(expect.any(String), { answers: ['0'] }));
+    await waitFor(() => expect(screen.getByRole('button', { name: STUDIO.send })).toBeEnabled());
+    expect(number()).toHaveValue('0');
+    expect(within(last()).queryByText(STUDIO.hints.questionSampleKey)).toBeNull();
   });
 });

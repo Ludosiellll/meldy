@@ -18,7 +18,7 @@ import {
   type Modifier,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { isDraftQuestion } from '../../lib/studio/checker';
+import { hasSampleStem, isDraftQuestion, isSampleKey } from '../../lib/studio/sampleWords';
 import { insertBlock, newBlock, removeBlock } from '../../lib/studio/doc';
 import { pageOfIndex, pageQuestions, pageRanges, pageTitle, type PageRange } from '../../lib/studio/pages';
 import { typingKey } from '../../lib/studio/history';
@@ -30,7 +30,7 @@ import DocView, { type DocEditApi, type EditFrameProps, type EditGapProps } from
 import { ItemPercentsProvider, PercentChip } from './itemPercents';
 import type { DocItem } from './docRun';
 import BlockMenu from './BlockMenu';
-import { STUDIO, type Panel } from './copyStudio';
+import { STUDIO, type Panel, type QuestionType } from './copyStudio';
 import { uiIcon } from './icons';
 import { JUMP_FROM, PageBar, PageFoot, PageFull, type PageInfo } from './PageBar';
 import Palette, { EntryIcon, entryLabel, paletteEntry, type PaletteEntry } from './Palette';
@@ -99,6 +99,17 @@ export function hintFor(block: DocBlock, doc: TestDoc, rows: ReadonlyMap<string,
   return hintOf(block, doc.layout, block.type === 'question' ? rows.get(block.item_id) : undefined, phone);
 }
 
+/** What a question not written yet asks for, by its kind (a choice: its text and its options). */
+const DRAFT_HINTS: Partial<Record<QuestionType, string>> = {
+  short: STUDIO.hints.questionDraftShort,
+  truefalse: STUDIO.hints.questionDraftTrueFalse,
+  number: STUDIO.hints.questionDraftAnswer,
+  order: STUDIO.hints.questionDraftAnswer,
+  match: STUDIO.hints.questionDraftAnswer,
+  cloze: STUDIO.hints.questionDraftAnswer,
+  essay: STUDIO.hints.questionDraftEssay,
+};
+
 /** hintFor from plain values: the block, the page's layout, its question's row (the frame has these). */
 export function hintOf(block: DocBlock, layout: DocLayout, item: DocItem | undefined, phone = false): string {
   switch (block.type) {
@@ -113,7 +124,8 @@ export function hintOf(block: DocBlock, layout: DocLayout, item: DocItem | undef
       if (!row) return STUDIO.gone;
       // Each kind is asked for what it has: a short answer has no options, «верно / неверно» has a statement.
       const kind = typeOf(row);
-      if (isDraftQuestion(row)) return kind === 'short' ? STUDIO.hints.questionDraftShort : kind === 'truefalse' ? STUDIO.hints.questionDraftTrueFalse : STUDIO.hints.questionDraft;
+      if (isSampleKey(row) && !hasSampleStem(row)) return STUDIO.hints.questionSampleKey;
+      if (isDraftQuestion(row)) return DRAFT_HINTS[kind] ?? STUDIO.hints.questionDraft;
       if (row.correct.length === 0 && row.answers.length === 0 && row.kind !== 'essay') return STUDIO.hints.questionNoKey;
       if (block.required && layout === 'one_by_one') return STUDIO.hints.questionRequired;
       return kind === 'short' ? STUDIO.hints.questionShort : STUDIO.hints.question;

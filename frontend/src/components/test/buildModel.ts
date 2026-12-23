@@ -1,4 +1,5 @@
 import { PARTIAL_KINDS, type ItemImages, type ItemInput, type ItemKind, type SummarySubject, type TestItem, type Uuid } from '../../types/container';
+import { isSampleKey } from '../../lib/studio/sampleWords';
 import { BUILD, type BuildType } from './copyTest';
 
 /**
@@ -11,8 +12,8 @@ export const BUILD_TYPES: readonly BuildType[] = ['single', 'multiple', 'short',
 /** The studio's «Список» offers the kinds of release 48 too (the release-47 page keeps its four). */
 export const ALL_BUILD_TYPES: readonly BuildType[] = [...BUILD_TYPES, 'number', 'order', 'match', 'cloze', 'essay'];
 
-/** A question that has its key: ticked options, or the accepted forms of a short answer. */
-export const isKeyed = (item: Pick<TestItem, 'correct' | 'answers'>) => item.correct.length > 0 || item.answers.length > 0;
+/** A question that has its key: ticked options, or accepted answers — the author's, not the palette's sample. */
+export const isKeyed = (item: TestItem) => (item.correct.length > 0 || item.answers.length > 0) && !isSampleKey(item);
 
 /** A subject of test questions (an oral one keeps its questions in its own editor), as «Вопросы и ключи» says it. */
 export const takesItems = (subject: SummarySubject) =>

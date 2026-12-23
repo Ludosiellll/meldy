@@ -145,8 +145,8 @@ describe('buildModel: the builder’s rules (spec 2026-10-18 §47.2)', () => {
   });
 
   it('a question has its key with a ticked option or an accepted form', () => {
-    expect(isKeyed({ correct: [0], answers: [] })).toBe(true);
-    expect(isKeyed({ correct: [], answers: ['Париж'] })).toBe(true);
-    expect(isKeyed({ correct: [], answers: [] })).toBe(false);
+    expect(isKeyed(item({ id: 'a', correct: [0] }))).toBe(true);
+    expect(isKeyed(item({ id: 'b', kind: 'short', options: [], correct: [], answers: ['Париж'] }))).toBe(true);
+    expect(isKeyed(item({ id: 'c', correct: [] }))).toBe(false);
   });
 });

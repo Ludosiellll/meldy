@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { typingKey } from '../../lib/studio/history';
 import { POINTS_MAX, replaceBlock } from '../../lib/studio/doc';
-import { DRAFT_WORDS } from '../../lib/studio/checker';
+import { DRAFT_WORDS } from '../../lib/studio/sampleWords';
 import { cleanVideoUrl } from '../../lib/studio/video';
 import { DOC_TITLE_MAX, type DocBlock, type DocLayout } from '../../types/testDoc';
 import QuestionEditor, { type EditorHandle } from '../containers/keys/QuestionEditor';
