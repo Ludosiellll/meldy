@@ -61,3 +61,54 @@ export function redo(history: DocHistory): DocHistory {
   if (!canRedo(history)) return history;
   return { past: [...history.past, history.present], present: history.future[0], future: history.future.slice(1), key: null, at: history.at };
 }
+
+// ─────────────────────────────────────────────── the sheet
+
+/**
+ * The same history for the new constructor, where one step may touch questions and the page together: it keeps whole
+ * states of any kind, and lives outside React, so that a letter stays one redraw. `record` is called before a change
+ * with the state as it was, which is taken only when a step begins (a letter joins the step before it).
+ */
+export interface Steps<T> {
+  record: (was: () => T, at: number, key?: string | null) => void;
+  /** The state to go to, or null at the end; `now` is what the way back leads to. */
+  undo: (now: T) => T | null;
+  redo: (now: T) => T | null;
+  /** What was learned since (another tab's words) goes into every step: undoing one's own change must not undo theirs. */
+  amend: (change: (state: T) => T) => void;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
+export function createSteps<T>(limit = HISTORY_LIMIT): Steps<T> {
+  let past: T[] = [];
+  let future: T[] = [];
+  let latest = { key: null as string | null, at: 0 };
+  const travel = (from: T[], to: T[], now: T): T | null => {
+    const there = from.pop();
+    if (there === undefined) return null;
+    to.push(now);
+    latest = { key: null, at: 0 };
+    return there;
+  };
+  return {
+    record: (was, at, key = null) => {
+      future = [];
+      if (key !== null && key === latest.key && at >= latest.at && at - latest.at < COALESCE_MS) {
+        latest = { key, at };
+        return;
+      }
+      past.push(was());
+      if (past.length > limit) past.shift();
+      latest = { key, at };
+    },
+    undo: (now) => travel(past, future, now),
+    redo: (now) => travel(future, past, now),
+    amend: (change) => {
+      past = past.map(change);
+      future = future.map(change);
+    },
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return future.length > 0; },
+  };
+}

@@ -22,15 +22,19 @@ import {
 } from '../../lib/studio/doc';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type DocHistory } from '../../lib/studio/history';
 import { appendQuestions, pageOfInsert, pageRanges, pagesBySubject, pagesFit, type SubjectsOf } from '../../lib/studio/pages';
+import { unfinishedWords } from '../../lib/studio/drafts';
+import { patchedRow } from '../../lib/studio/questionEdits';
 import { templateDoc, type TemplateId } from '../../lib/studio/templates';
 import type { TextResult } from '../../lib/studio/textFormat';
-import { PARTIAL_KINDS, type ItemInput, type ItemPatch, type TestItem, type Uuid } from '../../types/container';
+import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../types/container';
 import { DOC_MAX_BLOCKS, DOC_PAGE_BLOCKS, type DocBlock, type DocBlockType, type TestDoc } from '../../types/testDoc';
 import { errorText } from '../containers/copyImport';
 import { copyInput, itemFromInput, numbered } from '../test/buildModel';
 import type { Build } from '../test/useBuild';
 import { STUDIO, type QuestionType } from './copyStudio';
 import { draftInput } from './newQuestion';
+
+export { patchedRow };
 
 /**
  * The studio's state in one place (plan docs/superpowers/plans/2026-10-18-studio.md, «Canvas UI», «Saving»):
@@ -110,30 +114,6 @@ function ordered(items: readonly TestItem[], subjectOrder: readonly string[]): T
   return [...items].sort((a, b) => (rank.get(a.subject_id) ?? 99) - (rank.get(b.subject_id) ?? 99) || a.position - b.position);
 }
 
-/** The fields a patch and a row hold alike: saved as sent, so kept as sent. */
-const KEPT_AS_SENT = [
-  'stem', 'options', 'correct', 'answers', 'kind', 'file_no', 'topic', 'code', 'keep_order', 'images', 'explanation', 'tolerance', 'unit', 'partial', 'material_ids', 'points',
-] as const satisfies ReadonlyArray<keyof ItemPatch & keyof TestItem>;
-
-/**
- * The local copy of a row after container_item_update. It must hold every field the patch sent: the editor calls a
- * question saved when nothing in its draft differs from this row, so a field left out keeps it «не сохранён» for ever.
- * A new kind takes away what only the old one had, and a new key becomes the author's own, as the server does both.
- */
-export function patchedRow(patch: ItemPatch, rev: number): Partial<TestItem> {
-  const local: Partial<TestItem> = { rev };
-  if (patch.kind !== undefined) {
-    if (patch.kind !== 'number') Object.assign(local, { tolerance: null, unit: null });
-    if (!PARTIAL_KINDS.includes(patch.kind)) local.partial = false;
-    if (patch.kind !== 'essay') local.material_ids = [];
-  }
-  for (const field of KEPT_AS_SENT) if (patch[field] !== undefined) Object.assign(local, { [field]: patch[field] });
-  const newKey = patch.correct !== undefined || patch.answers !== undefined || patch.tolerance !== undefined || patch.unit !== undefined;
-  if (patch.key_source !== undefined) local.key_source = patch.key_source;
-  else if (newKey) local.key_source = 'manual';
-  return local;
-}
-
 /**
  * An essay's lecture may be deleted after the question was written, and the database then refuses a copy that names it.
  * The question comes without its lectures rather than not at all (the author is told).
@@ -186,6 +166,8 @@ export interface Studio {
   bySubject: () => number | null;
   /** The problems of the last check before saving, by block. */
   problems: ReadonlyMap<string, string>;
+  /** What the new constructor keeps beside the page and this view does not open: unfinished questions, as words. */
+  unfinished: readonly string[];
   /** A line read out and shown for a moment: «Блок удалён…». */
   notice: string;
   say: (text: string) => void;
@@ -268,6 +250,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
   const [phase, setPhase] = useState<Studio['phase']>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  const [unfinished, setUnfinished] = useState<readonly string[]>([]);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [fullAt, setFullAtState] = useState<number | null>(null);
@@ -329,6 +312,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       blocked.current.clear();
       step({ type: 'load', doc });
       setSave({ kind: stored ? 'saved' : 'idle' });
+      setUnfinished(unfinishedWords(stored?.drafts));
       setPhase('ready');
       setLoadError(null);
     } catch (error) {
@@ -875,6 +859,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       newPage,
       bySubject,
       problems,
+      unfinished,
       notice,
       say,
       busy,
@@ -913,6 +898,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       newPage,
       bySubject,
       problems,
+      unfinished,
       notice,
       say,
       busy,
