@@ -1,10 +1,11 @@
 /**
  * «Разбор»: the player's own answers and the keys of this game's played questions (CONTRACT §5: `live_review`, the
- * exam's other keys never). A battle's movement round (`stand`, docs/live/MODE_MIXED.md) says so: the answer there is
- * the zone the player stood in («вы стояли тут»). A question of several right answers marks every right option and the
- * own ticks («частично» for a share); a text question shows what was typed and what is accepted, a number question
- * the number typed and the right one with its tolerance and unit (20261102090100_live_numbers.sql); the author's
- * explanation comes under the question (release 47; 20261102090000_live_kinds_teams.sql).
+ * exam's other keys never). A battle's movement round (`stand`, docs/live/MODE_MIXED.md) says so; its answer is named
+ * as any other, for the review does not know whether it was a zone, a gate or a wagon. A question of several right
+ * answers marks every right option and the own ticks («частично» for a share); a text question shows what was typed
+ * and what is accepted, a number question the number typed and the right one with its tolerance and unit
+ * (20261102090100_live_numbers.sql); the author's explanation comes under the question (release 47;
+ * 20261102090000_live_kinds_teams.sql).
  *
  * «Тренировать ошибки» (CONTRACT §14): the mistakes go to the exam's plan through `live_practice` — a member of the
  * exam (or one the game's quiz offers practice to) gets them back in «Повторить ошибки». A guest is asked to sign in
@@ -62,7 +63,7 @@ function badge(item: ReviewItem): string {
   if (item.correct) return 'Верно';
   const typedKind = questionKind(item) === 'short' || (questionKind(item) === 'number' && !item.ranges);
   const none = typedKind ? !item.typed : questionKind(item) === 'multiple' ? !(item.picks?.length || item.choice !== null) : item.choice === null;
-  if (none) return item.stand ? 'Не встали на ответ' : 'Без ответа';
+  if (none) return 'Без ответа';
   if (questionKind(item) === 'multiple' && (item.share ?? 0) > 0) return 'Частично';
   return 'Неверно';
 }
@@ -84,7 +85,7 @@ function Options({ item }: { item: ReviewItem }) {
               <span className="lp-sr">{OPTION_STYLES[i]?.letter}: </span>
               {text}
             </span>
-            {(key || own) && <small>{key && own ? (item.stand ? 'вы стояли тут, верно' : 'ваш ответ, верный') : key ? 'верный ответ' : item.stand ? 'вы стояли тут' : 'ваш ответ'}</small>}
+            {(key || own) && <small>{key && own ? 'ваш ответ, верный' : key ? 'верный ответ' : 'ваш ответ'}</small>}
           </div>
         );
       })}
@@ -108,18 +109,18 @@ function TextAnswer({ item }: { item: ReviewItem }) {
   );
 }
 
-/** A number played as ranges (20261102090200_live_ranges.sql): «Вы стояли на 330–360 · верный ответ 342 ± 5». */
+/** A number played as ranges (20261102090200_live_ranges.sql): «Ваш ответ 330–360 · верный ответ 342 ± 5». */
 function RangesAnswer({ item }: { item: ReviewItem }) {
   const keys = rightKeys(item);
   const answer = numberAnswer(item.forms, item.tolerance, item.unit ?? null);
-  const stood = item.choice !== null ? item.options[item.choice] : null;
+  const own = item.choice !== null ? item.options[item.choice] : null;
   return (
     <>
       <div className="lp-rv-opt" data-key={item.correct ? 'true' : 'false'} data-mine="true">
         <span>
-          {stood !== null ? `Вы стояли на ${stood}` : 'Вы не встали ни на один промежуток'} · верный ответ {answer}
+          {own !== null ? `Ваш ответ ${own}` : 'Без ответа'} · верный ответ {answer}
         </span>
-        {stood !== null ? <small>{item.correct ? 'верно' : 'неверно'}</small> : null}
+        {own !== null ? <small>{item.correct ? 'верно' : 'неверно'}</small> : null}
       </div>
       {!item.correct && keys.length > 0 ? (
         <div className="lp-rv-opt" data-key="true" data-mine="false">

@@ -83,6 +83,7 @@ export class ViewImpl {
     if (typeof options.quality === 'number') this.setQuality(options.quality);
     if (options.maxFps) this.setMaxFps(options.maxFps);
     this.kit.tags.scale = options.tagScale ?? 1;
+    this.kit.tags.tall = options.tagPx ?? null;
     this.kit.tags.declutter = options.tagDeclutter ?? true;
     if (options.tagHeight !== undefined) this.kit.crowd.tagY = options.tagHeight;
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.resize()) : null;

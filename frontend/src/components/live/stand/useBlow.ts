@@ -19,8 +19,11 @@ export interface Blow {
   blow(qi: number): void;
 }
 
-/** `drawn`: the round's picture is on the screen. `serverNow`: the room's clock. */
-export function useBlow(rs: StandState | null, drawn: boolean, serverNow: () => number | null): Blow {
+/**
+ * `drawn`: the round's picture is on the screen. `serverNow`: the room's clock. `latest`: told by then, blow or not (a
+ * phone waits for the player's own tile, which falls after the blow).
+ */
+export function useBlow(rs: StandState | null, drawn: boolean, serverNow: () => number | null, latest = TELL_AT_LATEST_MS): Blow {
   const res = rs?.phase === 'reveal' ? rs.res : null;
   const qi = res ? res.qi : null;
   const [toldQi, setToldQi] = useState<number | null>(null);
@@ -38,9 +41,9 @@ export function useBlow(rs: StandState | null, drawn: boolean, serverNow: () => 
       setToldQi(qi);
       return undefined;
     }
-    const t = setTimeout(() => setToldQi(qi), TELL_AT_LATEST_MS);
+    const t = setTimeout(() => setToldQi(qi), latest);
     return () => clearTimeout(t);
-  }, [qi, told]);
+  }, [qi, told, latest]);
   // in the same frame as the blow, not one later
   const blow = useCallback((of: number) => flushSync(() => setToldQi(of)), []);
   return { told, blow };

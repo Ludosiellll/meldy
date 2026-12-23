@@ -11,7 +11,7 @@ const ZONES = [
   { x0: 920, y0: 580, x1: 1520, y1: 820 },
 ];
 // a 390 × 844 phone: the question card down to 200 px, the stick and the small map from 170 px above the bottom
-const PHONE: Screen = { width: 390, height: 844, top: 200, bottom: 170 };
+const PHONE: Screen = { width: 390, height: 844, top: 200, bottom: 170, left: 0 };
 const DT = 1 / 60;
 
 function cam() {
@@ -21,7 +21,7 @@ function cam() {
 /** Where a map point lands on the screen, CSS px from the top left, for this frame's shot. */
 function onScreen(c: FollowCam, shot: ReturnType<FollowCam['update']>, s: Screen, x: number, y: number, z = 0) {
   return {
-    x: s.width / 2 + screenX(x, y, z, shot.target.x, c.aimY, shot.fov, s.height),
+    x: s.width / 2 + screenX(x, y, z, shot.target.x, c.aimY, shot.fov, s.height) + shot.shift.x * s.width,
     y: s.height / 2 + screenY(y, z, c.aimY, shot.fov, s.height) + shot.shift.y * s.height,
   };
 }
@@ -51,6 +51,22 @@ describe('the phone camera', () => {
     // the screen's edges at the aim row are span/2 to either side
     expect(onScreen(c, shot, PHONE, shot.target.x + span / 2, c.aimY).x).toBeCloseTo(390, 0);
     expect(onScreen(c, shot, PHONE, shot.target.x - span / 2, c.aimY).x).toBeCloseTo(0, 0);
+  });
+
+  it('on a phone on its side takes in most of the arena, and keeps the hero whole at either end of it', () => {
+    const side: Screen = { width: 844, height: 390, top: 10, bottom: 10, left: 372 };
+    expect(spanFor(844, 390)).toBeGreaterThan(1560 * 0.75);
+    for (const y of [180, 860]) {
+      const c = cam();
+      const shot = c.update(0, { x: 800, y }, side);
+      const feet = onScreen(c, shot, side, 800, y).y;
+      expect(feet).toBeLessThan(390 - 20);
+      expect(feet).toBeGreaterThan(90);
+    }
+    // in the arena's corner too it is beside the card that stands on the left
+    const c = cam();
+    const corner = c.update(0, { x: 60, y: 860 }, side);
+    expect(onScreen(c, corner, side, 60, 860).x).toBeGreaterThan(372 + 20);
   });
 
   it('holds the whole depth between the cards and never moves up or down', () => {

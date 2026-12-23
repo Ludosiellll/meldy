@@ -279,7 +279,20 @@ The phone (`components/live/stand/phone`): during countdown, open and reveal the
 KIT_3D.md): the same arena, signs, heroes, boss, stomp and ghosts, seen at the projector's tilt, closer, the camera
 following the own hero («Вы» and a white ring) with the arena's whole depth between the question card on top (the four
 answers in the floor's layout) and the stick bottom left, a small map and «Вы на ответе Б» bottom right; the result
-cards over the arena. A weak phone draws the same 3D lighter (resolution, then 30 frames a second); a phone without
+cards over the arena. On its side the phone has the card on the left and the arena in the rest of the screen.
+
+- **One shell for every kind of round** (`scene3d.ts`, `sprites.ts`): the round's plug-in (`rounds/types.ts`, side
+  `phone`) draws the world, says how the thumbs play it (the stick, or the stick and one round button) and where the
+  camera stands. The worlds a game can come to are built in the lobby; the room's map puts one on, never on a second
+  WebGL context.
+- **The status line** is the only line of the screen, read aloud too: how to play until the first touch, the own
+  answer, who caught the player, «Время вышло» from the zero to the blow.
+- **The result waits for the own tile**: the card, its vibration, the ghost's look and the line come in the frame in
+  which the player's own tile falls (`useBlow`), not when the room's message comes.
+- **The own hero is always seen**: its ring and name are drawn over everybody, and whoever stands before it is thinned
+  out (`veil.ts`).
+
+A weak phone draws the same 3D lighter (resolution, then 30 frames a second); a phone without
 WebGL 2 plays the flat view, and any phone plays it while its 3D is still loading or being tried again (KIT_3D.md:
 the 3D comes in between questions). A number question is played as four ranges (`20261102090200_live_ranges.sql`,
 CONTRACT.md §4): the card says «Встаньте на промежуток с ответом», the reveal names the true value beside the right

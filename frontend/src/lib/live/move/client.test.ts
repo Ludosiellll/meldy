@@ -192,6 +192,8 @@ describe('MoveClient', () => {
     expect(c.frame(now + 49.999).me!.x).toBeCloseTo(800 + 4 * 13, 2);
     expect(f.others.get(8)).toEqual({ x: 100, y: 100, flags: 0 });
     expect(f.others.has(7)).toBe(false);
+    // the same place without the others, for a screen that keeps its own map of them
+    expect(c.me(now)).toEqual(f.me);
     // The server applied 2 of them: the replay of the other 2 lands on the same spot, nothing to correct.
     ws.binary(snapshot(102, 2, 826, 450));
     expect(c.frame(now + 49.999).me!.x).toBeCloseTo(852, 2);

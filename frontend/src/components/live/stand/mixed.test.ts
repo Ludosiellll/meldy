@@ -112,8 +112,8 @@ describe('the phone\'s own round', () => {
 });
 
 describe('the battle\'s sheet after a movement round', () => {
-  it('says «Не встали на ответ» or «Мимо» there, the battle\'s words on a button question', () => {
-    expect(missWords({ none: true, frozen: true, stand: true }, true)).toEqual({ title: 'Не встали на ответ', line: 'Вы заморожены. Ответьте верно на следующий вопрос, чтобы оттаять.' });
+  it('says «Без ответа» or «Мимо» there, the battle\'s words on a button question', () => {
+    expect(missWords({ none: true, frozen: true, stand: true }, true)).toEqual({ title: 'Без ответа', line: 'Вы заморожены. Ответьте верно на следующий вопрос, чтобы оттаять.' });
     expect(missWords({ none: false, frozen: true, stand: true }, false)).toEqual({ title: 'Мимо', line: 'Вы всё ещё заморожены. Ответьте верно на следующий вопрос, чтобы оттаять.' });
     expect(missWords({ none: true, frozen: true, stand: false }, true).title).toBe('Не успели');
     expect(missWords({ none: false, frozen: false }, false)).toEqual({ title: 'Неверно', line: 'Серия начнётся заново со следующего верного ответа.' });

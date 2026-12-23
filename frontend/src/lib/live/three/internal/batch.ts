@@ -23,7 +23,7 @@ export class Batch {
   readonly outline: THREE.InstancedMesh | null;
   /** A ghost's depth alone, before its colour. */
   readonly depth: THREE.InstancedMesh | null;
-  /** The player's row in the pose texture, and how solid a ghost is. */
+  /** The player's row in the pose texture, and how solid it is. */
   readonly anim = new Float32Array(MAX_PLAYERS * 2);
   /** The clothes' colour (linear); in w a body says whether a hat replaces its own, a hat who wears it (materials.ts). */
   readonly tint = new Float32Array(MAX_PLAYERS * 4);
