@@ -1,5 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { useLocation } from 'react-router-dom';
+import { hasSheetCopy } from '../../lib/draftRescue';
+import { setLeaveCheck } from '../../lib/leaveCheck';
+import type { SaveLine, SheetData } from '../../types/sheet';
+import type LeavePrompt from './LeavePrompt';
 
 /**
  * Leaving the studio while something is not saved asks first (owner, 04.11: «если выйти по стрелке, ничего не
@@ -91,3 +95,90 @@ export function useLeaveGuard(active: boolean, ask: (step: LeaveStep) => void, n
     else window.history.go(step.delta);
   }).current;
 }
+
+// ─────────────────────────────────────────────── the constructor that saves by itself
+
+const LEAVE = {
+  unsaved: 'Тест не сохранён',
+  slow: 'Сохраняем тест',
+  slowMore: 'Связь медленная, подождите немного.',
+  offline: 'Нет связи.',
+  stale: 'Страницу поменяли в другой вкладке.',
+  kept: 'Последние правки останутся в этом браузере. Они сохранятся, когда вы снова откроете тест здесь.',
+  lost: 'Если выйти, последние правки пропадут.',
+  save: 'Сохранить и выйти',
+  go: 'Выйти',
+  stay: 'Остаться',
+} as const;
+/** A save this long is said aloud: until then the press on a link simply takes a moment. */
+const SLOW = 1000;
+
+/** Not on the server yet. A question that waits for its author is: its words lie among the drafts. */
+const isUnsaved = (save: SaveLine) => save.kind === 'saving' || save.kind === 'offline' || save.kind === 'failed' || save.kind === 'stale';
+type Way = LeaveStep | { kind: 'out'; done: (go: boolean) => void };
+type Why = 'saving' | 'slow' | Extract<SaveLine['kind'], 'offline' | 'failed' | 'stale'>;
+
+/**
+ * Leaving the new constructor. What was written goes to the server first, and mostly that is all: the page is left a
+ * moment later and nothing is asked. The question comes only when it cannot go, and says where the words are then.
+ * Returns what the question is drawn with (data/LeaveSheet.tsx), or null.
+ */
+export function useSheetLeave(data: SheetData | null, navigate: (to: string) => void): ComponentProps<typeof LeavePrompt> | null {
+  const unsaved = useSyncExternalStore(data?.subscribe ?? NEVER, () => data !== null && isUnsaved(data.get().save));
+  const [asked, setAsked] = useState<{ why: Why; message?: string; busy?: boolean } | null>(null);
+  const way = useRef<Way | null>(null);
+  const goRef = useRef<(step: LeaveStep) => void>(() => undefined);
+
+  const settle = useCallback((goes: boolean) => {
+    const step = way.current;
+    way.current = null;
+    setAsked(null);
+    if (!step) return;
+    if (step.kind === 'out') step.done(goes);
+    else if (goes) goRef.current(step);
+  }, []);
+  const save = useCallback(async () => {
+    const step = way.current;
+    const outcome = await data?.save();
+    // Answered meanwhile («Остаться»), or another way out was pressed.
+    if (way.current !== step) return;
+    if (!outcome || outcome.kind === 'saved' || outcome.kind === 'waits') settle(true);
+    else setAsked({ why: outcome.kind, message: outcome.kind === 'failed' ? outcome.message : undefined });
+  }, [data, settle]);
+  const ask = useCallback((step: Way) => {
+    if (way.current?.kind === 'out') way.current.done(false);
+    way.current = step;
+    setAsked({ why: 'saving' });
+    void save();
+  }, [save]);
+
+  goRef.current = useLeaveGuard(unsaved, ask, navigate);
+  useEffect(() => (unsaved ? setLeaveCheck(() => new Promise<boolean>((done) => ask({ kind: 'out', done }))) : undefined), [unsaved, ask]);
+  // The network came back while the question stood: there is nothing to ask about any more.
+  useEffect(() => { if (!unsaved && way.current) settle(true); }, [unsaved, asked, settle]);
+  const why = asked?.why;
+  useEffect(() => {
+    if (why !== 'saving') return undefined;
+    const timer = window.setTimeout(() => setAsked({ why: 'slow' }), SLOW);
+    return () => window.clearTimeout(timer);
+  }, [why]);
+
+  if (!asked || !data || why === 'saving') return null;
+  const slow = why === 'slow';
+  const kept = hasSheetCopy(data.get().testId) ? LEAVE.kept : LEAVE.lost;
+  const cause = why === 'offline' ? LEAVE.offline : why === 'stale' ? LEAVE.stale : asked.message;
+  return {
+    title: slow ? LEAVE.slow : LEAVE.unsaved,
+    text: slow ? LEAVE.slowMore : [cause, kept].filter(Boolean).join(' '),
+    problem: null,
+    busy: asked.busy ?? false,
+    // While it is on its way, or was changed in another tab, there is nothing to press for it here.
+    saveLabel: slow || why === 'stale' ? null : LEAVE.save,
+    discardLabel: LEAVE.go,
+    stayLabel: LEAVE.stay,
+    onSave: () => { setAsked({ ...asked, busy: true }); void save(); },
+    onDiscard: () => settle(true),
+    onStay: () => settle(false),
+  };
+}
+const NEVER = () => () => undefined;
