@@ -419,9 +419,9 @@ light; the round's own `setCamera` comes after it. `createWorld` asked twice giv
 | `TrackWorld` (`worlds/track.ts`) | `SnowWorld` (`worlds/snow.ts`) |
 |---|---|
 | `lay({ map, bars }, letters, colours)` | `lay(n, letters, colours)` |
-| `bar(i, angle, up01)`, `rope(k01)` | `train(xs, tilts?, rocks?)`, `load(i, k01)`, `wagonLetter(i, scale, lift)` |
+| `bar(i, angle, up01)`, `rope(k01)` | `train(xs, tilts?, rocks?)`, `engine(x, rock)`, `steam(pieces)`, `load(i, k01, swell)`, `press(i, squash)`, `wagonLetter(i, scale, lift)` |
 | `ball(slot, x, y, z, spin, squash)`, `noBall(slot)` | `ball(slot, x, y, z, scale)`, `ring(slot, x, y, fill01)` |
-| `plate(i, angle, shake01)`, `letter(i, scale)` | `heap(slot, x, y, k01)`, `snowman(k01, burst01)` |
+| `plate(i, angle, shake01)`, `letter(i, scale)` | `heap(slot, x, y, scale, squash, z, turn)`, `snowman(scale, roll, squash)` |
 
 **Props** (`internal/props.ts`): a batch is one instanced draw, and one more with `outline`. The first batch of a prop
 uploads its geometry, the last one's `dispose` frees it, and the picture goes with the last prop of its set. `tint`
