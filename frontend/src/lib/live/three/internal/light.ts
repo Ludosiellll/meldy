@@ -3,7 +3,7 @@
  * light of a round's last seconds (setTension) and the short dip at the boss's blow. All of a look is one row of
  * numbers, so a change of light is one blend of two rows.
  *
- * The skies are dark at the top on purpose: the question board's white text lies there (6.7:1 by day, 11.6:1 at dusk).
+ * The skies are dark at the top on purpose: the question board's white text lies there (6.7:1 by day, 9.8:1 at dusk).
  */
 import * as THREE from 'three';
 import type { LightLook } from '../types';
@@ -26,7 +26,7 @@ const LOOKS: Record<LightLook, Look> = {
   arena: { sky: ['#2b2457', '#171a3a', '#0c0d22'], hemi: ['#ffffff', '#5a4a7a', 1.25], sun: ['#fff1dc', 2.2, [-12, 30, 16]], rim: ['#9cc4ff', 0.9], fog: ['#14163a', 46, 78], day: '#ffffff' },
   day: { sky: ['#2f56b8', '#5a8be0', '#a9d3f7'], hemi: ['#ffffff', '#6f9a63', 1.35], sun: ['#fff1dc', 2.3, [-12, 30, 16]], rim: ['#9cc4ff', 0.9], fog: ['#a9d3f7', 70, 120], day: '#ffffff' },
   // the far snow sinks into the dark of the sky: no hard horizon, and the board's text stays on dark
-  dusk: { sky: ['#26346f', '#3f55a3', '#e8a98f'], hemi: ['#dfe8ff', '#7f8fc2', 1.15], sun: ['#ffd9b0', 1.6, [-26, 15, 14]], rim: ['#9cc4ff', 1.1], fog: ['#2f4080', 58, 98], day: '#dde4f7' },
+  dusk: { sky: ['#2f3f7e', '#3f55a3', '#e8a98f'], hemi: ['#dfe8ff', '#7f8fc2', 1.15], sun: ['#ffd9b0', 1.6, [-26, 15, 14]], rim: ['#9cc4ff', 1.1], fog: ['#2f4080', 58, 98], day: '#dde4f7' },
 };
 const SKY_MIDDLE = 0.55;
 /** The dip at the blow: how long and how deep. */
