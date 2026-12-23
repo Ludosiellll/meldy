@@ -14,16 +14,15 @@ import { Maximize, Minimize, Users, Volume2, VolumeX } from 'lucide-react';
 import { useLivePictures } from '../../../lib/live/pictures';
 import { sharedPlaces } from '../../../lib/live/rules';
 import type { BossKind, HostState, LiveApi, RosterRow } from '../../../lib/live/types';
-import { STAND_LETTERS, type StandState, type StandTopEntry } from '../../../lib/live/move';
-import { ZONE_COLOURS } from '../../../lib/live/three';
+import { resKeys, type StandState, type StandTopEntry } from '../../../lib/live/move';
 import { qrCode, shortLink } from '../../../lib/quizzes/qr';
-import { BigPicture, OptionPic, StemFigure } from './figure';
+import { BigPicture, StemFigure } from './figure';
 import { fastestName } from './plan';
 import { useStandRoom } from './room';
+import { Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
 import { roundOf } from './rounds/registry';
 import { useStageScene } from './useStageScene';
-import { RANGES, STAND } from './copy';
-import { numberAnswer } from '../../../lib/live/numbers';
+import { STAND } from './copy';
 import { Thumb } from './Thumb';
 import { FpsReadout, fpsWanted } from './FpsReadout';
 import { Stage, useStageFit } from '../host/Stage';
@@ -65,14 +64,6 @@ export function Qr({ text }: { text: string }) {
     <svg className="lvst-qr" viewBox={`-1 -1 ${qr.size + 2} ${qr.size + 2}`} role="img" aria-label={`QR-код: ${shortLink(text)}`} shapeRendering="crispEdges">
       <path d={qr.path} fill="#0B121C" />
     </svg>
-  );
-}
-
-function Letter({ i, big = false }: { i: number; big?: boolean }) {
-  return (
-    <span className={`lvst-letter${big ? ' lvst-letter--big' : ''}`} style={{ background: ZONE_COLOURS[i % ZONE_COLOURS.length] }}>
-      {STAND_LETTERS[i] ?? '?'}
-    </span>
   );
 }
 
@@ -271,6 +262,8 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const qCount = rs?.q_count ?? s.q_count;
   const res = rs?.res ?? null;
   const { words } = roundOf(rs);
+  // every right zone of the question (several stay up in a question of several right answers)
+  const keys = phase === 'reveal' && res ? resKeys(res) : null;
   const inQuestion = phase === 'countdown' || phase === 'open' || phase === 'reveal';
   // the question's pictures: the database question's, while it is the round's
   const pics = useLivePictures(inQuestion && s.question && s.qi === qi ? s.question.pictures : undefined, game.picture);
@@ -288,7 +281,6 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
   const accuracy = rs?.acc ?? s.final?.accuracy_pct ?? null;
   // ?fps=1: a corner readout for checking the projector laptop (never by default)
   const showFps = useMemo(() => fpsWanted(), []);
-  const counts = res?.counts;
 
   return (
     <div className="lvst" data-phase={phase}>
@@ -326,22 +318,12 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
               </div>
             </div>
           ) : inQuestion && q ? (
-            phase === 'reveal' && res ? (
-              <div className="lvst-q lvst-q--reveal lvbt-q" key={`r${qi}`}>
-                <span className="lvst-hint">{STAND.right}</span>
-                <div className="lvst-answer">
-                  <Letter i={res.key} big />
-                  <span>{q.options[res.key]}</span>
-                </div>
-                {/* a number played as ranges: the true value inside the right range (20261102090200_live_ranges.sql) */}
-                {res.num && res.num.forms.length > 0 ? (
-                  <span className="lvbt-range-value">{RANGES.value(numberAnswer(res.num.forms, res.num.tolerance, res.num.unit))}</span>
-                ) : null}
-              </div>
+            keys ? (
+              <RightAnswer key={`r${qi}`} options={q.options} keys={keys} num={res?.num ?? null} />
             ) : (
               <div className="lvst-q lvbt-q" key={`q${qi}`}>
                 <span className="lvst-hint">{words.board}</span>
-                {rs?.q?.ranges ? <span className="lvbt-multi">{RANGES.hint}</span> : null}
+                <RoundHint ranges={!!rs?.q?.ranges} multi={rs?.q?.multi} />
                 <h1 className="lvst-q-text" data-long={q.text.length > 70 ? '' : undefined}>
                   {q.text}
                 </h1>
@@ -361,39 +343,13 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         </section>
 
         {inQuestion && q ? (
-          <ol className="lvst-options lvbt-options" key={`o${qi}`} data-revealed={phase === 'reveal' && res ? '' : undefined} data-wide={q.options.length > 4 ? '' : undefined}>
-            {q.options.map((text, i) => (
-              <li key={i} data-key={res && res.key === i ? '' : undefined} data-dim={res && res.key !== i ? '' : undefined}>
-                <Letter i={i} />
-                <OptionPic pic={pics.options[i]} />
-                <span className="lvst-opt-text">{text}</span>
-                <b
-                  className="lvst-opt-count"
-                  ref={(el) => {
-                    countRefs.current[i] = el;
-                  }}
-                >
-                  {counts ? nb(counts[i] ?? 0) : '0'}
-                </b>
-              </li>
-            ))}
-          </ol>
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={res?.counts ?? null} pics={pics.options} countRefs={countRefs} />
         ) : null}
         </div>
 
         {phase === 'reveal' && res ? (
           <div className="lvst-result" key={`res${qi}`}>
-            <div className="lvst-stood">
-              {res.stood > 0 ? (
-                <>
-                  {words.counted(res.stood, res.of).before}
-                  <b>{words.counted(res.stood, res.of).n}</b>
-                  {words.counted(res.stood, res.of).after}
-                </>
-              ) : (
-                words.nobody
-              )}
-            </div>
+            <Counted words={words} n={res.stood} of={res.of} />
             {fastest ? <div className="lvst-fastest">{STAND.fastest(fastest.name, fastest.pts)}</div> : null}
           </div>
         ) : null}

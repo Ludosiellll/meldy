@@ -11,6 +11,7 @@ import { createFakeServer } from '../../../lib/live/fake';
 import type { HostState, Settings } from '../../../lib/live/types';
 import { LiveHostView } from '../../../pages/live/LiveHostPage';
 import { saveHostInfo, saveHostToken } from '../host/hostSession';
+import { FakeSocket, say as room, welcomeOf } from './fakeRoom';
 // the lazy screen, loaded before the clock is faked
 import './MixedHost';
 
@@ -19,37 +20,6 @@ vi.mock('../../../lib/live/three', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/live/three')>()),
   loadKit: () => Promise.reject(new Error('no WebGL in the test')),
 }));
-
-class FakeSocket {
-  static all: FakeSocket[] = [];
-  readyState = 0;
-  binaryType = 'blob';
-  sent: string[] = [];
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onclose: ((ev: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor(public url: string) {
-    FakeSocket.all.push(this);
-  }
-  send(data: string) {
-    this.sent.push(data);
-    if (typeof data === 'string' && data.includes('"t":"ping"')) queueMicrotask(() => this.text({ t: 'pong', c: JSON.parse(data).c, tick: 1, ms: 1 }));
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-  text(obj: unknown) {
-    this.onmessage?.({ data: JSON.stringify(obj) });
-  }
-  cmds() {
-    return this.sent.map((d) => JSON.parse(d) as { t: string; op?: string }).filter((m) => m.t === 'cmd');
-  }
-}
 
 const SETTINGS: Settings = { mode: 'boss', time_s: 10, speed: true, who: 'pin', chat_names: false, stand_every: 3, boss: 'clock' };
 const hello = { t: 'stand', k: 'hello', v: 1, boss: 'clock', q_count: 6, time_s: 10, speed: true, stage: [800, 520, 80], floor: { x: 20, y: 160, tile: 60, cols: 26, rows: 12 }, letters: ['А', 'Б', 'В', 'Г'], alarm_ms: 3000, fall_ms: 900, floor_ms: 4000, mixed: { every: 3, rounds: [2, 5] } };
@@ -61,13 +31,7 @@ async function tick(ms: number) {
   });
 }
 const space = () => fireEvent.keyDown(window, { key: ' ' });
-const sock = () => FakeSocket.all[FakeSocket.all.length - 1];
-async function room(msg: unknown) {
-  await act(async () => {
-    sock().text(msg);
-  });
-}
-
+const sock = () => FakeSocket.last;
 async function start() {
   const api = createFakeServer({ bots: 3, latencyMs: 0, demoPin: null, autoHost: false, fastBots: true, seed: 11 });
   const g = await api.create({ container_id: 'c', subject_ids: ['s'], count: 6 }, SETTINGS);
@@ -83,7 +47,7 @@ async function start() {
   const s0 = await server();
   // the room: the host's welcome with everyone's names, the mode's hello and state
   sock().open();
-  await room({ t: 'welcome', v: 1, role: 'host', tick: 100, ms: 5000, hz: 20, snap: 2, q: 10, speed: 260, r: 18, npc_r: 26, map: { w: 1600, h: 900, solids: [], zones: [], spawns: [[800, 520]], npc_spawns: [] }, roster: s0.roster.map((r, i) => [i + 1, 0, r.player_id, r.name, r.look]), frozen: false });
+  await room(welcomeOf(s0.roster));
   await room(hello);
   await room(state({}));
   return { api, g, view, server };

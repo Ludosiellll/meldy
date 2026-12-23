@@ -17,8 +17,7 @@
  *   floor brings them back. A round the room never wrote says «Мини-игра не засчитана», with no stomp.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { STAND_LETTERS, resKeys, type StandResult, type StandState } from '../../../lib/live/move';
-import { ZONE_COLOURS } from '../../../lib/live/three';
+import { resKeys, type StandResult, type StandState } from '../../../lib/live/move';
 import type { ShownPictures } from '../../../lib/live/pictures';
 import { rightKeys, type BossKind, type HostState } from '../../../lib/live/types';
 import { BANNER, BATTLE, MIXED, nb } from '../host/copy';
@@ -27,15 +26,15 @@ import { readHostToken } from '../host/hostSession';
 import { STAGE_H } from '../host/layout';
 import { hostSound, type HostSound } from '../host/sound';
 import { useStageWidth } from '../host/Stage';
-import { BigPicture, OptionPic, StemFigure } from './figure';
+import { BigPicture, StemFigure } from './figure';
 import { FpsReadout, fpsWanted } from './FpsReadout';
 import { arenaOn, revealPlan, strongest } from './mixed';
 import { useStandRoom } from './room';
+import { Counted, RightAnswer, RoundHint, RoundOptions } from './RoundBoard';
 import { roundOf } from './rounds/registry';
 import type { StandScene } from './scene';
 import { useStageScene } from './useStageScene';
-import { BATTLE_3D, MULTI_ZONES, RANGES, STAND } from './copy';
-import { numberAnswer } from '../../../lib/live/numbers';
+import { BATTLE_3D, STAND } from './copy';
 import '../host/host.css';
 import './stand.css';
 
@@ -132,14 +131,6 @@ export function useMixedReveal(rs: StandState | null, scene: RefObject<StandScen
   return view;
 }
 
-function Letter({ i, big = false }: { i: number; big?: boolean }) {
-  return (
-    <span className={`lvst-letter${big ? ' lvst-letter--big' : ''}`} style={{ background: ZONE_COLOURS[i % ZONE_COLOURS.length] }}>
-      {STAND_LETTERS[i] ?? '?'}
-    </span>
-  );
-}
-
 /** The battle's HP bar (the same look as HostScreen's), its numbers from the reveal or the database. */
 export const ArenaHp = memo(function ArenaHp({ hp, max, width }: { hp: number; max: number; width: number }) {
   const k = max > 0 ? Math.max(0, Math.min(1, hp / max)) : 1;
@@ -182,8 +173,8 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
   const qi = own ? own.qi : s.qi;
   const q = own?.q ?? (s.question ? { text: s.question.text, options: s.question.options } : null);
   const res = phase === 'reveal' ? (own?.res ?? null) : null;
-  const keys = res ? resKeys(res) : phase === 'reveal' && s.result && s.result.qi === qi ? rightKeys(s.result) : null;
-  const key = keys && keys.length > 0 ? keys[0] : null;
+  const told = res ? resKeys(res) : phase === 'reveal' && s.result && s.result.qi === qi ? rightKeys(s.result) : [];
+  const keys = told.length > 0 ? told : null;
   // several right zones: the database's question says how many (the room's q too)
   const multi = own?.q?.multi ?? (s.question && s.question.qi === qi ? s.question.multi : undefined);
   // a number played as ranges (20261102090200_live_ranges.sql): the hint, and the true value at the reveal
@@ -202,7 +193,6 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
   // the pictures are the database question's: only while it is this round's
   const ownPics = pics && s.question && s.qi === qi ? pics : null;
   const stem = ownPics?.stem;
-  const wide = !!q && q.options.length > 4;
   const { words } = roundOf(own);
   return (
     <div className="lvmx" data-phase={phase}>
@@ -210,23 +200,12 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
       <div className="lvst-head lvmx-head" style={{ width: Math.min(1100, width - 700), top: BOARD_TOP }}>
         <section className="lvst-board lvbt-board" aria-live="polite" data-pic={q && stem !== undefined ? '' : undefined}>
           {q && stem !== undefined ? <StemFigure stem={stem} big={big} onToggle={() => setBig((v) => !v)} /> : null}
-          {q && phase === 'reveal' && key !== null ? (
-            <div className="lvst-q lvst-q--reveal lvbt-q" key={`r${qi}`}>
-              <span className="lvst-hint">{keys && keys.length > 1 ? BATTLE_3D.rightMany : STAND.right}</span>
-              <div className="lvst-answer" data-many={keys && keys.length > 1 ? '' : undefined}>
-                {(keys ?? []).map((k) => (
-                  <span key={k} className="lvbt-key">
-                    <Letter i={k} big />
-                    <span>{q.options[k]}</span>
-                  </span>
-                ))}
-              </div>
-              {num && num.forms.length > 0 ? <span className="lvbt-range-value">{RANGES.value(numberAnswer(num.forms, num.tolerance, num.unit))}</span> : null}
-            </div>
+          {q && keys ? (
+            <RightAnswer key={`r${qi}`} options={q.options} keys={keys} num={num} />
           ) : q ? (
             <div className="lvst-q lvbt-q" key={`q${qi}`}>
               <span className="lvst-hint">{BATTLE_3D.mini(words.board)}</span>
-              {ranges ? <span className="lvbt-multi">{RANGES.hint}</span> : multi && multi > 1 ? <span className="lvbt-multi">{MULTI_ZONES.hint(multi)}</span> : null}
+              <RoundHint ranges={ranges} multi={multi} />
               {s.calm ? <span className="lvbt-calm">{BATTLE_3D.calm}</span> : null}
               <h1 className="lvst-q-text" data-long={q.text.length > 70 ? '' : undefined}>
                 {q.text}
@@ -244,39 +223,13 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
             ))}
           </ol>
         ) : q ? (
-          <ol className="lvst-options lvbt-options" key={`o${qi}`} data-revealed={key !== null ? '' : undefined} data-wide={wide ? '' : undefined}>
-            {q.options.map((text, i) => (
-              <li key={i} data-key={keys?.includes(i) ? '' : undefined} data-dim={keys && !keys.includes(i) ? '' : undefined}>
-                <Letter i={i} />
-                <OptionPic pic={ownPics?.options[i]} />
-                <span className="lvst-opt-text">{text}</span>
-                <b
-                  className="lvst-opt-count"
-                  ref={(el) => {
-                    if (countRefs.current) countRefs.current[i] = el;
-                  }}
-                >
-                  {counts ? nb(counts[i] ?? 0) : '0'}
-                </b>
-              </li>
-            ))}
-          </ol>
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={counts} pics={ownPics?.options} countRefs={countRefs} />
         ) : null}
       </div>
 
       {phase === 'reveal' && stood ? (
         <div className="lvst-result lvmx-result" key={`res${qi}`}>
-          <div className="lvst-stood">
-            {stood.n > 0 ? (
-              <>
-                {words.counted(stood.n, stood.of).before}
-                <b>{words.counted(stood.n, stood.of).n}</b>
-                {words.counted(stood.n, stood.of).after}
-              </>
-            ) : (
-              words.nobody
-            )}
-          </div>
+          <Counted words={words} n={stood.n} of={stood.of} />
           {fastest && fastest.name ? <div className="lvst-fastest">{MIXED.fastest(fastest.name, fastest.dmg)}</div> : null}
         </div>
       ) : null}

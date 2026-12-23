@@ -11,6 +11,7 @@ import { createFakeServer, EXAMPLE_QUESTIONS, PICTURE_QUESTIONS, type FakeQuesti
 import type { HostState, Settings } from '../../../lib/live/types';
 import { LiveHostView } from '../../../pages/live/LiveHostPage';
 import { saveHostInfo, saveHostToken } from '../host/hostSession';
+import { FakeSocket } from './fakeRoom';
 
 // The scene: every call recorded; `fail` makes its start reject (no WebGL).
 const rec = vi.hoisted(() => ({ calls: [] as Array<[string, unknown[]]>, fail: false }));
@@ -34,30 +35,6 @@ vi.mock('./scene', () => {
 });
 // the lazy screen, loaded before the clock is faked
 import './BattleHost';
-
-class FakeSocket {
-  static all: FakeSocket[] = [];
-  readyState = 0;
-  binaryType = 'blob';
-  sent: string[] = [];
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onclose: ((ev: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor(public url: string) {
-    FakeSocket.all.push(this);
-  }
-  send(data: string) {
-    this.sent.push(data);
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = 1;
-    this.onopen?.();
-  }
-}
 
 const SETTINGS: Settings = { mode: 'boss', time_s: 10, speed: true, who: 'pin', chat_names: false };
 
