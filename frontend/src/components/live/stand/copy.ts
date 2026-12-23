@@ -14,7 +14,6 @@ export const STAND = {
   question: (i: number, n: number) => `Вопрос ${i} из ${n}`,
   pin: (pin: string) => `PIN ${pin.length === 6 ? `${pin.slice(0, 3)}${NBSP}${pin.slice(3)}` : pin}`,
   questions: (n: number) => count(n, QUESTIONS),
-  caught: 'Поймал',
   right: 'Верный ответ',
   alive: 'Живы',
   ghosts: 'Призраки',

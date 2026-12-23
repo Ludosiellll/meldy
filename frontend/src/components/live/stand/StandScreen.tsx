@@ -376,12 +376,6 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
                   <i className="lvst-dot lvst-dot--ghost" />
                   {STAND.ghosts} <b ref={ghostsRef}>0</b>
                 </span>
-                {rs && (rs.caught ?? 0) > 0 ? (
-                  <span className="lvst-pill lvst-pill--caught">
-                    <i className="lvst-dot lvst-dot--caught" />
-                    {STAND.caught} <b>{nb(rs.caught ?? 0)}</b>
-                  </span>
-                ) : null}
               </>
             )}
           </div>

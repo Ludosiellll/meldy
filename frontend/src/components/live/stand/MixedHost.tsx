@@ -249,12 +249,6 @@ export function MixedBoard({ s, rs, pics, reveal, nameOf, timerRef, countRefs, f
             <i className="lvst-dot lvst-dot--ice" />
             {MIXED.frozen} <b ref={frozenRef}>0</b>
           </span>
-          {(own?.caught ?? 0) > 0 ? (
-            <span className="lvst-pill lvst-pill--caught">
-              <i className="lvst-dot lvst-dot--caught" />
-              {MIXED.caught} <b>{nb(own?.caught ?? 0)}</b>
-            </span>
-          ) : null}
         </div>
       </div>
 

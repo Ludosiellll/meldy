@@ -10,10 +10,17 @@ import { saveHostToken } from '../host/hostSession';
 import type { HostGame } from '../host/useHostGame';
 import { HELLO, revealed, state } from './fakeKit';
 import { FakeSocket, say, welcomeOf } from './fakeRoom';
+import type { StandHud } from './scene';
 import { StandScreen } from './StandScreen';
 
+/** What the scene tells the screen: the test plays the scene. */
+const scene = vi.hoisted(() => ({ hud: null as unknown }));
+const hud = () => scene.hud as StandHud;
 vi.mock('./scene', () => ({
   StandScene: class {
+    constructor(_canvas: unknown, _room: unknown, told: unknown) {
+      scene.hud = told;
+    }
     start = () => Promise.resolve();
     dispose() {}
     setLooks() {}
@@ -60,6 +67,15 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('beside a chase: who is alive, and the ghosts once there are any; no count of the catches', async () => {
+  const { view } = await start();
+  await say(state({ chase: true, caught: 5 }));
+  const pills = () => [...view.container.querySelectorAll<HTMLElement>('.lvst-pill')].filter((p) => !p.hidden).map((p) => p.textContent);
+  expect(pills()).toEqual(['Живы 3']);
+  hud().tally([1, 1, 0, 0], 2, 1, 0);
+  expect(pills()).toEqual(['Живы 2', 'Призраки 1']);
 });
 
 describe('a question of several right answers', () => {
