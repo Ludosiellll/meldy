@@ -54,6 +54,18 @@ export function createActs(data: SheetData, place: Place) {
     return [now.dataset.f as SheetField, now.selectionStart];
   };
 
+  /** Refused by the server, a line comes back: the caret goes back to it, unless the hand has gone on meanwhile. */
+  const backTo = (id: string, line: SheetField, near: SheetField) => {
+    const sent = draftOf(id);
+    const off = data.subscribe(() => {
+      const question = data.get().questions.get(id);
+      const back = question?.hold?.status === 'closed' && question.hold.what === 'removed';
+      if (!back && question?.draft === sent) return;
+      off();
+      if (back && caretIn(id)[0] === near) place.open(id, line);
+    });
+  };
+
   const acts = {
     indexOf,
     endOfPage,
@@ -112,7 +124,10 @@ export function createActs(data: SheetData, place: Place) {
     },
     /** False: people have answered with this line, so it stays and the question says why. */
     dropLine(id: string, sort: LineSort, at: number): boolean {
-      if (sort !== 'form' && !data.may(id, sort === 'opt' ? 'removed' : 'count', sort === 'opt' ? at : undefined)) return false;
+      if (sort !== 'form' && !data.may(id, sort === 'opt' ? 'removed' : 'count', sort === 'opt' ? at : undefined)) {
+        if (sort === 'opt') place.open(id, `opt:${at}`);
+        return false;
+      }
       const near = Math.max(0, at - 1);
       if (sort === 'form') data.edit(id, (draft) => ({ ...draft, forms: joinForms(without(formList(draft), at)) }));
       else if (sort === 'extra') data.edit(id, (draft) => ({ ...draft, extras: without(draft.extras ?? [], at) }));
@@ -124,6 +139,7 @@ export function createActs(data: SheetData, place: Place) {
       }
       const left = draftOf(id);
       place.open(id, sort === 'pair' ? `left:${near}` : sort === 'extra' && !left?.extras?.length ? `right:${(left?.options.length ?? 1) - 1}` : (`${sort}:${near}` as SheetField));
+      if (sort === 'opt') backTo(id, `opt:${at}`, `opt:${near}`);
       return true;
     },
     moveItem(id: string, from: number, to: number): void {
@@ -183,7 +199,7 @@ export function createActs(data: SheetData, place: Place) {
       act();
       if (indexOf(id) >= 0) return;
       const near = blocks()[at] ?? blocks()[at - 1];
-      if (near) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-scroller] [data-id="${near.id}"]`)?.focus({ preventScroll: true }));
+      if (near) requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-scroller] [data-id="${near.id}"]`)?.focus({ preventScroll: true }); });
     },
     moveTo(id: string, index: number): void {
       const [field, at] = caretIn(id);

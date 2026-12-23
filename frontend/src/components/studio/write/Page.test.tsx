@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SheetField, SheetTools } from '../../../types/sheet';
+import type { SheetData, SheetField, SheetTools } from '../../../types/sheet';
 import { sheetSize } from '../../../types/sheet';
 import { newBlock } from '../../../lib/studio/doc';
 import { formList } from '../../../lib/studio/sheetModel';
+import { openSheet } from '../data/openSheet';
+import { long, onServer } from '../data/testkit/onServer';
 import { createPlace } from '../frame/place';
 import { createFakePictures } from '../testkit/fakePictures';
 import { createFakeSheet, type SheetExample } from '../testkit/fakeSheet';
@@ -20,8 +22,7 @@ const WORDS = sheetWords(false);
 const plain = (node: Element | null) => (node?.textContent ?? '').replace(/\u00a0/g, ' ');
 
 /** The sheet over the fake data: what a teacher does, and what the data hears of it. */
-function stand(from: SheetExample, width = 1366) {
-  const data = createFakeSheet(from, { pause: 0 });
+function stand(from: SheetExample, width = 1366, data: SheetData = createFakeSheet(from, { pause: 0 })) {
   const place = createPlace(data);
   const tools: SheetTools = { openPaste: vi.fn(), openExamples: vi.fn(), openLecture: vi.fn() };
   const view = render(<Page data={data} place={place} tools={tools} pictures={createFakePictures(data, 0)} size={sheetSize(width)} />);
@@ -315,6 +316,19 @@ describe('a question people have met', () => {
     fireEvent.click(s.node('q2').querySelector('[data-ok]')!);
     fireEvent.click(s.node('q2').querySelector('[data-drop="1"]')!);
     expect(s.draft('q2').options).toHaveLength(3);
+  });
+  it('the server keeps an option the page did not know was chosen: the caret is on it again', async () => {
+    const { server, meta } = onServer(EXAMPLES.answered());
+    const sheet = await openSheet({ meta, server });
+    const s = stand(EXAMPLES.answered(), 1366, sheet.data);
+    vi.spyOn(sheet.data, 'may').mockReturnValue(true);
+    s.open(long('q2'), 'opt:3');
+    fireEvent.click(s.node(long('q2')).querySelector('[data-drop="3"]')!);
+    expect([s.draft(long('q2')).options.length, s.at()]).toEqual([3, 'opt:2']);
+    await act(async () => { await sheet.data.save(); });
+    expect(s.node(long('q2')).querySelector('[data-hold="closed"]')).not.toBeNull();
+    expect([s.draft(long('q2')).options.length, s.at()]).toEqual([4, 'opt:3']);
+    await sheet.close();
   });
   it('words wiped from such an option come back when the question is left, and it is said there why', () => {
     const s = stand(EXAMPLES.answered());
