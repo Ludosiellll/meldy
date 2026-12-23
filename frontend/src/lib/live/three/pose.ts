@@ -58,6 +58,8 @@ export interface PoseClip {
   from?: number;
   /** A run asked meanwhile cuts this `once` pose short: feet must not slide through a landing. */
   soft?: true;
+  /** Its own pace over the legs (UpperPose), for a caller that names none: 1.5 is half as fast again. */
+  pace?: number;
 }
 
 export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
@@ -75,7 +77,7 @@ export const POSE_CLIPS: Readonly<Record<Pose, PoseClip>> = {
   getup: { clip: 'Lie_StandUp', end: 'once' },
   taunt: { clip: 'Taunt', end: 'loop' },
   ready: { clip: 'Unarmed_Idle', end: 'loop' },
-  throw: { clip: 'Throw', end: 'once', from: 0.42 },
+  throw: { clip: 'Throw', end: 'once', from: 0.42, pace: 1.5 },
   nod: { clip: 'Hit_A', end: 'once', soft: true },
 };
 
@@ -239,7 +241,7 @@ export class UpperPose {
 
   constructor(private readonly clips: Readonly<Record<Pose, BakedClip>>) {}
 
-  play(pose: Pose | null, rate = 1): void {
+  play(pose: Pose | null, rate = (pose && POSE_CLIPS[pose].pace) || 1): void {
     if (pose === this.asked) {
       if (pose !== null) this.rate = rate;
       return;

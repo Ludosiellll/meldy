@@ -191,6 +191,18 @@ describe('the second pose of the arms', () => {
     expect(u.weight).toBe(0);
   });
 
+  it('a throw is faster than its clip unless the caller says how fast', () => {
+    const pace = (rate?: number) => {
+      const u = new UpperPose(layout());
+      u.play('throw', rate);
+      const from = u.t;
+      u.step(FRAME);
+      return (u.t - from) / FRAME;
+    };
+    expect(pace()).toBeCloseTo(1.5);
+    expect(pace(1)).toBeCloseTo(1);
+  });
+
   it('starts again after null', () => {
     const u = new UpperPose(layout());
     play(u, 'throw', 0.3);
