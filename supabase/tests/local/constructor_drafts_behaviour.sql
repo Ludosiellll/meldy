@@ -5,17 +5,18 @@
 --     writes, somebody answered, members learn it), asked and with the author's yes, the counts it answers with, and that
 --     an answer other than «saved» writes nothing;
 --  2. people, not attempts: two attempts of one guest are one, the author's trial counts for nothing, writing and
---     answered never count one person twice, an attempt left for 61 minutes no longer holds the question, a member who
---     left is not counted;
+--     answered never count one person twice, an attempt left for 61 minutes no longer holds the question unless its time
+--     limit still runs, a member who left is not counted;
 --  3. lines changing places: finished and open attempts keep what was chosen and their scores, in all four kinds with
 --     lines; Co and CO are two options; equal options; an open doubt; the author's trial that chose a removed option;
+--     what members chose day by day; the same table and the same answers for lines that are only a picture;
 --  4. content_rev and two tabs: what moves it and what does not, «changed» with the row, a repeated call, a patch that
 --     does not fit the other tab's row;
 --  5. an attempt open while the question changes: an answer that no longer fits is named, the others are saved, what was
 --     saved stays; taking an answer back still removes it;
 --  6. the drafts: saved with the page and alone, kept by the call of three parameters, one revision, the limits, who may
 --     read them, nothing of them in what a pupil gets;
---  7. deleting one and many, a blank of the palette, a repeated ref, the call of two parameters as before.
+--  7. deleting one and many, a repeated ref, the call of two parameters as before.
 -- A failure raises; success prints CONSTRUCTOR DRAFTS BEHAVIOUR PASSED.
 \set ON_ERROR_STOP 1
 begin;
@@ -141,7 +142,8 @@ insert into auth.users (id) values
   ('dddddddd-0000-0000-0000-000000000004') on conflict do nothing;
 
 -- 1. The table. Expected answers by state: nobody, somebody writes, somebody answered, members learn it.
-create temp table change (n int generated always as identity, what text, ref text, patch jsonb, nobody text, writing text, answered text, members text);
+create temp table change (n int generated always as identity, what text, ref text, patch jsonb, nobody text, writing text, answered text, members text,
+                          pictures boolean not null default false);
 insert into change (what, ref, patch, nobody, writing, answered, members) values
   ('the question''s words',     'one',  '{"stem":"Один?"}',                          'saved', 'saved', 'saved', 'saved'),
   ('an option''s words',        'one',  '{"options":["а","бэ","в"]}',                'saved', 'saved', 'saved', 'saved'),
@@ -184,15 +186,57 @@ insert into change (what, ref, patch, nobody, writing, answered, members) values
   ('a short answer instead',    'one',  '{"kind":"short","options":[],"correct":[],"answers":["б"]}', 'saved', 'closed kind', 'closed kind', 'ask members'),
   ('the right answer taken off','one',  '{"correct":[]}',                            'saved', 'closed no_key', 'closed no_key', 'ask members');
 
-create or replace function pg_temp.check_table(p_state text, p_counts text) returns int language plpgsql as $fn$
+-- The same for lines that are only a picture. Their words are written by the page and name the place («Рисунок Б»), so a
+-- picture that moves leaves the words where they were. «images» here: one letter for each line's picture (pg_temp.pics).
+insert into change (pictures, what, ref, patch, nobody, writing, answered, members) values
+  (true, 'a picture replaced',         'one',  '{"images":"adc"}',                      'saved', 'saved', 'saved', 'saved'),
+  (true, 'words for a picture',        'one',  '{"options":["Рисунок А","Выход","Рисунок В"]}', 'saved', 'saved', 'saved', 'saved'),
+  (true, 'two wrong pictures swapped', 'one',  '{"images":"cba"}',                      'saved', 'closed moved', 'saved', 'saved'),
+  (true, 'the right picture moved',    'one',  '{"images":"bac","correct":[0]}',        'saved', 'closed moved', 'saved', 'ask members'),
+  (true, 'moved and given words',      'one',  '{"images":"bac","options":["Выход","Рисунок Б","Рисунок В"],"correct":[0]}', 'saved', 'closed moved', 'saved', 'ask members'),
+  (true, 'another picture made right', 'one',  '{"images":"bac"}',                      'saved', 'closed moved', 'ask key', 'ask members'),
+  (true, 'a free picture removed',     'one',  '{"options":["Рисунок А","Рисунок Б"],"images":"bc","correct":[0]}', 'saved', 'closed removed', 'saved', 'ask members'),
+  (true, 'a chosen picture removed',   'many', '{"options":["Рисунок А","Рисунок Б","Рисунок В"],"images":"abd"}', 'saved', 'closed removed', 'closed removed', 'ask members'),
+  (true, 'a picture added in front',   'one',  '{"options":["Рисунок А","Рисунок Б","Рисунок В","Рисунок Г"],"images":"dabc","correct":[2]}', 'saved', 'closed added', 'saved', 'ask members'),
+  (true, 'two lines swapped',          'ord',  '{"images":"bac"}',                      'saved', 'closed moved', 'ask key', 'ask members'),
+  (true, 'pairs moved whole',          'mat',  '{"images":"ba","answers":["п2","п1","лишний"]}', 'saved', 'closed moved', 'saved', 'ask members'),
+  (true, 'other pairs',                'mat',  '{"images":"ba"}',                       'saved', 'closed moved', 'ask key', 'ask members');
+create or replace function pg_temp.pics(p_letters text) returns jsonb language sql stable as $fn$
+  select jsonb_build_object('stem', '[]'::jsonb, 'options', jsonb_agg(jsonb_build_array(pg_temp.c('x') || '/' || repeat(l, 64) || '.png') order by n))
+    from regexp_split_to_table(p_letters, '') with ordinality u(l, n)
+$fn$;
+-- An exam of pg_temp.exam whose lines are pictures.
+create or replace function pg_temp.exam_of_pictures(p_title text) returns void language plpgsql as $fn$
+begin
+  perform pg_temp.exam(p_title);
+  perform public.container_item_update(pg_temp.id('one'), jsonb_build_object('options', '["Рисунок А","Рисунок Б","Рисунок В"]'::jsonb, 'images', pg_temp.pics('abc')));
+  perform public.container_item_update(pg_temp.id('many'), jsonb_build_object('options', '["Рисунок А","Рисунок Б","Рисунок В","Рисунок Г"]'::jsonb, 'images', pg_temp.pics('abcd')));
+  perform public.container_item_update(pg_temp.id('ord'), jsonb_build_object('options', '["Рисунок А","Рисунок Б","Рисунок В"]'::jsonb, 'images', pg_temp.pics('abc')));
+  perform public.container_item_update(pg_temp.id('mat'), jsonb_build_object('options', '["Рисунок А","Рисунок Б"]'::jsonb, 'images', pg_temp.pics('ab')));
+end;
+$fn$;
+-- The pictures behind a saved answer, in its order, and what it is worth.
+create or replace function pg_temp.kept_pics(p_ref text, p_attempt uuid) returns text language sql stable as $fn$
+  select (select string_agg(substr(i.images -> 'options' -> k::int ->> 0, 38, 1), '' order by n) from unnest(w.chosen) with ordinality u(k, n)) || ' ' || g.credit
+    from meldy_private.quiz_graded(null, p_attempt) g
+    join public.quiz_answers w on w.attempt_id = g.attempt_id and w.item_id = g.item_id
+    join public.test_items i on i.id = g.item_id
+   where g.item_id = pg_temp.id(p_ref)
+$fn$;
+
+create or replace function pg_temp.check_table(p_state text, p_counts text, p_pictures boolean default false) returns int language plpgsql as $fn$
 declare
   v record;
   r jsonb;
   v_want text;
   v_n int := 0;
 begin
-  for v in select * from pg_temp.change order by n loop
+  for v in select * from pg_temp.change c where c.pictures = p_pictures order by n loop
     v_want := to_jsonb(v) ->> p_state;
+    if p_pictures and v.patch ? 'images' then
+      v.patch := v.patch || jsonb_build_object('images', pg_temp.pics(v.patch ->> 'images'));
+      v.what := 'pictures, ' || v.what;
+    end if;
     r := pg_temp.try(v.ref, v.patch, false);
     perform pg_temp.is(pg_temp.short(r), v_want, p_state || ': ' || v.what);
     if r ->> 'status' in ('ask', 'closed') then
@@ -273,7 +317,58 @@ begin
   -- the author's trial counts for nothing
   perform public.quiz_start(pg_temp.c('code'), 'Я сам');
   perform pg_temp.is((select o ->> 'writing' from public.container_items_people(pg_temp.c('x')::uuid) o), '0', 'the author''s trial is nobody');
-  perform pg_temp.ok(v_n = 6 * (select count(*) from pg_temp.change), 'every row of the table in the three states');
+  perform pg_temp.ok(v_n = 6 * (select count(*) from pg_temp.change where not pictures), 'every row of the table in the three states');
+end
+$t$;
+
+-- an attempt with a time limit is written until its time is over, however long nothing has been saved; a link that only
+-- closes some day gives its attempts a deadline too, and that one holds nothing
+do $t$
+declare
+  v_a uuid;
+  v_quiz uuid;
+begin
+  perform pg_temp.exam('На время');
+  select id into v_quiz from public.quizzes where code = pg_temp.c('code');
+  update public.quizzes set time_limit_s = 10800 where id = v_quiz;
+  v_a := pg_temp.start(1);
+  update public.quiz_attempts set started_at = now() - interval '61 minutes', deadline_at = now() + interval '119 minutes' where id = v_a;
+  perform pg_temp.is((public.container_items_people(pg_temp.c('x')::uuid) ->> 'writing')::int, 1, 'silent for 61 minutes of three hours: writes');
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"options":["б","а","в"],"correct":[0]}', true)), 'closed moved', 'silent for 61 minutes of three hours: an option is not moved');
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"kind":"multiple"}', true)), 'closed kind', 'nor the kind changed');
+  perform pg_temp.is(pg_temp.try_delete('one', true), 'closed delete', 'nor the question deleted');
+  perform pg_temp.say(1, v_a, pg_temp.a('one', 'chosen', '[1]'));
+  update public.quiz_answers set answered_at = now() - interval '61 minutes' where attempt_id = v_a;
+  perform pg_temp.is(pg_temp.try('one', '{"correct":[2]}', false) ->> 'writing', '1', 'nor counted as one who has answered');
+  update public.quiz_attempts set started_at = now() - interval '3 hours 10 seconds', deadline_at = now() - interval '10 seconds' where id = v_a;
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"options":["б","а","в"],"correct":[0]}', true)), 'closed moved', 'the last answers may still come');
+  update public.quiz_attempts set started_at = now() - interval '3 hours 30 seconds', deadline_at = now() - interval '30 seconds' where id = v_a;
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"options":["б","а","в"],"correct":[0]}', false)), 'saved', 'the time is over');
+
+  perform pg_temp.exam('До конца месяца');
+  update public.quizzes set closes_at = now() + interval '30 days' where code = pg_temp.c('code');
+  v_a := pg_temp.start(1);
+  perform pg_temp.ok((select deadline_at > now() + interval '29 days' from public.quiz_attempts where id = v_a), 'the link''s end is the attempt''s deadline');
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"kind":"multiple"}', true)), 'closed kind', 'begun just now');
+  update public.quiz_attempts set started_at = now() - interval '61 minutes' where id = v_a;
+  perform pg_temp.is(pg_temp.short(pg_temp.try('one', '{"kind":"multiple"}', true)), 'saved', 'left alone, it does not hold the question for a month');
+end
+$t$;
+
+-- lines that are only a picture, in the same states
+do $t$
+declare
+  v_a uuid;
+  v_n int;
+begin
+  perform pg_temp.exam_of_pictures('Рисунки');
+  v_n := pg_temp.check_table('nobody', '', true);
+  v_a := pg_temp.start(1);
+  v_n := v_n + pg_temp.check_table('writing', '0 0 1', true);
+  perform pg_temp.answer_all(1, v_a);
+  perform public.quiz_guest_finish(v_a, pg_temp.tok(1));
+  v_n := v_n + pg_temp.check_table('answered', '1 1 0', true);
+  perform pg_temp.ok(v_n = 6 * (select count(*) from pg_temp.change where pictures), 'every picture row in the three states');
 end
 $t$;
 
@@ -313,6 +408,26 @@ begin
   perform pg_temp.edit('num', '{"answers":["97"]}', true);
   r := pg_temp.try('num', '{"answers":["98"]}', false);
   perform pg_temp.is(concat_ws(' ', r ->> 'what', r ->> 'members'), 'key 0', 'a restarted question has no learners');
+end
+$t$;
+do $t$
+declare
+  v_x uuid;
+  r jsonb;
+begin
+  perform pg_temp.exam_of_pictures('Учат рисунки');
+  v_x := pg_temp.c('x')::uuid;
+  insert into public.container_members (container_id, user_id) values (v_x, 'cccccccc-0000-0000-0000-000000000003');
+  insert into public.test_item_states (user_id, item_id, container_id, subject_id, item_rev, seen, right_count)
+    select 'cccccccc-0000-0000-0000-000000000003', i.id, v_x, i.subject_id, i.rev, 1, 1 from public.test_items i where i.container_id = v_x;
+  perform pg_temp.check_table('members', '0 0 0', true);
+  -- another right order under the same words is another key: learning starts anew, the history has it, the words stay
+  insert into public.test_key_doubts (item_id, user_id, container_id, item_rev, proposed)
+    values (pg_temp.id('ord'), 'cccccccc-0000-0000-0000-000000000003', v_x, (pg_temp.row('ord')).rev, '{}');
+  r := pg_temp.edit('ord', jsonb_build_object('images', pg_temp.pics('cba')), true);
+  perform pg_temp.is(concat_ws(' ', r ->> 'status', r ->> 'rev_changed', r ->> 'doubts_resolved', r ->> 'rev' = (pg_temp.row('ord')).rev::text), 'saved true 1 t', 'another order of pictures');
+  perform pg_temp.is((pg_temp.row('ord')).options, '["Рисунок А","Рисунок Б","Рисунок В"]'::jsonb, 'their words are as they were');
+  perform pg_temp.ok(exists (select 1 from public.test_item_key_changes k where k.item_id = pg_temp.id('ord') and k.rev = (pg_temp.row('ord')).rev), 'the history has it');
 end
 $t$;
 
@@ -371,7 +486,67 @@ begin
   perform pg_temp.is(meldy_private.lines_map('{а,б,в}', '{раз,два,три}'), '{0,1,2}'::smallint[], 'all corrected');
   perform pg_temp.is(meldy_private.lines_map('{а,б,в,г}', '{бэ,в,г}'), null::smallint[], 'removed and corrected at once: cannot be told');
   perform pg_temp.is(meldy_private.lines_map('{}', '{}'), '{}'::smallint[], 'no lines');
+  -- words and pictures
+  perform pg_temp.is(meldy_private.lines_map('{см,см,см}', '{см,см,см}', '{a,b,c}', '{c,b,a}'), '{2,1,0}'::smallint[], 'equal words, other pictures');
+  perform pg_temp.is(meldy_private.lines_map('{см,см,см}', '{см,см}', '{a,b,c}', '{b,c}'), '{NULL,0,1}'::smallint[], 'equal words, one picture removed');
+  perform pg_temp.is(meldy_private.lines_map('{вход,выход}', '{вход,выход}', '{a,b}', '{b,a}'), '{0,1}'::smallint[], 'written words are the line, whatever its picture');
+  perform pg_temp.is(meldy_private.lines_map('{NULL,NULL,х}', '{х,NULL,у}', '{a,b,NULL}', '{NULL,a,b}'), '{1,2,0}'::smallint[], 'a picture that moved and got words');
+  perform pg_temp.is(meldy_private.lines_map('{NULL,NULL}', '{NULL,NULL}', '{a,b}', '{b,d}'), '{1,0}'::smallint[], 'one moved, one replaced');
+  perform pg_temp.is(meldy_private.lines_map('{NULL,NULL,NULL}', '{NULL,NULL}', '{a,b,c}', '{b,d}'), null::smallint[], 'one removed, one replaced: cannot be told');
   perform pg_temp.is(pg_temp.short(pg_temp.try('many', '{"options":["гэ","в","б"],"correct":[2]}', true)), 'closed count', 'what cannot be told is not guessed');
+end
+$t$;
+
+do $t$
+declare
+  v_a uuid;
+  v_percent text;
+begin
+  perform pg_temp.exam_of_pictures('Рисунки едут');
+  v_a := pg_temp.start(1);
+  perform pg_temp.answer_all(1, v_a);
+  v_percent := public.quiz_guest_finish(v_a, pg_temp.tok(1)) ->> 'percent';
+  perform pg_temp.is(concat_ws(', ', pg_temp.kept_pics('one', v_a), pg_temp.kept_pics('many', v_a), pg_temp.kept_pics('ord', v_a)), 'b 1, ac 0, abc 1', 'what was chosen');
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('one', jsonb_build_object('images', pg_temp.pics('cba')))), 'saved', 'two wrong pictures swapped');
+  perform pg_temp.is(pg_temp.kept_pics('one', v_a), 'b 1', 'the same picture');
+  -- what the page sends when the first picture is taken away: the words by place, the pictures and the key one up
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('one', jsonb_build_object('options', '["Рисунок А","Рисунок Б"]'::jsonb, 'correct', '[0]'::jsonb, 'images', pg_temp.pics('ba')))), 'saved', 'a picture nobody chose is removed');
+  perform pg_temp.is(pg_temp.kept_pics('one', v_a), 'b 1', 'still the same picture');
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('many', jsonb_build_object('images', pg_temp.pics('dcba'), 'correct', '[2,3]'::jsonb))), 'saved', 'the pictures turned round');
+  perform pg_temp.is(pg_temp.kept_pics('many', v_a), 'ca 0', '«а» and «в» in their new places');
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('mat', jsonb_build_object('images', pg_temp.pics('ba'), 'answers', '["п2","п1","лишний"]'::jsonb))), 'saved', 'pairs moved whole');
+  perform pg_temp.is(pg_temp.kept('mat', v_a), '{1,0} 0', 'each picture is still with the other''s pair');
+  perform pg_temp.is(public.quiz_guest_result(v_a, pg_temp.tok(1)) ->> 'percent', v_percent, 'the finished result is what it was');
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('ord', jsonb_build_object('images', pg_temp.pics('bac')))), 'ask key', 'another right order asks');
+  perform pg_temp.edit('ord', jsonb_build_object('images', pg_temp.pics('bac')), true);
+  perform pg_temp.is(pg_temp.kept_pics('ord', v_a), 'abc 0', 'the pupil''s order is what it was, wrong now');
+end
+$t$;
+
+-- What members chose day by day goes along while the key is the same: the author is told of the most chosen wrong option.
+do $t$
+declare
+  v_x uuid;
+  r jsonb;
+begin
+  perform pg_temp.exam('Ошибаются');
+  v_x := pg_temp.c('x')::uuid;
+  insert into auth.users (id) select ('eeeeeeee-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 3) g on conflict do nothing;
+  for g in 1..3 loop
+    insert into public.container_members (container_id, user_id) values (v_x, ('eeeeeeee-0000-0000-0000-00000000000' || g)::uuid);
+    perform pg_temp.as_user('eeeeeeee-0000-0000-0000-00000000000' || g);
+    r := public.record_test_answers(jsonb_build_array(jsonb_build_object('client_event_id', 'constructor' || g, 'item_id', pg_temp.id('one'), 'rev', 1,
+      'chosen', '[2]'::jsonb, 'kind', 'single', 'step', 'new', 'source', 'web', 'answered_at', now(), 'shown_order', '[2,0,1]'::jsonb, 'day', current_date)));
+    perform pg_temp.is(r -> 'results' -> 0 ->> 'status', 'saved', 'a member answers «в»');
+  end loop;
+  perform pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+  perform pg_temp.is(public.container_doubts(v_x) -> 0 -> 'top_wrong', '[2]'::jsonb, 'most chose «в»');
+  perform pg_temp.is(pg_temp.short(pg_temp.edit('one', '{"options":["в","б","а"]}')), 'saved', 'two wrong options swapped');
+  perform pg_temp.is(public.container_doubts(v_x) -> 0 -> 'top_wrong', '[0]'::jsonb, 'it is still «в»');
+  perform pg_temp.is((select distinct shown_order from public.test_answers where item_id = pg_temp.id('one')), '{0,2,1}'::smallint[], 'and it was shown first');
+  -- another key: the old answers are of another rev and stay as they were given
+  perform pg_temp.edit('one', '{"options":["б","в","а"],"correct":[0]}', true);
+  perform pg_temp.is((select distinct chosen from public.test_answers where item_id = pg_temp.id('one')), '{0}'::smallint[], 'answers to an older key stay');
 end
 $t$;
 
@@ -556,7 +731,7 @@ begin
 end
 $t$;
 
--- 7. Deleting many, blanks, a repeated ref, the call of two parameters.
+-- 7. Deleting many, a repeated ref, the call of two parameters.
 do $t$
 declare
   v_a uuid;
@@ -578,26 +753,6 @@ begin
   perform pg_temp.exam('Другой');
   perform pg_temp.is(public.container_items_delete(pg_temp.c('x')::uuid, array[pg_temp.c('other')::uuid], true) -> 'ids', '[]'::jsonb, 'another exam''s question');
   perform pg_temp.ok(exists (select 1 from public.test_items where id = pg_temp.c('other')::uuid), 'is still there');
-
-  -- the palette's words alone are nobody's question
-  perform public.container_items_add(pg_temp.c('s')::uuid, '[
-    {"ref":"b1","stem":"Новое утверждение","options":["Верно","Неверно"],"correct":[0]},
-    {"ref":"b2","stem":"Новый вопрос","options":["Вариант 1","Вариант 2"],"correct":[0]},
-    {"ref":"b3","stem":"Новый вопрос","kind":"short","answers":["ответ"]},
-    {"ref":"b4","stem":"Новый вопрос","kind":"number","answers":["0"]},
-    {"ref":"b5","stem":"Новый вопрос","kind":"order","options":["Вариант 1","Вариант 2","Вариант 3"]},
-    {"ref":"b6","stem":"Новый вопрос","kind":"match","options":["Вариант 1","Вариант 2"],"answers":["ответ 1","ответ 2"]},
-    {"ref":"b7","stem":"Новый вопрос ___","kind":"cloze","answers":["ответ"]},
-    {"ref":"b8","stem":"Новый вопрос","kind":"essay"},
-    {"ref":"r1","stem":"Снег белый","options":["Верно","Неверно"],"correct":[0]},
-    {"ref":"r2","stem":"Новый вопрос","options":["Вариант 1","Мой"],"correct":[0]},
-    {"ref":"r3","stem":"Новый вопрос","kind":"number","answers":["7"]},
-    {"ref":"r4","stem":"Новый вопрос","kind":"match","options":["Вариант 1","Вариант 2"],"answers":["ответ 1","мой"]},
-    {"ref":"r5","stem":"Новое утверждение","options":["Верно","Неверно"],"correct":[0],"explanation":"Потому"},
-    {"ref":"r6","stem":"0?","kind":"number","answers":["0"]}]');
-  perform pg_temp.is((select string_agg(i.import_ref, ' ' order by i.import_ref) from public.test_items i
-                       where i.id = any (meldy_private.quiz_pool(pg_temp.c('x')::uuid, array[pg_temp.c('s')::uuid])) and i.import_ref ~ '^[br][0-9]'),
-                     'r1 r2 r3 r4 r5 r6', 'the blanks are not drawn');
 
   -- the tab was closed between the question and the page: the same ref gives the same question
   r := public.container_items_add(pg_temp.c('s')::uuid, '[{"ref":"q:abcdefgh1","stem":"Раз","options":["а","б"],"correct":[]}]');

@@ -3,8 +3,9 @@
 # author's unfinished work, one rule for a change of a question that has people, answers that go with their lines) on a
 # scratch PostgreSQL 16 cluster: the base in the live order (question_kinds_base.sh, then every later migration before
 # this one) → which existing contracts and behaviours hold on it → the contract constructor_drafts.sql and
-# constructor_drafts_behaviour.sql fail before → the migration twice (the second changes nothing in the catalog; neither
-# table is rewritten; the functions the live site calls are untouched) → the contract, the behaviour and the races
+# constructor_drafts_behaviour.sql fail before → three tests sent and answered → the migration twice (the second changes
+# nothing in the catalog; neither table is rewritten; the functions the live site calls are untouched; the tests sent
+# before give the same questions, go on, and tell the same results) → the contract, the behaviour and the races
 # (constructor_drafts_locks.sh) → every existing contract and behaviour that held still holds → the rollback twice (each
 # replaced function byte for byte as its file wrote it, the catalog of the base) → the existing ones again → the
 # migration with unfinished work saved, the rollback over it (the work stays, the page opens and saves as before), the
@@ -86,12 +87,10 @@ CONTRACT=$SB/tests/constructor_drafts.sql
 BEHAVIOUR=$HERE/constructor_drafts_behaviour.sql
 # The functions this file replaces, and the file each comes back from (its newest body before this one).
 REPLACED=("public.test_doc_get(uuid)|migrations/20261019100000_test_docs.sql"
-          "meldy_private.quiz_pool(uuid, uuid[])|migrations/20261101090200_question_kinds_quiz.sql"
-          "meldy_private.quiz_doc_items(uuid)|migrations/20261107090500_studio_pages.sql"
           "meldy_private.quiz_answer_for(uuid, uuid, text, jsonb)|migrations/20261101090200_question_kinds_quiz.sql")
-# What the live site calls and this file must not touch.
+# What this file must not touch: what the live site calls, the guard of a question's rev, what chooses a link's questions.
 KEPT=("public.container_item_update(uuid, jsonb)" "public.test_doc_save(uuid, jsonb, integer)" "public.container_items_add(uuid, jsonb)"
-      "meldy_private.test_items_guard()")
+      "public.test_items_guard()" "meldy_private.quiz_pool(uuid, uuid[])" "meldy_private.quiz_doc_items(uuid)")
 defs() { local f; for f in "$@"; do q "select md5(pg_get_functiondef('${f%%|*}'::regprocedure)) || coalesce((select proacl::text from pg_proc where oid = '${f%%|*}'::regprocedure), 'none')"; done; }
 acl() { local f; for f in "$@"; do q "select coalesce(proacl::text, 'none') from pg_proc where oid = '${f%%|*}'::regprocedure"; done; }
 # The body of `name`'s CREATE OR REPLACE in `file`, character for character (between «as $fn$» and «$fn$;»).
@@ -118,6 +117,70 @@ all_hold() {  # <when>
 X=dddddddd-0000-4000-8000-0000000000e1
 as_author() { "${PSQL[@]}" -d $DB -c "select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-000000000004', false)" -c "set role authenticated" -c "$1" 2>&1 | tail -1; }
 PAGE='{"v":1,"title":"Т","theme":{"accent":"blue","background":{"kind":"plain"},"font":"onest","radius":"soft","density":"airy","answers":"list","buttons":"pill"},"layout":"one_by_one","blocks":[],"results":{"bands":[],"cta":null}}'
+
+# Tests sent before the migration, with what an author can have left in them: questions still in the palette's words («Новый
+# вопрос», «Вариант 1», «ответ»), with and without a right answer; a link of one such question; a page of the studio.
+# links: what a pupil who goes on, one who opens the link now and one who has handed in get, and what the author is told.
+O=dddddddd-0000-4000-8000-000000000005
+sent_links() { "${PSQL[@]}" -d $DB > "$WORK/last.log" 2>&1 <<SQL
+begin;
+insert into auth.users (id) values ('$O') on conflict do nothing;
+select set_config('request.jwt.claim.sub', '$O', true);
+do \$d\$
+declare
+  v_c uuid; v_s uuid; v_one uuid; v_code text; v_a uuid; v_tok text;
+  v_page jsonb := '$PAGE';
+begin
+  v_c := (public.container_create('Отправленный тест', null, '[{"title":"Вопросы"},{"title":"Один вопрос"}]') ->> 'container_id')::uuid;
+  select s.id into v_s from public.container_subjects s where s.container_id = v_c and s.title = 'Вопросы';
+  select s.id into v_one from public.container_subjects s where s.container_id = v_c and s.title = 'Один вопрос';
+  perform public.container_items_add(v_s, (select jsonb_agg(x || jsonb_build_object('ref', 'sent:' || n) order by n) from jsonb_array_elements('[
+    {"stem":"Снег белый","options":["Верно","Неверно"],"correct":[0]},
+    {"stem":"Новое утверждение","options":["Верно","Неверно"],"correct":[1],"keep_order":true},
+    {"stem":"Новый вопрос","options":["Вариант 1","Вариант 2","Вариант 3","Вариант 4"],"correct":[2]},
+    {"stem":"Новый вопрос","kind":"multiple","options":["Вариант 1","Вариант 2"],"correct":[0,1]},
+    {"stem":"Новый вопрос","kind":"short","answers":["ответ"]},
+    {"stem":"Новый вопрос","kind":"number","answers":["0"]},
+    {"stem":"Новый вопрос","kind":"order","options":["Вариант 1","Вариант 2","Вариант 3"]},
+    {"stem":"Новый вопрос","kind":"match","options":["Вариант 1","Вариант 2"],"answers":["ответ 1","ответ 2"]},
+    {"stem":"Новый вопрос ___","kind":"cloze","answers":["ответ"]},
+    {"stem":"Новый вопрос","kind":"essay"},
+    {"stem":"Новый вопрос","options":["Вариант 1","Вариант 2"],"correct":[]}]') with ordinality u(x, n)));
+  perform public.container_items_add(v_one, '[{"ref":"sent:one","stem":"Новое утверждение","options":["Верно","Неверно"],"correct":[0]}]');
+  perform public.test_doc_save(v_c, v_page || jsonb_build_object('blocks', (select jsonb_agg(jsonb_build_object('type', 'question',
+    'id', 'block' || lpad(i.position::text, 4, '0'), 'item_id', i.id, 'points', 1, 'required', false) order by i.position)
+    from public.test_items i where i.subject_id = v_s)), 0);
+  foreach v_code in array array[
+    public.quiz_create(v_c, jsonb_build_object('title', '1', 'subject_ids', jsonb_build_array(v_s), 'item_count', 10, 'guests', true)) ->> 'code',
+    public.quiz_create(v_c, jsonb_build_object('title', '2', 'subject_ids', jsonb_build_array(v_one), 'item_count', 1, 'guests', true)) ->> 'code',
+    public.quiz_create(v_c, '{"title":"3","design":true,"guests":true}') ->> 'code'] loop
+    for v_n in 1..2 loop  -- the first hands in, the second writes
+      v_tok := 'tok000000001' || v_n || repeat('Z', 30);
+      v_a := (public.quiz_guest_start(v_code, 'Ученик ' || v_n, v_tok) ->> 'attempt_id')::uuid;
+      perform public.quiz_guest_answer(v_a, v_tok, (select jsonb_agg(jsonb_build_object('item_id', i.id, 'chosen', '[1]'::jsonb))
+        from public.test_items i, public.quiz_attempts a where a.id = v_a and i.id = any (a.item_ids) and i.kind in ('single', 'multiple')));
+      if v_n = 1 then perform public.quiz_guest_finish(v_a, v_tok); end if;
+    end loop;
+  end loop;
+end
+\$d\$;
+commit;
+SQL
+}
+links() { "${PSQL[@]}" -d $DB 2>&1 <<SQL
+begin;
+select 'goes on', q.title, r - 'server_now' from public.quizzes q, lateral public.quiz_guest_start(q.code, 'Ученик 2', 'tok0000000012' || repeat('Z', 30)) r
+ where q.owner_id = '$O' order by q.title;
+select 'cover', q.title, public.quiz_preview(q.code) - 'server_now' from public.quizzes q where q.owner_id = '$O' order by q.title;
+select set_config('request.jwt.claim.sub', '$O', true) \g /dev/null
+select 'results', q.title, public.quiz_results(q.id) - 'server_now' from public.quizzes q where q.owner_id = '$O' order by q.title;
+select 'answers', a.id, public.quiz_attempt_answers(a.id) from public.quiz_attempts a join public.quizzes q on q.id = a.quiz_id where q.owner_id = '$O' order by a.id;
+select 'marks', g from public.quiz_attempts a join public.quizzes q on q.id = a.quiz_id, lateral meldy_private.quiz_graded(null, a.id) g where q.owner_id = '$O' order by a.id, g.ord;
+select 'opens', q.title, (select string_agg(i ->> 'id', ',' order by i ->> 'id') from jsonb_array_elements(r -> 'items') i)
+  from public.quizzes q, lateral public.quiz_guest_start(q.code, 'Новый', 'tok0000000019' || repeat('Z', 30)) r where q.owner_id = '$O' order by q.title;
+rollback;
+SQL
+}
 
 # The base: the live order up to the file before this one.
 if bash "$HERE/question_kinds_base.sh" $DB "$WORK" > "$WORK/base.out" 2>&1; then ok "$(tail -1 "$WORK/base.out")"
@@ -150,10 +213,13 @@ DBEFORE=$(defs "${REPLACED[@]}")
 ABEFORE=$(acl "${REPLACED[@]}")
 KBEFORE=$(defs "${KEPT[@]}")
 NODES=$(nodes)
-bodies_are && ok "on the base each of the four replaced functions is its file's body" || bad "the base's functions are not the files' bodies"
+bodies_are && ok "on the base each of the two replaced functions is its file's body" || bad "the base's functions are not the files' bodies"
 if holds "$CONTRACT" > /dev/null 2>&1; then bad "constructor_drafts.sql passes before the migration (it tests nothing)"; else ok "constructor_drafts.sql fails before the migration"; fi
 if passes "$BEHAVIOUR" > /dev/null 2>&1; then bad "constructor_drafts_behaviour passes before the migration (it tests nothing)"
 else ok "constructor_drafts_behaviour fails before the migration"; fi
+if sent_links; then ok "three tests sent and answered before the migration"; else bad "three tests sent"; grep -v NOTICE "$WORK/last.log" | head -4; fi
+links > "$WORK/links.before"
+is "$(grep -c '^opens' "$WORK/links.before") $(grep -c ERROR "$WORK/links.before")" "3 0" "each of them opens"
 step "migration, first apply" "$MIG"
 FMIG=$(fingerprint)
 [ "$FMIG" != "$FBEFORE" ] && ok "the migration changed the catalog" || bad "the migration changed nothing"
@@ -162,6 +228,10 @@ is "$(fingerprint)" "$FMIG" "a second apply changes nothing in the catalog"
 is "$(acl "${REPLACED[@]}")" "$ABEFORE" "the replaced functions keep their grants"
 is "$(defs "${KEPT[@]}")" "$KBEFORE" "what the live site calls is untouched, grants and all"
 is "$(nodes)" "$NODES" "neither table is rewritten"
+links > "$WORK/links.after"
+if cmp -s "$WORK/links.before" "$WORK/links.after"; then ok "the tests sent before give the same questions, go on, and tell the same results"
+else bad "a test sent before the migration changed"; diff "$WORK/links.before" "$WORK/links.after" | cut -c1-200 | head -6; fi
+q "delete from public.containers where owner_id = '$O'; delete from auth.users where id = '$O'" > /dev/null
 step "contract: constructor_drafts.sql" "$CONTRACT"
 if passes "$BEHAVIOUR"; then ok "behaviour: constructor_drafts_behaviour.sql"; else bad "behaviour: constructor_drafts_behaviour.sql"; fi
 if bash "$HERE/constructor_drafts_locks.sh" $DB "$WORK/locks" > "$WORK/locks.out" 2>&1; then OKS=$((OKS + $(grep -c '^  ok' "$WORK/locks.out")))
@@ -170,7 +240,7 @@ cat "$WORK/locks.out"
 all_hold "after the migration"
 step "rollback, first run" "$DOWN"
 step "rollback, second run (re-runnable)" "$DOWN"
-is "$(defs "${REPLACED[@]}")" "$DBEFORE" "the rollback restores the four functions byte for byte, with their grants"
+is "$(defs "${REPLACED[@]}")" "$DBEFORE" "the rollback restores the two functions byte for byte, with their grants"
 bodies_are && ok "after the rollback each body is its file's, character for character" || bad "after the rollback a body differs from its file"
 is "$(fingerprint)" "$FBEFORE" "the rollback restores the catalog before the migration"
 if holds "$CONTRACT" > /dev/null 2>&1; then bad "constructor_drafts.sql passes after the rollback"; else ok "constructor_drafts.sql fails after the rollback"; fi

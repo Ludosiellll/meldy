@@ -10,7 +10,7 @@ export interface ItemPeople {
   shown: number;
   /** Have a saved answer to it and are not writing now. */
   answered: number;
-  /** Write a quiz that has it: begun or answered within the last hour, not handed in. */
+  /** Write a quiz that has it: not handed in, and its time limit still runs or it was begun or answered within the last hour. */
   writing: number;
   /** Learn it day by day. In an answer about a change: only those whose learning of it would start anew. */
   members: number;

@@ -1,9 +1,8 @@
 -- Rollback of supabase/migrations/20261223120000_constructor_drafts.sql: public.test_doc_get as
--- 20261019100000_test_docs.sql wrote it, meldy_private.quiz_pool and meldy_private.quiz_answer_for as
--- 20261101090200_question_kinds_quiz.sql wrote them, meldy_private.quiz_doc_items as 20261107090500_studio_pages.sql
--- wrote it, each byte for byte (CREATE OR REPLACE keeps the grants); the new functions, the trigger
--- test_items_content_rev and public.test_items.content_rev dropped; then public.test_docs.drafts with its check, but only
--- when no page has unfinished work in it. Re-runnable.
+-- 20261019100000_test_docs.sql wrote it and meldy_private.quiz_answer_for as 20261101090200_question_kinds_quiz.sql wrote
+-- it, each byte for byte (CREATE OR REPLACE keeps the grants); the new functions, the trigger test_items_content_rev and
+-- public.test_items.content_rev dropped; then public.test_docs.drafts with its check, but only when no page has unfinished
+-- work in it. Re-runnable.
 --
 -- What is lost: nothing people wrote. A column that holds unfinished work stays, unread, and applying the migration again
 -- finds it there; to drop it after all, empty it first and run this file again. The saved answers that moved with their
@@ -34,42 +33,6 @@ begin
                                                'updated_at', d.updated_at)
             from public.test_docs d where d.container_id = p_container_id);
 end;
-$fn$;
-
--- meldy_private.quiz_pool: as 20261101090200_question_kinds_quiz.sql left it.
-create or replace function meldy_private.quiz_pool(p_container uuid, p_subjects uuid[])
-returns uuid[]
-language sql
-stable
-set search_path = ''
-as $fn$
-  select coalesce(pg_catalog.array_agg(i.id order by s.position, s.created_at, i.position, i.id), '{}'::uuid[])
-    from public.test_items i
-    join public.container_subjects s on s.id = i.subject_id
-   where i.container_id = p_container and i.subject_id = any (p_subjects)
-     and (i.keyed or i.kind = 'essay')
-$fn$;
-
--- meldy_private.quiz_doc_items: as 20261107090500_studio_pages.sql left it.
-create or replace function meldy_private.quiz_doc_items(p_container uuid)
-returns uuid[]
-language sql
-stable
-set search_path = ''
-as $fn$
-  select coalesce(pg_catalog.array_agg(x.id order by x.ord), '{}'::uuid[])
-    from (select i.id, pg_catalog.min(b.ord) as ord
-            from public.test_docs d
-           cross join lateral pg_catalog.jsonb_array_elements(
-                   case when pg_catalog.jsonb_typeof(d.doc -> 'blocks') = 'array' then d.doc -> 'blocks' else '[]'::jsonb end)
-                   with ordinality as b(x, ord)
-            join public.test_items i
-              on i.id = case when pg_catalog.jsonb_typeof(b.x) = 'object' and b.x ->> 'type' = 'question'
-                                  and (b.x ->> 'item_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                             then (b.x ->> 'item_id')::uuid end
-             and i.container_id = d.container_id and (i.keyed or i.kind = 'essay')
-           where d.container_id = p_container
-           group by i.id) x
 $fn$;
 
 -- meldy_private.quiz_answer_for: as 20261101090200_question_kinds_quiz.sql left it.
@@ -175,9 +138,10 @@ drop function if exists public.container_item_update(uuid, jsonb, boolean, integ
   public.container_items_people(uuid), public.test_doc_save(uuid, jsonb, integer, jsonb);
 drop function if exists meldy_private.answers_follow(public.test_items, public.test_items),
   meldy_private.item_change_held(public.test_items, public.test_items, boolean),
-  meldy_private.item_change(public.test_items, public.test_items), meldy_private.lines_map(text[], text[]),
+  meldy_private.item_change(public.test_items, public.test_items), meldy_private.lines_map(text[], text[], text[], text[]),
+  meldy_private.item_lines(public.test_items),
   meldy_private.quizzes_hold(uuid), meldy_private.item_people(uuid, uuid, integer), meldy_private.quiz_others(uuid, uuid),
-  meldy_private.quiz_answer_foreign(text, jsonb), meldy_private.item_blank(public.test_items);
+  meldy_private.quiz_answer_foreign(text, jsonb);
 
 -- 3. The columns.
 drop trigger if exists test_items_content_rev on public.test_items;

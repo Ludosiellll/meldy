@@ -9,6 +9,8 @@
 #   start, then delete    the question is not deleted
 #   edit, then edit       two tabs that saw the same question: one is saved, the other hears of it
 #   save, then save       two tabs that write their drafts over the same revision: one is saved, one is stale
+#   key, then delete      one tab is in the middle of a new right answer (it holds the question and goes for the exam's
+#                         row by a foreign key) while another deletes the question: the answer is saved, then it is deleted
 # Then a crowd: four pupils answer all the questions 200 times, each in its own order, while the author 200 times changes
 # words and keys, tries to move and remove options and reads who writes. Green when nobody met a deadlock and every saved
 # answer names an option of its question.
@@ -67,6 +69,11 @@ edit() { echo "$AUTHOR
 select concat_ws(' ', r ->> 'status', r ->> 'what') from public.container_item_update(:'q', '$1', true, 1) r;"; }
 DELETE="$AUTHOR
 select concat_ws(' ', r ->> 'status', r ->> 'what') from public.container_items_delete(:'c', array[:'q'::uuid], true) r;"
+# The same in two calls with time between them, so that the other tab is certainly in the middle of it.
+KEY="$AUTHOR
+select r ->> 'status' from public.container_item_update(:'q', '{\"stem\":\"Слова\"}', true) r;
+select pg_sleep(1) \\g /dev/null
+select r ->> 'status' from public.container_item_update(:'q', '{\"correct\":[0]}', true) r;"
 DRAFTS="$AUTHOR
 select 'rev ' || (public.test_doc_save(:'c', null, 1, '{\"v\":1,\"parts\":[]}') ->> 'rev');"
 
@@ -90,7 +97,7 @@ commit;
 SQL
   local waited=$((($(date +%s%N) - began) / 1000000))
   wait $t1
-  if [ "$(cat "$WORK/t1")" = "$5" ] && grep -q "$6" "$WORK/t2" && [ $waited -gt 300 ]; then ok "$1 — $5; waited, then: $6"
+  if [ "$(cat "$WORK/t1")" = "$5" ] && grep -q "$6" "$WORK/t2" && [ $waited -gt 300 ]; then ok "$1 — ${5//$'\n'/, }; waited, then: $6"
   else bad "$1" "first «$(head -2 "$WORK/t1" | tr '\n' ' ')», second «$(head -2 "$WORK/t2" | tr '\n' ' ')» after $waited ms"; fi
 }
 NO_V='{"options":["а","б"]}'
@@ -101,6 +108,7 @@ pair 'answer, then edit'  idle "$ANSWER"        "$(edit "$NO_V")" 'saved 1'     
 pair 'start, then delete' ''   "$START"         "$DELETE"         'began true 3'  'closed delete'
 pair 'edit, then edit'    ''   "$(edit '{"stem":"Первая"}')" "$(edit '{"stem":"Вторая"}')" 'saved' 'changed'
 pair 'save, then save'    ''   "$DRAFTS"        "$DRAFTS"         'rev 2'         'ERROR:  stale'
+pair 'key, then delete'   ''   "$KEY"           "$DELETE"         $'saved\nsaved' 'deleted'
 
 # The crowd: one session each, every call its own transaction.
 setup ''
