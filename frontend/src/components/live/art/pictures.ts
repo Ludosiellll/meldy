@@ -1,12 +1,14 @@
 /**
  * Loading the heroes' and the bosses' pictures (lib/live/three/poses.ts). A picture is asked for when it is shown; until a new pose is in,
- * the one before it stays, so a change of pose never blinks.
+ * the one before it stays, so a change of pose never blinks. Everything asks in the CORS mode, as a CSS mask always does: a picture
+ * asked for in another mode is loaded once more for the mask, and the clothes stay white for a few frames.
  */
 import { useEffect, useRef, useState } from 'react';
 import { BOSS_POSES, bossPoseUrl, HERO_POSES, heroPoseUrl, iceUrl } from '../../../lib/live/three/poses';
 import type { BossKind, Look } from '../../../lib/live/types';
 
-const ready = new Set<string>();
+/** Held on to, so the browser does not let go of them between two poses. */
+const ready = new Map<string, HTMLImageElement>();
 const coming = new Map<string, Promise<boolean>>();
 
 /** Asks for the picture; true once it can be drawn, false when it did not come (the next one to ask tries again). */
@@ -15,8 +17,9 @@ function loadPicture(url: string): Promise<boolean> {
   if (!p) {
     p = new Promise<boolean>((done) => {
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = () => {
-        ready.add(url);
+        ready.set(url, img);
         done(true);
       };
       img.onerror = () => {

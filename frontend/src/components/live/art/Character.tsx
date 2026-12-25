@@ -25,7 +25,12 @@ const cssUrl = (url: string) => `url("${url}")`;
 /** One pose, painted: the picture and the clothes are one element, so a change of face or ice repaints this one alone. */
 const Pose = memo(function Pose({ body, hat, colour, pose, layer }: Pick<Look, 'body' | 'hat' | 'colour'> & { pose: HeroPose; layer: 'base' | 'leap' }) {
   const shown = usePicture(heroPoseUrl(body, hat, pose));
-  return <span className={`lv-hero lv-hero--${layer}`} style={{ '--pic': cssUrl(shown), '--clothes': clothesHex(colour) } as CSSProperties} />;
+  return (
+    <span className={`lv-hero lv-hero--${layer}`} style={{ '--pic': cssUrl(shown), '--clothes': clothesHex(colour) } as CSSProperties}>
+      {/* an <img>, drawn in the very frame it is set; a CSS background can miss it and leave the hero out of that frame */}
+      <img src={shown} alt="" crossOrigin="anonymous" decoding="sync" draggable={false} />
+    </span>
+  );
 });
 
 export interface CharacterProps {

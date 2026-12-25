@@ -27,9 +27,10 @@ export interface BossProps {
   style?: CSSProperties;
 }
 
+/** `decoding="sync"`: the new pose is drawn in the very frame it is set; a CSS background can miss it and leave a blank one. */
 function Layer({ kind, pose, name }: { kind: BossKind; pose: BossPose; name: string }) {
   const url = usePicture(bossPoseUrl(kind, pose));
-  return <span className={`lv-boss__layer lv-boss__${name}`} style={{ backgroundImage: `url("${url}")` }} />;
+  return <img className={`lv-boss__layer lv-boss__${name}`} src={url} alt="" crossOrigin="anonymous" decoding="sync" draggable={false} />;
 }
 
 function poseOf(phase: BossPhase, hurt: boolean, move: BossMove): BossPose {

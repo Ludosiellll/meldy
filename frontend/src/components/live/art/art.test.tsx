@@ -16,7 +16,7 @@ const readCss = async (): Promise<string> =>
   ((await import(/* @vite-ignore */ NODE_FS)) as { readFileSync(p: string, e: 'utf8'): string }).readFileSync(`${HERE.slice(0, HERE.lastIndexOf('/'))}/live-art.css`, 'utf8');
 
 const pictures = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.lv-hero')].map((e) => e.style.getPropertyValue('--pic'));
-const layers = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.lv-boss__layer')].map((e) => e.style.backgroundImage);
+const layers = (root: HTMLElement) => [...root.querySelectorAll<HTMLImageElement>('.lv-boss__layer:not(.lv-boss__flash)')].map((e) => cssUrl(e.getAttribute('src')!));
 const cssUrl = (url: string) => `url("${url}")`;
 
 describe('live art', () => {
