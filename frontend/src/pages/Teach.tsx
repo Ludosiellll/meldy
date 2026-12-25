@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useFrame } from '../components/exams/useFrame';
@@ -24,7 +25,7 @@ function Arrow() {
 /**
  * /teach — the teacher's first screen (advice at the final of 20.11; owner, 21.11): the three things a teacher comes
  * for, each one press away and said in a staff room's words, then what they have already made — their tests with the
- * контрольные and results (the same cards as «Тесты») and the exams they gave a group. Nothing here is new machinery:
+ * links and results (the same cards as «Тесты») and the exams they gave a group. Nothing here is new machinery:
  * every action opens a page the app already has. «Сегодня», the student's plan, is one link below.
  */
 export default function Teach() {
@@ -34,7 +35,8 @@ export default function Teach() {
   const { layer, probe } = useContainerLayer();
   const frame = useFrame<HTMLDivElement>();
   const containers = layer.mode === 'on' ? layer.overview.containers : [];
-  const tests = containers.filter(isOwnTest);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const tests = containers.filter((one) => isOwnTest(one) && !removed.has(one.id));
   const exams = containers.filter((container) => container.role === 'owner' && !isOwnTest(container));
 
   const toStudent = () => {
@@ -64,12 +66,12 @@ export default function Teach() {
         ))}
       </ul>
 
-      {tests.length > 0 ? (
+      {tests.length > 0 || removed.size > 0 ? (
         <section className="tc-block" aria-labelledby="tc-tests-h">
           <h2 className="tc-h2" id="tc-tests-h">
             {TEACH.testsTitle}
           </h2>
-          <TestsView tests={tests} />
+          <TestsView tests={tests} onRemoved={(id) => setRemoved((was) => new Set(was).add(id))} />
         </section>
       ) : null}
 

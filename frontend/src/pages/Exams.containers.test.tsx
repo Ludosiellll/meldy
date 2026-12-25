@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({ listExams: vi.fn(), fetchQuestionEvents: vi.fn
 const layer = vi.hoisted(() => ({ overview: null as null | (() => unknown) }));
 
 vi.mock('../lib/supabase', () => ({ supabase: {} }));
+vi.mock('../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: vi.fn(async () => false), alert: vi.fn(async () => undefined) }) }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' }, loading: false }) }));
 vi.mock('../api/exams', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/exams')>();
@@ -434,7 +435,7 @@ describe('«Экзамены» with exam containers', () => {
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'Тесты' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Что показать' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Быстрая контрольная' })).toHaveAttribute('href', '/tests/quick');
+    expect(screen.getByRole('link', { name: 'Новый тест' })).toHaveAttribute('href', '/tests/new');
   });
 
   it('a group student (every exam someone else’s, nothing of its own): one quiet «Создать свой экзамен или тест» that opens the doors', async () => {
@@ -668,7 +669,7 @@ describe('«Экзамены»: the author’s own test and the line after «У�
     fireEvent.click(within(switcher).getByRole('button', { name: /^Тесты/ }));
     expect(await screen.findByRole('link', { name: 'Кислоты и основания' })).toHaveAttribute('href', '/exams/c/c-t');
     expect(screen.getByRole('heading', { level: 1, name: 'Тесты' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Быстрая контрольная' })).toHaveAttribute('href', '/tests/quick');
+    expect(screen.getByRole('link', { name: 'Новый тест' })).toHaveAttribute('href', '/tests/new');
   });
 
   it('says the line the exam’s page handed over, once, with the focus', async () => {

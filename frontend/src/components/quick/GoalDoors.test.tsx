@@ -28,7 +28,7 @@ describe('GoalDoors', () => {
     expect(screen.getByText(GOAL.lede)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: GOAL.exam.action })).toHaveClass('sf-primary');
     const test = screen.getByRole('link', { name: GOAL.test.action });
-    expect(test).toHaveAttribute('href', '/tests/quick');
+    expect(test).toHaveAttribute('href', '/tests/new');
     fireEvent.click(test);
     expect(readGoal('u-1')).toBe('test');
   });

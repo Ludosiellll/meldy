@@ -3,12 +3,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { useGuide } from '../guide/GuideContext';
 import { GOAL } from './copyQuick';
 import { readGoal, writeGoal, type Goal } from './goal';
-import { QUICK_PATH } from './paths';
+import { NEW_TEST_PATH } from './paths';
 import './goal.css';
 
 /**
  * «Первые шаги» start with the goal (UX audit of 21.10, P2; mockup m4): «Готовлюсь к экзамену» → «Новый экзамен», «Даю
- * тест ученикам» → «Быстрая контрольная», each in a card with one line of what follows, and the example a quiet link
+ * тест ученикам» → «Новый тест», each in a card with one line of what follows, and the example a quiet link
  * away. The goal chosen in the first-run guide comes first and holds the blue pill; with none, the exam's door does, as
  * the steps did. `lead` false: something else on the page holds the blue pill, both doors are white. The teacher's card
  * has a second step, «Провести игру в классе», with the guide's clip of the game a press away.
@@ -45,7 +45,7 @@ export default function GoalDoors({ id, lead }: { id?: string; lead: boolean }) 
                 <Link
                   className={primary ? 'sf-primary' : 'sf-secondary td-pill'}
                   data-size="s"
-                  to={goal === 'exam' ? '/exams/import' : QUICK_PATH}
+                  to={goal === 'exam' ? '/exams/import' : NEW_TEST_PATH}
                   onClick={() => writeGoal(user?.id, goal)}
                 >
                   {words.action}
