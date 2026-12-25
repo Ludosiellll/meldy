@@ -12,7 +12,7 @@ import { Builder } from '../live/player/Builder';
 import { ReviewScreen } from '../live/player/ReviewScreen';
 import { Answer, Countdown, HpBar, type AnsLook } from '../live/player/Battle';
 import { NumberPad } from '../live/player/NumberPad';
-import { useBattlePictures } from '../live/art/pictures';
+import { useBossPictures, useHeroPictures } from '../live/art/pictures';
 import { LiveBoss, LiveChar, reducedMotion } from '../live/player/art';
 import { KINDS, multText, nb } from '../live/player/copy';
 import { OPTION_STYLES, questionSize } from '../live/player/options';
@@ -229,7 +229,8 @@ function QuestionScreen({ ctl, s, st }: { ctl: ChallengeController; s: Challenge
   const [draft, setDraft] = useState('');
   const bar = useRef<HTMLElement>(null);
   const sec = useRef<HTMLSpanElement>(null);
-  useBattlePictures(st.run.look);
+  useBossPictures();
+  useHeroPictures(st.run.look);
   const closed = !!result;
   const isOpen = !closed && openNow && !timeUp;
   const answered = st.answer;

@@ -48,17 +48,21 @@ export function usePicture(url: string): string {
   return drawn.current;
 }
 
-/**
- * The own hero's expressions, the ice and the boss's poses, asked for a moment after the battle opens: a hit or a fall
- * lasts under a second, its picture has to be there. Under 100 KB in all, kept by the browser for a year.
- */
-export function useBattlePictures({ body, hat }: Pick<Look, 'body' | 'hat'>, kind: BossKind = 'clock'): void {
+/** Asked for a moment after the battle opens: a hit or a fall lasts under a second, its picture has to be there. */
+function useSoon(urls: () => string[], key: string): void {
   useEffect(() => {
-    const t = setTimeout(() => {
-      for (const pose of HERO_POSES) void loadPicture(heroPoseUrl(body, hat, pose));
-      for (const pose of BOSS_POSES) void loadPicture(bossPoseUrl(kind, pose));
-      void loadPicture(iceUrl());
-    }, 400);
+    const t = setTimeout(() => urls().forEach((url) => void loadPicture(url)), 400);
     return () => clearTimeout(t);
-  }, [body, hat, kind]);
+    // the key says what the pictures are
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Every pose of the boss in play: about 65 KB, kept by the browser for a year. */
+export function useBossPictures(kind: BossKind = 'clock'): void {
+  useSoon(() => BOSS_POSES.map((pose) => bossPoseUrl(kind, pose)), kind);
+}
+
+/** The own hero's expressions and the ice: about 35 KB. */
+export function useHeroPictures({ body, hat }: Pick<Look, 'body' | 'hat'>): void {
+  useSoon(() => [...HERO_POSES.map((pose) => heroPoseUrl(body, hat, pose)), iceUrl()], `${body}|${hat}`);
 }

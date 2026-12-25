@@ -18,7 +18,7 @@ import { questionKind, rightKeys, teamsOf, type BossPhase, type Look, type Me, t
 import { numberAnswer, padReady, typedText } from '../../../lib/live/numbers';
 import { NumberPad } from './NumberPad';
 import { Shard, Star } from '../art/Fx';
-import { useBattlePictures } from '../art/pictures';
+import { useBossPictures, useHeroPictures } from '../art/pictures';
 import { LiveBoss, LiveChar, reducedMotion } from './art';
 import type { Pick, PlayerController } from './controller';
 import { KINDS, NBSP, multText, nb, orderText, seconds } from './copy';
@@ -617,7 +617,8 @@ export function Battle({ ctl, st, question: q, pick, answered, hpFrom, frozenBef
   const bar = useRef<HTMLElement>(null);
   const sec = useRef<HTMLSpanElement>(null);
   const bossEl = useRef<HTMLDivElement>(null);
-  useBattlePictures(look, st.boss.kind);
+  useBossPictures(st.boss.kind);
+  useHeroPictures(look);
   const [impact, setImpact] = useState(false);
   const [bossMove, setBossMove] = useState<'idle' | 'hit' | 'fall' | 'roar'>('idle');
   const [flash, setFlash] = useState(0);

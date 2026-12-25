@@ -409,11 +409,12 @@ dashes>` → review. Needs @BotFather `/newapp`, short name `play`, URL `https:/
 
 ## 10. Characters and wardrobe
 
-- Parts (ids are stable; Russian names in `components/live/art/parts.ts`):
-  - body: `round` Круглый, `square` Кубик, `drop` Капля, `bean` Боб, `cloud` Облачко;
+- Parts (ids are stable; Russian names in `lib/live/three/look.ts`, drawn by the 3D kit: `KIT_3D.md` §3, §6):
+  - body: `round` Силач, `square` Рыцарь, `drop` Маг, `bean` Следопыт, `cloud` В капюшоне;
   - colour: `blue` `yellow` `green` `pink` `sky` `orange` `violet` `teal`, locked: `graphite` (best streak ≥ 5 in a game),
     `snow` (5 games won);
-  - eyes: `round` `dots` `one` `sleepy` `glasses`;
+  - eyes: `round` `dots` `one` `sleepy` `glasses` (kept in saved looks; the 3D heroes have eyes of their own, so no screen
+    draws or offers them);
   - hat: `none` `cap` `beanie` `phones` `flower` `antenna` `bow`, locked: `crown` (place ≤ 3 with damage > 0), `grad`
     (10 games played), `horns` (3 thaws in one game).
 - Expressions (client only): `idle`, `happy`, `hurt`, `frozen`.

@@ -8,6 +8,7 @@ import { bossPoseUrl } from '../../../lib/live/three/poses';
 import type { BossKind, RosterRow } from '../../../lib/live/types';
 import { Boss } from '../art/Boss';
 import { Character } from '../art/Character';
+import { useBossPictures } from '../art/pictures';
 import { Burst, Debris, Shard, Star } from '../art/Fx';
 import { BATTLE, nb } from './copy';
 import { FX_COLOURS } from './director';
@@ -78,6 +79,7 @@ export function UnderBar({ store, width }: { store: StageStore; width: number })
 
 export function BossView({ store, width, enter, kind }: { store: StageStore; width: number; enter: boolean; kind: BossKind }) {
   const view = useBossView(store);
+  useBossPictures(kind);
   const shake = useRef<HTMLDivElement>(null);
   const flash = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
