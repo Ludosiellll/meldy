@@ -1,0 +1,12 @@
+/* The links of a test as lines (LinkRows.tsx, prefix lr-): on a card of «Тесты» and on the page of the test. */
+.lr { margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.lr > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; min-height: 48px; border-top: 1px solid var(--sf-line); }
+.lr b { min-width: 0; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.lr-state { color: var(--sf-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.lr-acts { display: flex; justify-content: flex-end; min-width: 190px; margin-right: -12px; }
+.lr a { text-decoration: none; }
+@media (max-width: 860px) {
+  .lr > li { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 10px 0 2px; }
+  .lr-state { text-align: left; }
+  .lr-acts { justify-content: flex-start; min-width: 0; margin: 0 -12px; }
+}

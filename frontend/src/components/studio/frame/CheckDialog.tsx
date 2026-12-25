@@ -33,14 +33,13 @@ function Rows({ rows, head, tone, words, onPress }: { rows: readonly CheckRow[];
   );
 }
 
-interface CheckDialogProps {
+interface CheckBodyProps {
   data: SheetData;
-  onClose: () => void;
   /** To the question, the name of the test, the question that waits for an answer. */
   onGo: (row: CheckRow) => void;
 }
-/** «Проверить тест»: what is missing, what is worth a look, with one press where one is enough, and the table of answers. */
-export function CheckDialog({ data, onClose, onGo }: CheckDialogProps) {
+/** What is missing, what is worth a look, with one press where one is enough, and the table of answers. */
+export function CheckBody({ data, onGo }: CheckBodyProps) {
   const doc = useSheet(data, (now) => now.doc);
   const questions = useSheet(data, (now) => now.questions);
   const exam = useSheet(data, (now) => now.exam);
@@ -61,7 +60,7 @@ export function CheckDialog({ data, onClose, onGo }: CheckDialogProps) {
     } else onGo(row);
   };
   return (
-    <Dialog title={check.title} onClose={onClose}>
+    <>
       <p className="kf-sum">{list.ready ? check.sum(list.ready, list.points) : list.asked ? check.noReady : check.empty}</p>
       <Rows rows={list.unseen} head={check.unseen(list.unseen.length)} tone="unseen" words={check} onPress={press} />
       <Rows rows={list.look} head={check.look} tone="look" words={check} onPress={press} />
@@ -73,6 +72,12 @@ export function CheckDialog({ data, onClose, onGo }: CheckDialogProps) {
           {list.ready > ANSWERS_MOST ? <p>{check.answersCut(ANSWERS_MOST, list.ready)}</p> : null}
         </details>
       ) : null}
-    </Dialog>
+    </>
   );
+}
+
+/** «Проверить тест». */
+export function CheckDialog({ data, onClose, onGo }: CheckBodyProps & { onClose: () => void }) {
+  const exam = useSheet(data, (now) => now.exam);
+  return <Dialog title={sheetWords(exam).check.title} onClose={onClose}><CheckBody data={data} onGo={onGo} /></Dialog>;
 }

@@ -78,7 +78,7 @@ export function TopBar({ data, place, size, saved, held, back, nameRef, onTab, o
         <button type="button" className="sh-line" data-act="save" onClick={onSave}>{bar.save}</button>
         {size.view ? <button type="button" className="sh-words" data-act="view" title={bar.viewHint} onClick={onView}>{bar.view}</button> : null}
         <button type="button" className="sh-words" data-act="more" aria-haspopup="menu" onClick={(event) => onMore(event.currentTarget)}>{bar.more}{size.phone ? null : chevron}</button>
-        {size.phone ? null : <button type="button" className="sh-blue" data-act="send" aria-label={bar.send} onClick={onSend}>{size.wide ? bar.send : bar.sendShort}</button>}
+        {size.phone || tab === 'send' ? null : <button type="button" className="sh-blue" data-act="send" aria-label={bar.send} onClick={onSend}>{size.wide ? bar.send : bar.sendShort}</button>}
       </div>
     </div>
   );

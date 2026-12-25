@@ -45,7 +45,6 @@ vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: n
 import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
-import { STUDIO_PASTE } from '../../components/quick/copyQuick';
 import { emptyDoc } from '../../lib/studio/doc';
 
 const EXAM = '11111111-2222-4333-8444-555555555555';
