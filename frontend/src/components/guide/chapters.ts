@@ -57,9 +57,9 @@ export interface GuideChapter {
 const EXAMS_TEXT =
   'Нажмите «Новый экзамен» и загрузите вопросы. Подойдёт один общий файл или по файлу на предмет. Ключ к вариантам Meldy возьмёт из файла. На устные вопросы отвечайте голосом или текстом в «Тянуть билет», и Meldy сверит ответ с вашими лекциями.';
 
-/** «Тесты»: the studio (release 47.2) in the words of its screens. */
+/** «Тесты»: the constructor and the sending in the words of their screens. */
 const TESTS_TEXT =
-  'Кнопка «Новый тест» на странице «Экзамены» открывает студию: блоки на страницу, вопросы с верными ответами, цвет во вкладке «Оформление». Затем нажмите «Отправить по ссылке».';
+  'На странице «Экзамены» нажмите «Новый тест» и напишите первый вопрос. Цвет и фон меняются во вкладке «Оформление». Потом нажмите «Отправить ученикам».';
 
 /** Where students join the live game on the site (the projector's lobby says the same address). */
 export const PLAY_SITE = 'ludosiel-studyforge.hf.space/play';
@@ -130,7 +130,7 @@ export const GUIDE_CHAPTERS: readonly GuideChapter[] = [
     tab: 'Экзамены',
     route: '/exams',
     // The test pages (the studio, the old builder, the quizzes) are «Тесты»: the guide opened there starts on that chapter.
-    match: /^\/exams(?!\/c\/[^/]+\/(?:studio|build|quizzes)(?:\/|$))(?:\/|$)/,
+    match: /^\/exams(?!\/c\/[^/]+\/(?:studio|send|build|quizzes)(?:\/|$))(?:\/|$)/,
     title: 'Экзамены',
     // Concept 1 §3.10 with the words of the design critique: one door («Новый экзамен»), questions with variants and oral ones.
     // Five lines at most: on the owner's 1532×734 laptop a seventh line pushed «Назад / Дальше» under the card's edge.
@@ -159,16 +159,14 @@ export const GUIDE_CHAPTERS: readonly GuideChapter[] = [
     tab: 'Тесты',
     // «Новый тест» is on «Экзамены»: that page is the chapter's own, and «Экзамены» lights up in the menu.
     route: '/exams',
-    match: /^\/(?:tests\/(?:new|quick)|exams\/c\/[^/]+\/(?:studio|build|quizzes))(?:\/|$)/,
+    match: /^\/(?:tests\/(?:new|quick)|exams\/c\/[^/]+\/(?:studio|send|build|quizzes))(?:\/|$)/,
     title: 'Тесты',
     text: TESTS_TEXT,
     spot: 'link',
     reels: [
-      // «Быстрая контрольная» first (UX audit of 21.10): pasted questions to a link, the shortest way.
-      { clip: 'quick', label: 'Контрольная', title: GUIDE_START.test[0].title, text: GUIDE_START.test[0].text },
-      { clip: 'studio', label: 'Студия', title: 'Тесты', text: TESTS_TEXT },
+      { clip: 'quick', label: 'Новый тест', title: 'Тесты', text: TESTS_TEXT },
       {
-        clip: 'quizLink',
+        clip: 'quizStudent',
         label: 'Глазами ученика',
         title: 'Тест по ссылке',
         // Release 47: a participant without an account (/k/<код>), the result after «Завершить», the author's table.

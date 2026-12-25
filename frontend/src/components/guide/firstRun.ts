@@ -1,7 +1,7 @@
 /**
  * The first run's way by goal (UX audit of 21.10, P4; mockup m5): the guide opens with «Что вы хотите сделать?» and
  * then shows only that goal's cards — five for an exam («Сегодня», «Экзамены», «Повторение», «Игры», «Лимит ИИ»), four
- * for a teacher («Быстрая контрольная», how a student writes, the results, «Игры»). «Показать все разделы» is the whole guide, as «?»
+ * for a teacher («Новый тест», how a student writes, the results, «Игры»). «Показать все разделы» is the whole guide, as «?»
  * opens it. A stop is a chapter, with the words, the clip and the page of its own when the chapter's are not the ones.
  */
 import { GUIDE_START } from '../quick/copyQuick';
@@ -65,5 +65,5 @@ export const MEMBER_STOPS: readonly GuideStop[] = [
   },
 ];
 
-/** Where the last card of a goal's way takes the app: the exam's to «Сегодня», the teacher's to the quick test. */
-export const GOAL_END: Record<Goal, string> = { exam: '/dashboard', test: '/tests/quick' };
+/** Where the last card of a goal's way takes the app: the exam's to «Сегодня», the teacher's to a new test. */
+export const GOAL_END: Record<Goal, string> = { exam: '/dashboard', test: '/tests/new' };

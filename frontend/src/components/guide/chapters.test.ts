@@ -48,23 +48,20 @@ describe('the chapters with more than one clip (the owner, 18.10: «для но�
     for (const reel of reels) expect(reel.text).not.toMatch(BANNED);
   });
 
-  it('«Тесты» follows «Экзамены»: the studio, then «Как это видит ученик», on «Экзамены»’s page (the door «Новый тест» is there)', () => {
+  it('«Тесты» follows «Экзамены»: a new test, then the test as the student gets it, on «Экзамены»’s page (the door «Новый тест» is there)', () => {
     const ids = GUIDE_CHAPTERS.map((item) => item.id);
     expect(ids.indexOf('tests')).toBe(ids.indexOf('exams') + 1);
     const tests = chapter('tests');
     expect(tests).toMatchObject({ tab: 'Тесты', title: 'Тесты', route: '/exams', spot: 'link' });
-    // «Быстрая контрольная» first (UX audit of 21.10), then the studio and the test by its link.
     expect(tests.reels!.map((reel) => [reel.clip, reel.label, reel.title])).toEqual([
-      ['quick', 'Контрольная', 'Быстрая контрольная'],
-      ['studio', 'Студия', 'Тесты'],
-      ['quizLink', 'Глазами ученика', 'Тест по ссылке'],
+      ['quick', 'Новый тест', 'Тесты'],
+      ['quizStudent', 'Глазами ученика', 'Тест по ссылке'],
     ]);
-    expect(tests.reels![0].text).toContain('«Быстрая контрольная»');
     expect(tests.text).toContain('«Новый тест»');
     expect(tests.text).toContain('«Оформление»');
-    expect(tests.text).toContain('«Отправить по ссылке»');
-    expect(tests.reels![2].text).toContain('аккаунт не нужен');
-    for (const path of ['/tests/new', '/tests/quick', '/exams/c/abc/quizzes/q1/link', '/exams/c/abc/studio', '/exams/c/abc/build', '/exams/c/abc/quizzes', '/exams/c/abc/quizzes/q1']) {
+    expect(tests.text).toContain('«Отправить ученикам»');
+    expect(tests.reels![1].text).toContain('аккаунт не нужен');
+    for (const path of ['/tests/new', '/tests/quick', '/exams/c/abc/quizzes/q1/link', '/exams/c/abc/studio', '/exams/c/abc/send', '/exams/c/abc/build', '/exams/c/abc/quizzes', '/exams/c/abc/quizzes/q1']) {
       expect(tests.match!.test(path)).toBe(true);
       expect(chapter('exams').match!.test(path)).toBe(false);
     }
