@@ -99,8 +99,8 @@ export const RANGES = {
 };
 
 export const MULTI_ZONES = {
-  /** «Верных ответов два — встаньте на любой». */
-  hint: (n: number) => `Верных ответов ${ZONES_N[n] ?? n}${NBSP}— встаньте на любой`,
+  /** «Верных ответов два, подойдёт любой»: one phrase for the zones, the gates and the wagons. */
+  hint: (n: number) => `Верных ответов ${ZONES_N[n] ?? n}, подойдёт любой`,
 };
 
 /** Teams (CONTRACT §13): their names and colours, the same on the projector and the phones. */

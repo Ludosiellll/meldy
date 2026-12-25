@@ -184,7 +184,7 @@ export interface StandHello {
 export interface StandQuestion {
   text: string;
   options: string[];
-  /** Several right zones: how many (the boards say «встаньте на любой»); absent for one. */
+  /** Several right zones: how many (the boards say «подойдёт любой»); absent for one. */
   multi?: number;
   /** A number question played as ranges (20261102090200_live_ranges.sql): the options are ranges; its unit. */
   ranges?: true;
