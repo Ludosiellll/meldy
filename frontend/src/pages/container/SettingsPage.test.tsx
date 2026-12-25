@@ -753,7 +753,7 @@ describe('SettingsPage: «Это экзамен» / «Это тест» (release
     api.state.summary = { ...solo(), kind: 'test', title: 'Кислоты' };
     renderAt();
     fireEvent.click(screen.getByRole('button', { name: 'Удалить тест' }));
-    expect(screen.getByRole('group', { name: 'Удалить «Кислоты»? Вопросы, контрольные и их результаты пропадут.' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Удалить «Кислоты»? Вопросы, ссылки и все результаты пропадут.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Удалить тест' }));
     await waitFor(() => expect(api.deleteContainer).toHaveBeenCalledWith(ID));
     await waitFor(() => expect(where).toBe('/exams'));
