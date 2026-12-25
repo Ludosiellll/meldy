@@ -6,7 +6,7 @@
  * answers agreed and were sure. Each key is written as the author's key with the AI's mark:
  * container_item_update(id, { correct, ai_key: true }) (migration 20261107090300_ai_key_flag); a later change of the key
  * takes the mark off. A question the author keyed meanwhile is refused by the database (22023 'keyed') and counted as
- * «уже есть ключ»; any other failed write is counted too and the run goes on: the answers are paid for.
+ * «уже есть ключ», one the rule holds back with its reason; any other failed write is counted too and the run goes on: the answers are paid for.
  */
 import { keysAi, type KeysAiQuestion, type KeysAiResponse } from '../../../api/containers';
 import type { TestItem } from '../../../types/container';
@@ -57,6 +57,14 @@ export function savedKeysAiPrice(candidates: readonly SavedKeysAiCandidate[]): n
 const keyedMeanwhile = (error: unknown) =>
   (error as { code?: unknown } | null)?.code === '22023' && (error as { detail?: unknown } | null)?.detail === 'keyed';
 
+/** The rule holds the key back (pupils have met the question, another tab changed it): `reason` in the page's words. */
+export class AiKeyHeld extends Error {
+  constructor(readonly reason: string) {
+    super('ai_key held');
+    this.name = 'AiKeyHeld';
+  }
+}
+
 /** A database without migration 20261107090300 stores the key without the mark: the run stops, nothing more is written. */
 export class AiKeyNotStored extends Error {
   constructor() {
@@ -101,7 +109,7 @@ export async function runSavedKeysAi(
           try {
             stored = await write(candidate.item, result.correct);
           } catch (error) {
-            unwritten(keyedMeanwhile(error) ? KEYS_AI_WORDS.keyedMeanwhile : KEYS_AI_WORDS.notWritten);
+            unwritten(error instanceof AiKeyHeld ? error.reason : keyedMeanwhile(error) ? KEYS_AI_WORDS.keyedMeanwhile : KEYS_AI_WORDS.notWritten);
             continue;
           }
           if (stored.ai_key !== true) throw new AiKeyNotStored();

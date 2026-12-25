@@ -156,7 +156,7 @@ describe('checkTest', () => {
     const even = () => row({ options: ['Красный', 'Зелёный', 'Синий'], correct: [1] });
     const most = [long(0), long(1), long(2), even()];
     const [hint] = checkTest(pageOf(most), most);
-    expect(hint).toEqual({ id: 'longest', level: 'think', message: 'В 3 из 4 вопросов верный ответ самый длинный, его можно угадать. Допишите неверные варианты.' });
+    expect(hint).toEqual({ id: 'longest', level: 'think', about: { times: 3, of: 4 }, message: 'В 3 из 4 вопросов верный ответ самый длинный, его можно угадать. Допишите неверные варианты.' });
     const half = [long(0), long(1), even(), even()];
     expect(checkTest(pageOf(half), half)).toEqual([]);
     const few = [long(0), long(1), long(2)];
@@ -172,7 +172,7 @@ describe('checkTest', () => {
     const under = (key: number) => row({ correct: [key] });
     const most = [1, 1, 1, 1, 1, 0, 2, 3].map(under);
     expect(checkTest(pageOf(most), most)).toEqual([
-      { id: 'letter', level: 'think', message: 'В 5 из 8 вопросов верный ответ под буквой «Б». Поменяйте варианты местами.' },
+      { id: 'letter', level: 'think', about: { times: 5, of: 8, letter: 'Б' }, message: 'В 5 из 8 вопросов верный ответ под буквой «Б». Поменяйте варианты местами.' },
     ]);
     const half = [1, 1, 1, 1, 0, 0, 2, 3].map(under);
     expect(checkTest(pageOf(half), half)).toEqual([]);

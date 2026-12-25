@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TestDoc } from '../../types/testDoc';
 import { emptyDoc } from './doc';
-import { amend, canRedo, canUndo, COALESCE_MS, HISTORY_LIMIT, record, redo, startHistory, typingKey, undo } from './history';
+import { amend, canRedo, canUndo, COALESCE_MS, createSteps, HISTORY_LIMIT, record, redo, startHistory, typingKey, undo } from './history';
 
 const page = (title: string): TestDoc => emptyDoc(title);
 const titles = (docs: readonly TestDoc[]) => docs.map((doc) => doc.title);
@@ -103,5 +103,62 @@ describe('history', () => {
     expect(amended.present.title).toBe('А2');
     expect(amended.future).toBe(history.future);
     expect(amend(amended, amended.present)).toBe(amended);
+  });
+});
+
+describe('the steps of the sheet', () => {
+  /** Changes the state as the sheet does: what it was is recorded first. */
+  function sheet(limit?: number) {
+    const steps = createSteps<string>(limit);
+    let now = '';
+    return {
+      steps, now: () => now,
+      write: (next: string, at: number, key: string | null = null) => { steps.record(() => now, at, key); now = next; },
+      undo: () => { now = steps.undo(now) ?? now; },
+      redo: () => { now = steps.redo(now) ?? now; },
+    };
+  }
+  it('typing in one field is one step, and the way back leads there again', () => {
+    const page = sheet();
+    page.write('К', 1000, 'q1:stem');
+    page.write('Ки', 1000 + COALESCE_MS - 1, 'q1:stem');
+    page.write('Кит', 1000 + COALESCE_MS + 5, 'q1:stem');
+    page.write('Кит!', 9000, 'q1:stem');
+    page.undo();
+    expect(page.now()).toBe('Кит');
+    page.undo();
+    expect([page.now(), page.steps.canUndo, page.steps.canRedo]).toEqual(['', false, true]);
+    page.undo();
+    page.redo();
+    page.redo();
+    expect([page.now(), page.steps.canRedo]).toEqual(['Кит!', false]);
+  });
+  it('a new change after «Отменить» is a step of its own and ends the way forward', () => {
+    const page = sheet();
+    page.write('а', 1, 'q1:stem');
+    page.write('б', 5000, 'q1:stem');
+    page.undo();
+    page.write('в', 5001, 'q1:stem');
+    expect(page.steps.canRedo).toBe(false);
+    page.undo();
+    expect(page.now()).toBe('а');
+  });
+  it('what another tab wrote goes into every step', () => {
+    const page = sheet();
+    page.write('а', 1);
+    page.write('б', 2);
+    page.undo();
+    page.steps.amend((state) => `${state}+`);
+    page.redo();
+    expect(page.now()).toBe('б+');
+    page.undo();
+    page.undo();
+    expect(page.now()).toBe('+');
+  });
+  it('keeps as many as it is told', () => {
+    const page = sheet(3);
+    for (const letter of 'абвгд') page.write(letter, 1);
+    for (let i = 0; i < 9; i += 1) page.undo();
+    expect(page.now()).toBe('б');
   });
 });

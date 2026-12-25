@@ -4,6 +4,7 @@
  * Errors are the live game's LiveError, read from the body's `code` (lib/live/real.ts liveError); a 429 of the /sb proxy
  * itself (no body code) keeps its status, and the controller backs off on it.
  */
+import { withGameText } from '../gameText';
 import { supabase } from '../supabase';
 import { liveError } from '../live/real';
 import { LiveError } from '../live/types';
@@ -19,7 +20,7 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     throw new LiveError(kind === 'TypeError' || kind === 'AbortError' ? 'network' : 'unknown', null, 0);
   }
   if (result.error) throw liveError(result.error, typeof result.status === 'number' ? result.status : 0);
-  return result.data as T;
+  return withGameText(result.data as T);
 }
 
 export function createRealDuelApi(): DuelApi {

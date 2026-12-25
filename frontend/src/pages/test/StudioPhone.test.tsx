@@ -7,8 +7,8 @@ import type { TestDoc } from '../../types/testDoc';
 /**
  * The studio on a phone and a tablet (phone audit of 19.10): the bottom bar from 360 to 1023 px, gone while a field
  * takes the keyboard; a block added from «Блоки» brought into the middle; the names of the block's bar; «Вернуть» after
- * a removal; «Проверка теста» in its own sheet; the words of a short answer. StudioPage with its data mocked as in
- * StudioPage.test.tsx; the page's width is the frame's (clientWidth).
+ * a removal; «Проверка теста» in its own sheet; the words of a short answer. The old view with its data mocked as in
+ * OldStudio.test.tsx; the page's width is the frame's (clientWidth).
  */
 const api = vi.hoisted(() => ({
   addItems: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('../../lib/containers/hooks', () => ({
 vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/quizzes')>()), itemPercents: vi.fn(async () => []), listQuizzes: vi.fn(async () => []) }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: null, loading: false }) }));
 
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { KEYS } from '../../components/containers/copyImport';
 import { STUDIO } from '../../components/studio/copyStudio';
@@ -90,7 +90,7 @@ async function openStored(doc: TestDoc = storedDoc()) {
   render(
     <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );

@@ -74,7 +74,7 @@ export function useCanvas<T>(store: CanvasStore, select: (state: CanvasState) =>
   return useSyncExternalStore(store.subscribe, read, read);
 }
 
-/** The store of the studio page (StudioPage makes it; the canvas and the settings read it). */
+/** The store of the studio page (OldStudio makes it; the canvas and the settings read it). */
 export const CanvasStoreContext = createContext<CanvasStore | null>(null);
 
 export function useCanvasStore(): CanvasStore {

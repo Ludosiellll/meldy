@@ -63,13 +63,12 @@ const budget = vi.hoisted(() => {
 const api = vi.hoisted(() => ({ items: null as unknown, summary: null as unknown }));
 vi.mock('../lib/supabase', () => ({ supabase: { storage: { from: vi.fn() } } }));
 vi.mock('../api/containers', () => ({
-  updateItem: vi.fn(),
   keysAi: vi.fn(),
   addItems: vi.fn(),
   keepKey: vi.fn(),
-  deleteItem: vi.fn(),
   fetchDoubts: vi.fn(async () => []),
 }));
+vi.mock('../api/itemRule', () => ({ changeItem: vi.fn(), deleteItems: vi.fn(), fetchTestPeople: vi.fn() }));
 vi.mock('../lib/containers/hooks', () => ({
   useContainerData: () => ({
     data: { summary: api.summary, items: api.items, planInput: null, oralWithoutPoints: 0 },
@@ -189,13 +188,13 @@ describe('«Вопросы и ключи»: a key typed in the question editor, 
     expect(emptied.commits, emptied.components.join(', ')).toHaveLength(1);
     expect(emptied.components.length, emptied.components.join(', ')).toBeLessThanOrEqual(4);
     for (const name of NEVER) expect(emptied.components, emptied.components.join(', ')).not.toContain(name);
-    // A key change warns the group: the option's tick is the editor's own step and renders it, once.
+    // The option's tick is the editor's own step and renders it, once (whom it touches, the server says at «Сохранить»).
     const ticked = measure(() => fireEvent.click(within(editor).getByLabelText(EDITOR.right('В'))));
     expect(ticked.commits).toHaveLength(1);
     expect(ticked.components).toContain('QuestionEditor');
     expect(ticked.components).not.toContain('KeyQuestion');
     expect(ticked.components).not.toContain('KeysPage');
-    expect(within(editor).getByText(EDITOR.resets)).toBeInTheDocument();
+    expect(within(editor).queryByText(EDITOR.resets)).toBeNull();
   });
 
   it('a key in the accepted forms of a short answer’s card renders that row, not the card or the list', async () => {

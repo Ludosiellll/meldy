@@ -5,7 +5,7 @@ import type { TestDoc } from '../../types/testDoc';
 
 /**
  * Why «Отправить по ссылке» waits (UX audit of 21.10, P3): said on the page, not only in a tooltip, and the button stays
- * on a phone. StudioPage with its data mocked as in StudioPhone.test.tsx.
+ * on a phone. The old view with its data mocked as in StudioPhone.test.tsx.
  */
 const api = vi.hoisted(() => ({
   fetchTestDoc: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock('../../lib/containers/hooks', () => ({
 vi.mock('../../api/quizzes', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/quizzes')>()), itemPercents: vi.fn(async () => []), listQuizzes: vi.fn(async () => []) }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, session: null, loading: false }) }));
 
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { STUDIO_PASTE } from '../../components/quick/copyQuick';
@@ -67,7 +67,7 @@ async function open(width: number) {
   render(
     <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );

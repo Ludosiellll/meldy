@@ -3,6 +3,7 @@
  * same rules (lib/challenge/rules.ts) for the screens' tests and `?fake=1`. Errors are the live game's LiveError, read
  * from the body's `code` (lib/live/real.ts liveError): P0002 404, ML00x 400/429, 28000 401, 42501 403.
  */
+import { withGameText } from '../gameText';
 import { supabase } from '../supabase';
 import { liveError } from '../live/real';
 import { liveShare } from '../live/rules';
@@ -31,7 +32,7 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     throw new LiveError(kind === 'TypeError' || kind === 'AbortError' ? 'network' : 'unknown', null, 0);
   }
   if (result.error) throw liveError(result.error, typeof result.status === 'number' ? result.status : 0);
-  return result.data as T;
+  return withGameText(result.data as T);
 }
 
 export function createRealChallengeApi(): ChallengeApi {

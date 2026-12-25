@@ -6,7 +6,7 @@ import type { DocBlock, TestDoc } from '../../types/testDoc';
 /**
  * The studio's own pictures and videos (owner, 2026-10-19): Ctrl+V and a file dropped on the page make picture blocks,
  * a picture field takes a dropped file, a failure keeps the old picture, the background waits for the author's file,
- * a video block from the palette. The page is StudioPage with its data mocked as in StudioPage.test.tsx; the pictures go
+ * a video block from the palette. The page is The old view with its data mocked as in OldStudio.test.tsx; the pictures go
  * through the real pictureFromFile (jsdom cannot draw: a small PNG is kept as it is, a HEIC is said in words) into a
  * mocked bucket.
  */
@@ -55,7 +55,7 @@ vi.mock('../../api/itemPictures', async (original) => ({
   coverUrl: (path: string) => `https://covers.test/${path}`,
 }));
 
-import StudioPage from './StudioPage';
+import OldStudio from './OldStudio';
 import { item, subject, summary } from '../../components/containers/testkit/fixtures';
 import { STUDIO } from '../../components/studio/copyStudio';
 import { rememberPreset } from '../../components/studio/pictures';
@@ -103,7 +103,7 @@ async function openStored(doc: TestDoc = storedDoc()) {
   render(
     <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
       <Routes>
-        <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+        <Route path="/exams/c/:id/studio" element={<OldStudio />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -381,7 +381,7 @@ describe('the studio: a video block', () => {
     render(
       <MemoryRouter initialEntries={[`/exams/c/${EXAM}/studio`]}>
         <Routes>
-          <Route path="/exams/c/:id/studio" element={<StudioPage />} />
+          <Route path="/exams/c/:id/studio" element={<OldStudio />} />
         </Routes>
       </MemoryRouter>,
     );

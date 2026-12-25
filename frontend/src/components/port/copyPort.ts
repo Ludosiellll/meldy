@@ -81,3 +81,13 @@ export const PORT = {
   failed: 'Не получилось. Повторите через минуту.',
   close: 'Закрыть',
 } as const;
+
+type Named = Record<'exportTitle' | 'exportLead' | 'noItems', string> & { pick: (n: number) => string };
+const OF_EXAM: Named = {
+  exportTitle: 'Скачать экзамен файлом',
+  exportLead: 'Файл откроет Moodle, другая система тестов или Kahoot. Экзамен в Meldy останется как есть.',
+  noItems: 'В экзамене пока нет вопросов.',
+  pick: (n) => (n > 0 ? nb(`Добавить ${questions(n)} в экзамен`) : 'Отметьте вопросы'),
+};
+/** The words that name the test; an exam is called an exam. */
+export const portWords = (exam: boolean): Named => (exam ? OF_EXAM : PORT);

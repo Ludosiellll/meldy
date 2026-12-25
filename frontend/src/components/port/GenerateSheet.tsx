@@ -5,7 +5,7 @@ import { AI_COSTS } from '../../lib/plans';
 import type { ItemInput } from '../../types/container';
 import { newImportId } from '../containers/import/importModel';
 import { Sheet } from '../containers/ui';
-import { PORT } from './copyPort';
+import { PORT, portWords } from './copyPort';
 import PortList, { firstPicks } from './PortList';
 import '../containers/containers.css';
 import './port.css';
@@ -27,7 +27,7 @@ type Phase =
  * key against it; the author ticks the ones to take («Проверьте ответ…» ones are not ticked at first) and they are added
  * at the end of the test. It costs what a lecture's «Тест заново» costs, said before the button.
  */
-export default function GenerateSheet({ userId, onAdd, onClose }: { userId: string | null; onAdd: (inputs: ItemInput[]) => Promise<number>; onClose: () => void }) {
+export default function GenerateSheet({ userId, exam = false, onAdd, onClose }: { userId: string | null; exam?: boolean; onAdd: (inputs: ItemInput[]) => Promise<number>; onClose: () => void }) {
   const ids = useId();
   const [source, setSource] = useState<Source>('lecture');
   const [lectures, setLectures] = useState<LectureTitle[] | null>(null);
@@ -110,7 +110,7 @@ export default function GenerateSheet({ userId, onAdd, onClose }: { userId: stri
     ) : list ? (
       <>
         <button type="button" className="sf-primary" disabled={picked.size === 0 || phase.kind === 'adding'} onClick={() => void add()}>
-          {phase.kind === 'adding' ? PORT.adding : PORT.pick(picked.size)}
+          {phase.kind === 'adding' ? PORT.adding : portWords(exam).pick(picked.size)}
         </button>
         <button type="button" className="sf-link" onClick={() => setPhase({ kind: 'form' })}>
           {PORT.again}

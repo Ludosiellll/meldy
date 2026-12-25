@@ -49,7 +49,7 @@ import type { Studio } from './useStudio';
  * Blocks move by dragging (dnd-kit: the pointer on the handle, or the keyboard — Space on the handle, ↑ ↓, Space; a
  * line shows where the block lands), by «Выше / Ниже» and Alt+↑ / Alt+↓. Delete removes the selected block (a question
  * asks first: its answers go), Ctrl+D copies it, Enter starts typing in its text, ↑ ↓ go to the block above / below.
- * Ctrl+Z brings everything back (the page's own keys, StudioPage).
+ * Ctrl+Z brings everything back (the page's own keys, OldStudio).
  *
  * The author's own pictures (owner, 2026-10-19): a picture pasted anywhere in the studio (Ctrl+V / ⌘V) becomes a
  * picture block after the selected block — or fills the selected picture block that has none yet, or goes into the
@@ -491,7 +491,7 @@ export interface WorkspaceProps {
   device: 'desktop' | 'phone';
   /** The screen is a phone: the palette and the settings are sheets. */
   phone: boolean;
-  /** The page's canvas facts (the chosen block…): StudioPage's store. */
+  /** The page's canvas facts (the chosen block…): OldStudio's store. */
   store: CanvasStore;
   onSelect: (id: string | null) => void;
   panel: Panel;
@@ -638,7 +638,7 @@ function CanvasBody() {
           <Palette disabled={d.disabled} hint={false} onPick={d.palette} onGenerate={d.generate} />
         </Sheet>
       ) : null}
-      {/* «Проверка теста» has its own title: the tabs of the settings are not shown over it (StudioPage, Side `tabs`). */}
+      {/* «Проверка теста» has its own title: the tabs of the settings are not shown over it (OldStudio, Side `tabs`). */}
       {phone && d.active && d.sideOpen ? (
         <Sheet title={d.panel === 'check' ? STUDIO.check : STUDIO.panelsLabel} onClose={d.closeSide} className="st-side">
           {d.sideNode}
@@ -1437,7 +1437,7 @@ export default function Workspace({
     agent.current.reveal = null;
     if (next !== shown && next >= 0 && next < ranges.length) onPage?.(next);
   });
-  /** «№ вопроса»: the question is chosen (its page comes with it, StudioPage may ask about an open editor first). */
+  /** «№ вопроса»: the question is chosen (its page comes with it, OldStudio may ask about an open editor first). */
   const toQuestion = useEvent((number: number) => {
     for (const [id, n] of numbers) {
       if (n !== number) continue;

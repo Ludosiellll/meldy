@@ -154,7 +154,7 @@ describe('a question of several right answers', () => {
     const { text, all } = await start();
     await say(state({ q }));
     expect(text('.lvst-hint')).toBe('Встаньте на верный ответ. Остальной пол провалится.');
-    expect(text('.lvbt-multi')).toBe('Верных ответов два — встаньте на любой');
+    expect(text('.lvbt-multi')).toBe('Верных ответов два, подойдёт любой');
     const res = revealed({ q });
     res.res = { ...res.res!, key: 0, keys: [0, 2], counts: [1, 0, 1, 1], stood: 2, of: 3 };
     await say(res);

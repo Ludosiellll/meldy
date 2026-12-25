@@ -158,6 +158,10 @@ The server maps shown indices to file indices before it stores them (`quiz_answe
 answer core). `quiz_answers.text` holds the number, the essay, or the cloze texts joined by `\n`;
 `quiz_answers_text_check` is widened to ≤ 6000 characters (the per-kind limits are checked by `quiz_answer_for`).
 
+An answer that does not fit its question (the author changed the question while the page was open) is left out, the others
+are saved: `{saved, server_now, deadline_at, skipped: [{item_id, why: 'changed' | 'gone'}]}`; `skipped` is there only when
+something was. Before `20261223120000_constructor_drafts.sql` one such answer refused the whole call with 22023.
+
 ### 3.3 Score
 
 `meldy_private.quiz_graded` gains `credit numeric` and `pending boolean` (an essay not checked yet). An attempt's score is

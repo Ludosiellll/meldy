@@ -1,13 +1,14 @@
 import { NEW_KINDS } from '../../types/container';
-import { AI_KEY, aiKeyShown, withoutAiKey } from '../../components/containers/aiKey';
+import { aiKeyShown } from '../../components/containers/aiKey';
 import { AiKeysOffer, AiKeysStatus, NO_KEYS_RUN, type KeysRun } from '../../components/containers/import/AiKeys';
 import { keysAiErrorLine } from '../../components/containers/import/keysAi';
-import { runSavedKeysAi, savedKeysAiCandidates, savedKeysAiPrice } from '../../components/containers/keys/keysAiSaved';
+import { AiKeyHeld, runSavedKeysAi, savedKeysAiCandidates, savedKeysAiPrice } from '../../components/containers/keys/keysAiSaved';
 import { track } from '../../lib/telemetry';
 import { KIND_NAMES } from '../../components/kinds/copyKinds';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { addItems, deleteItem, fetchDoubts, keepKey, updateItem } from '../../api/containers';
+import { addItems, fetchDoubts, keepKey } from '../../api/containers';
+import { deleteItems, fetchTestPeople } from '../../api/itemRule';
 import { useContainerData } from '../../lib/containers/hooks';
 import { rememberContainerTitle } from '../../lib/containers/titleCache';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
@@ -15,13 +16,18 @@ import { useFrame } from '../../components/exams/useFrame';
 import PaperSelect from '../../components/ui/PaperSelect';
 import KeyQuestion, { QueueBar, type KeyAction, type TapMode } from '../../components/containers/keys/KeyQuestion';
 import QuestionEditor from '../../components/containers/keys/QuestionEditor';
-import { inputOf, nextFileNo, patchedRow, patchOf, searchItems, type Draft } from '../../components/containers/keys/editorModel';
+import RuleEditor from '../../components/containers/keys/RuleEditor';
+import RuleBox, { ChangedBox } from '../../components/containers/keys/RuleBox';
+import { AI_CHANGED, AI_WAITS, deleteWords, holdWords, KEY_CHANGED, SAVED, thereWords } from '../../components/containers/keys/copyRule';
+import { agreedTo, changeKey, keyIn, recounted, type Agreed, type Hold, type Saved } from '../../components/containers/keys/sendChange';
+import { inputOf, nextFileNo, searchItems, type Draft } from '../../components/containers/keys/editorModel';
 import { useSavedLine } from '../../components/containers/keys/useSavedLine';
 import { newId } from '../../components/containers/sessionStore';
 import { storedPictures } from '../../components/containers/ItemPictures';
 import { errorText, GONE, KEYS, lettersText, nb, QUEUE } from '../../components/containers/copyImport';
 import { TO_EXAMS } from '../../components/containers/copy';
 import type { DoubtRow, SummarySubject, TestItem, Uuid } from '../../types/container';
+import type { ItemPeople } from '../../types/itemRule';
 import type { ItemKeyPatch } from '../../api/containers';
 import { rescuedFor } from '../../lib/draftRescue';
 import '../../components/exams/exams.css';
@@ -43,6 +49,8 @@ const KIND_KEY = {
  *
  * A key is changed by a tap on another option: the database raises the question's rev, so its count starts again for
  * everyone (decision 15); «Ключ верный» keeps the file's key and returns the doubted question to everyone's sessions.
+ * Every change and deletion goes through the server's rule (migration 20261223120000_constructor_drafts): where pupils
+ * have met the question it asks first, with the same words and buttons as the constructor, on the question's own card.
  *
  * The editor (spec 2026-10-16 part 1): «Изменить» opens the question's text, options, key and pictures in place of its
  * card (also in a queue); «Добавить вопрос» adds one to the chosen subject with the next number; the find field takes a
@@ -54,6 +62,18 @@ type ListKind = 'check' | 'nokey' | 'doubts' | 'manual' | 'ai';
 const LISTS: readonly ListKind[] = ['check', 'nokey', 'doubts', 'manual', 'ai'];
 
 const isKeyed = (item: TestItem) => item.correct.length > 0 || item.answers.length > 0;
+
+/** A right answer that waits on its card, and what the server wants to know about it. */
+interface Waiting {
+  hold: Hold;
+  patch: ItemKeyPatch;
+  agreed: Agreed;
+}
+/** A deletion asked for. `people`: null — nobody has met the question, undefined — it could not be read. */
+interface Deleting {
+  id: string;
+  people: ItemPeople | null | undefined;
+}
 
 /** Words, not a number from the file: two letters in a row («3а» is a number). */
 const isWords = (raw: string) => /\p{L}{2,}/u.test(raw);
@@ -99,6 +119,8 @@ export default function KeysPage() {
 
   const owner = summary?.role === 'owner';
   const group = (summary?.owner?.members ?? 0) > 0;
+  /** A test has pupils, an exam has members. */
+  const exam = summary?.kind !== 'test';
   const savedLine = useSavedLine(data.data?.planInput, group);
 
   // ── items, with the author's changes of this visit laid over them ──
@@ -200,7 +222,8 @@ export default function KeysPage() {
   // ── changing a key ──
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, { text: string; error?: boolean }>>({});
-  const [askDelete, setAskDelete] = useState<string | null>(null);
+  const [waits, setWaits] = useState<Record<string, Waiting>>({});
+  const [deleting, setDeleting] = useState<Deleting | null>(null);
   /** The question open in the editor: its id, or 'new' for one being added to the chosen subject. */
   const [editing, setEditing] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
@@ -216,30 +239,24 @@ export default function KeysPage() {
       setBusy(null);
     }
   };
-  /**
-   * The row's flags after a change, as the database leaves them: the mark as its answer says (it drops it on any change
-   * that moves rev, an option added or single turned multiple too); without that answer, by the patch.
-   */
-  const flagsAfter = (item: TestItem, patch: ItemKeyPatch, stored?: boolean): string[] | undefined =>
-    stored === true
-      ? [...withoutAiKey(item.flags), AI_KEY]
-      : stored === false
-        ? item.flags.includes(AI_KEY) ? withoutAiKey(item.flags) : undefined
-        : patch.ai_key
-          ? [...withoutAiKey(item.flags), AI_KEY]
-          : patch.correct !== undefined || patch.answers !== undefined
-            ? withoutAiKey(item.flags)
-            : undefined;
-  const patchItem = (item: TestItem, patch: ItemKeyPatch, local: Partial<TestItem>) =>
+  /** The row as the server has it now, laid over the one the page read. */
+  const showRow = (row: TestItem, saved: Saved | null) => {
+    setPatched((current) => ({ ...current, [row.id]: row }));
+    if (saved && saved.doubts_resolved > 0) setDoubts((rows) => rows.filter((doubt) => doubt.item_id !== row.id));
+  };
+  const setWait = (itemId: string, wait: Waiting | null) =>
+    setWaits(({ [itemId]: _was, ...rest }) => (wait ? { ...rest, [itemId]: wait } : rest));
+  const patchItem = (item: TestItem, patch: ItemKeyPatch, agreed?: Agreed) =>
     run(item, async () => {
-      const result = await updateItem(item.id, patch);
-      const flags = flagsAfter(item, patch, result.ai_key);
-      setPatched((current) => ({
-        ...current,
-        [item.id]: { ...current[item.id], ...local, rev: result.rev, key_source: 'manual', ...(flags ? { flags } : {}) },
-      }));
-      if (result.doubts_resolved > 0) setDoubts((rows) => rows.filter((row) => row.item_id !== item.id));
-      say(item.id, result.rev_changed ? KEYS.changed(group) : KEYS.savedKeep);
+      setDeleting(null);
+      const { row, saved, hold } = await changeKey(item, patch, agreed);
+      setWait(item.id, hold ? { hold, patch, agreed: agreed ?? new Map() } : null);
+      if (!saved) {
+        setNotes(({ [item.id]: _was, ...rest }) => rest);
+        return;
+      }
+      showRow(row, saved);
+      say(item.id, agreed && recounted(agreed) ? KEY_CHANGED : saved.rev_changed ? KEYS.changed(group) : KEYS.savedKeep);
     });
   const keep = (item: TestItem) =>
     run(item, async () => {
@@ -247,11 +264,26 @@ export default function KeysPage() {
       setDoubts((rows) => rows.filter((row) => row.item_id !== item.id));
       say(item.id, KEYS.kept);
     });
-  const remove = (item: TestItem) =>
+  /** «Удалить вопрос»: who has met it is read first, so the author is asked once, with the numbers. */
+  const askDelete = (item: TestItem) =>
     run(item, async () => {
-      await deleteItem(item.id);
+      setWait(item.id, null);
+      const people = await fetchTestPeople(containerId).then(
+        (all) => all.items.find((one) => one.item_id === item.id) ?? null,
+        () => undefined,
+      );
+      setDeleting({ id: item.id, people });
+    });
+  const remove = (item: TestItem, people: Deleting['people']) =>
+    run(item, async () => {
+      const answer = await deleteItems(containerId, [item.id], Boolean(people));
+      if (answer.status !== 'deleted') {
+        // Somebody has met it since, or is writing now.
+        setDeleting({ id: item.id, people: answer.items[0] });
+        return;
+      }
       setDeleted((current) => new Set(current).add(item.id));
-      setAskDelete(null);
+      setDeleting(null);
       say(item.id, KEYS.removed);
     });
 
@@ -274,17 +306,20 @@ export default function KeysPage() {
     const outcome = await runSavedKeysAi(
       candidates,
       async (item, correct) => {
-        const result = await updateItem(item.id, { correct, ai_key: true });
-        if (result.ai_key !== true) {
-          // a database without the mark kept the key unlabelled: put the question back as it was (keyless)
-          await updateItem(item.id, { correct: item.correct }).catch(() => undefined);
-          return result;
+        const patch: ItemKeyPatch = { correct, ai_key: true };
+        const { row, saved, hold } = await changeKey(item, patch);
+        if (!saved) {
+          // Nobody's points change in silence: the AI's answer waits on the question's card for the author.
+          if (hold?.status === 'ask') setWait(item.id, { hold, patch, agreed: new Map() });
+          throw new AiKeyHeld(hold?.status === 'changed' ? AI_CHANGED : AI_WAITS);
         }
-        setPatched((current) => ({
-          ...current,
-          [item.id]: { ...current[item.id], correct, rev: result.rev, key_source: 'manual', flags: [...withoutAiKey(item.flags), AI_KEY] },
-        }));
-        return result;
+        if (!saved.ai_key) {
+          // a database without the mark kept the key unlabelled: put the question back as it was (keyless)
+          await changeKey(row, { correct: item.correct }).catch(() => undefined);
+          return saved;
+        }
+        showRow(row, saved);
+        return saved;
       },
       (done) => setKeysRun((current) => ({ ...current, done })),
       undefined,
@@ -315,49 +350,65 @@ export default function KeysPage() {
     openEditor(id);
   };
   const restoringItem = restoring && editing === restoring ? items.find((item) => item.id === restoring) ?? null : null;
-  /** The editor's draft saved: only what changed (editorModel.patchOf); the card then shows the question as saved. */
-  const saveEdit = async (item: TestItem, draft: Draft) => {
-    const patch = patchOf(item, draft);
-    if (!patch) {
-      setEditing(null);
-      return;
-    }
-    setBusy(item.id);
-    setEditError(null);
-    try {
-      const result = await updateItem(item.id, patch);
-      const local = patchedRow(patch, result.rev);
-      if (patch.points !== undefined) local.points = result.points ?? patch.points;
-      const flags = flagsAfter(item, patch, result.ai_key);
-      if (flags) local.flags = flags;
-      setPatched((current) => ({ ...current, [item.id]: { ...current[item.id], ...local } }));
-      if (result.doubts_resolved > 0) setDoubts((rows) => rows.filter((row) => row.item_id !== item.id));
-      setEditing(null);
-      say(item.id, savedLine(item.id, result.rev_changed));
-    } catch (error) {
-      setEditError(errorText(error));
-    } finally {
-      setBusy(null);
-    }
+  const edited = (item: TestItem, end: { revChanged: boolean; recounted: boolean }) => {
+    setEditing(null);
+    say(item.id, end.recounted ? SAVED : savedLine(item.id, end.revChanged));
   };
   const [adding, setAdding] = useState(false);
+  const addOne = async (subject: Uuid, draft: Draft, fileNo: string, topic: number | null) => {
+    const [added] = await addItems(subject, [{ ...inputOf(draft, fileNo, `man:${newId()}`), ...(topic ? { topic } : {}) }]);
+    const id = added?.items?.[0]?.id;
+    setEditing(null);
+    setSubjectId(subject);
+    setNumber(fileNo);
+    if (id) say(id, KEYS.added(fileNo));
+    data.reload();
+    return fileNo;
+  };
+  /** «Сделать копию» of a question that can no longer be changed so: the author's version, beside it in its subject. */
+  const copyOf = async (item: TestItem, draft: Draft) => {
+    const fileNo = await addOne(item.subject_id, draft, nextFileNo(items, item.subject_id), item.topic);
+    say(item.id, KEYS.added(fileNo));
+  };
   /** A new question in the chosen subject, numbered after its last one; it then opens by that number. */
   const saveNew = async (draft: Draft, fileNo: string) => {
     if (!subjectId) return;
     setAdding(true);
     setEditError(null);
     try {
-      const [added] = await addItems(subjectId as Uuid, [inputOf(draft, fileNo, `man:${newId()}`)]);
-      const id = added?.items?.[0]?.id;
-      setEditing(null);
-      setNumber(fileNo);
-      if (id) say(id, KEYS.added(fileNo));
-      data.reload();
+      await addOne(subjectId as Uuid, draft, fileNo, null);
     } catch (error) {
       setEditError(errorText(error));
     } finally {
       setAdding(false);
     }
+  };
+
+  const renderWait = (item: TestItem, { hold, patch, agreed }: Waiting) => {
+    const drop = () => setWait(item.id, null);
+    if (hold.status === 'changed') {
+      const theirs = hold.row;
+      const mine = keyIn(item, theirs, patch);
+      return (
+        <ChangedBox
+          there={thereWords(theirs)}
+          busy={busy === item.id}
+          onMine={mine ? () => void patchItem(theirs, mine, agreed) : undefined}
+          onTheirs={() => {
+            showRow(theirs, null);
+            drop();
+          }}
+        />
+      );
+    }
+    return <RuleBox words={holdWords(hold, item, exam)} busy={busy === item.id} onYes={() => void patchItem(item, patch, agreedTo(agreed, hold))} onNo={drop} />;
+  };
+  const renderDeleting = (item: TestItem, people: Deleting['people']) => {
+    const no = item.file_no || String(item.position);
+    const { ask, ...words } = people === undefined
+      ? { ask: true, text: nb(KEYS.removeAsk(no, group)), yes: KEYS.removeYes, no: KEYS.removeNo }
+      : deleteWords(no, people, exam);
+    return <RuleBox bad words={words} busy={busy === item.id} onYes={ask ? () => void remove(item, people) : undefined} onNo={() => setDeleting(null)} />;
   };
 
   /** One question: its line, its options in the file's order with the key marked, and what the author can do. */
@@ -368,17 +419,16 @@ export default function KeysPage() {
     const topic = item.topic && summarySubject ? summarySubject.topic_titles[item.topic - 1] ?? null : null;
     if (owner && editing === item.id) {
       return (
-        <QuestionEditor
+        <RuleEditor
           key={`edit-${item.id}`}
           containerId={containerId}
           item={item}
           context={QUEUE.context(subjectName, item.file_no, topic)}
-          group={group}
-          busy={busy === item.id}
-          error={editError}
-          points
-          onSave={(draft) => void saveEdit(item, draft)}
-          onCancel={() => setEditing(null)}
+          exam={exam}
+          onRow={showRow}
+          onSaved={(end) => edited(item, end)}
+          onClose={() => setEditing(null)}
+          onCopy={(draft) => copyOf(item, draft)}
         />
       );
     }
@@ -401,7 +451,10 @@ export default function KeysPage() {
         item.flags.includes('has_image') ? (pictured ? QUEUE.imageMark : QUEUE.image) : item.flags.includes('several_marked') ? QUEUE.several([]) : QUEUE.noKey,
       );
     }
-    const current = item.kind === 'short' ? [] : item.correct;
+    const wait = waits[item.id];
+    // The answer that waits is shown on its place, with the question about it under it.
+    const shown = wait ? { ...item, ...wait.patch } : item;
+    const current = item.kind === 'short' ? [] : shown.correct;
     // release 48: a new kind shows its key on its own fields (KindKeyView); its line names the kind
     const keyLine = NEW_KINDS.includes(item.kind)
       ? item.kind === 'essay'
@@ -411,7 +464,7 @@ export default function KeysPage() {
     const note = notes[item.id];
     const actions: KeyAction[] = [{ key: 'edit', label: KEYS.edit, onClick: () => openEditor(item.id) }];
     if (doubt && keyed) actions.push({ key: 'keep', label: KEYS.keep, onClick: () => void keep(item) });
-    actions.push({ key: 'delete', label: QUEUE.remove, muted: true, onClick: () => setAskDelete(item.id) });
+    actions.push({ key: 'delete', label: QUEUE.remove, muted: true, onClick: () => void askDelete(item) });
     // the question's points beside its number when they are not 1 (20261107090700_item_points)
     const weight = item.points ?? 1;
     const context = weight !== 1 ? `${QUEUE.context(subjectName, item.file_no, topic)} · ${KEYS.points(weight)}` : QUEUE.context(subjectName, item.file_no, topic);
@@ -438,7 +491,7 @@ export default function KeysPage() {
         }
         options={item.options}
         kind={item.kind}
-        answers={item.answers}
+        answers={shown.answers}
         tolerance={item.tolerance}
         unit={item.unit}
         current={current}
@@ -446,14 +499,15 @@ export default function KeysPage() {
         instruction={owner && (item.kind === 'single' || item.kind === 'multiple') ? (multiple ? QUEUE.pickKeys : QUEUE.pickKey) : null}
         busy={busy === item.id}
         onTap={(index) => {
-          if (item.correct.length === 1 && item.correct[0] === index) return;
-          void patchItem(item, { correct: [index] }, { correct: [index] });
+          if (item.correct.length === 1 && item.correct[0] === index) setWait(item.id, null);
+          else void patchItem(item, { correct: [index] });
         }}
-        onSaveKeys={(indices) => void patchItem(item, { correct: indices }, { correct: indices })}
-        onSaveForms={(forms) => void patchItem(item, { answers: forms }, { answers: forms })}
-        actions={owner ? [...actions, ...extraActions] : extraActions}
+        onSaveKeys={(indices) => void patchItem(item, { correct: indices })}
+        onSaveForms={(forms) => void patchItem(item, { answers: forms })}
+        // While a box waits for the author, its buttons are the only ones about this question.
+        actions={owner && !wait && deleting?.id !== item.id ? [...actions, ...extraActions] : extraActions}
       >
-        {keyed ? (
+        {keyed && !wait ? (
           <p className="kq-note" data-muted="">
             {keyLine}
             {aiKeyShown(item) ? ` ${KEYS.aiKey}` : null}
@@ -471,17 +525,8 @@ export default function KeysPage() {
             {note.text}
           </p>
         ) : null}
-        {askDelete === item.id ? (
-          <p className="kq-note ky-confirm">
-            {nb(KEYS.removeAsk(item.file_no || String(item.position), group))}{' '}
-            <button type="button" className="sf-link" onClick={() => void remove(item)}>
-              {KEYS.removeYes}
-            </button>{' '}
-            <button type="button" className="sf-link" data-muted="" onClick={() => setAskDelete(null)}>
-              {KEYS.removeNo}
-            </button>
-          </p>
-        ) : null}
+        {wait ? renderWait(item, wait) : null}
+        {deleting?.id === item.id ? renderDeleting(item, deleting.people) : null}
       </KeyQuestion>
     );
   };

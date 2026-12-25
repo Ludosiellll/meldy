@@ -26,8 +26,8 @@ const items = [MATCH, NUMBER, SINGLE];
 describe('«Текст» keeps the new kinds', () => {
   it('writes a new kind as its stem and its tag', () => {
     const text = toText(doc(), items);
-    expect(text).toContain('Соедините страны и столицы\n[соответствие] ключ — на холсте');
-    expect(text).toContain('Чему равно g?\n[число] ключ — на холсте\n> У поверхности Земли.');
+    expect(text).toContain('Соедините страны и столицы\n[соответствие] ответ здесь не меняется');
+    expect(text).toContain('Чему равно g?\n[число] ответ здесь не меняется\n> У поверхности Земли.');
     expect(text).toContain('Да или нет?\n+ да\n- нет');
   });
   it('reads its own text back without a change', () => {
@@ -46,7 +46,7 @@ describe('«Текст» keeps the new kinds', () => {
   });
   it('refuses a tag the text adds or changes', () => {
     const added = `${toText(doc(), items)}\nНовый вопрос\n[порядок]\n`;
-    expect(fromText(added, doc(), items).problems.map((p) => p.message)).toEqual([expect.stringContaining('добавьте на холсте')]);
+    expect(fromText(added, doc(), items).problems.map((p) => p.message)).toEqual([expect.stringContaining('вопрос этого вида отсюда не добавить')]);
     expect(fromText(added, doc(), items).adds).toEqual([]);
   });
 });

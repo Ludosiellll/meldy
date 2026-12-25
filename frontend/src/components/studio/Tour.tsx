@@ -13,7 +13,7 @@ import TourClip from '../clips/TourClip';
  * in (the page works under it), «Пропустить» ends it. Its first step plays the clip «Свой тест» from the studio on
  * (components/clips: the studio's first-use tip is the tour itself).
  *
- * UX audit of 21.10: the tour comes once the page has its first block (StudioPage, useStudioTour), not over the empty
+ * UX audit of 21.10: the tour comes once the page has its first block (OldStudio, useStudioTour), not over the empty
  * page's starters; a computer leaves out «Блоки», whose words the palette's own line already says; the clip no longer
  * opens with «Новый тест», which is behind the author already; seen once per user — on this device and in the profile
  * (`onboarding_status.studio_tour`), as the first-use tips are.

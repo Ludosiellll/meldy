@@ -86,23 +86,38 @@ export function TimeStrip({ run }: { run: AttemptRun }) {
 
 /**
  * An answer the server did not take, under the top line until it is read: which question, why, and what to do. The other
- * answers are saved. A new page brings the question as it is now; it is offered while that question can still be reached and
- * the new page goes on with the attempt.
+ * answers are saved. The question is on the page as it is now (run.upToDate) and can be answered at once; when it could
+ * not be read again a new page brings it, offered while that question can still be reached and the new page goes on with
+ * the attempt.
  */
-export function RefusedNote({ run, numbers, reachable = () => true }: { run: AttemptRun; numbers: ReadonlyMap<string, number>; reachable?: (itemId: string) => boolean }) {
+export function RefusedNote({
+  run,
+  numbers,
+  here = null,
+  reachable = () => true,
+}: {
+  run: AttemptRun;
+  numbers: ReadonlyMap<string, number>;
+  /** The one question on the screen. */
+  here?: string | null;
+  reachable?: (itemId: string) => boolean;
+}) {
   const [seen, setSeen] = useState<AttemptRun['refused'] | null>(null);
   const of = (kind: Refusal) => Object.keys(run.refused).filter((itemId) => run.refused[itemId] === kind && numbers.has(itemId));
   const changed = of('changed');
   const gone = of('gone');
   if (changed.length + gone.length === 0 || seen === run.refused) return null;
-  const again = run.canReload && changed.some(reachable);
+  const now = run.upToDate ? changed.filter(reachable) : [];
+  const other = changed.filter((itemId) => !now.includes(itemId));
+  const reload = !run.upToDate && run.canReload && other.some(reachable);
   const inOrder = (ids: string[]) => ids.map((itemId) => numbers.get(itemId) as number).sort((a, b) => a - b);
   return (
     <div className="qt-refused" role="alert">
-      {changed.length > 0 ? <p>{RUN.refusedChanged(inOrder(changed), again)}</p> : null}
+      {now.length > 0 ? <p>{now.length === 1 && now[0] === here ? RUN.changedHere : RUN.changed(inOrder(now))}</p> : null}
+      {other.length > 0 ? <p>{RUN.refusedChanged(inOrder(other), reload)}</p> : null}
       {gone.length > 0 ? <p>{RUN.refusedGone(inOrder(gone))}</p> : null}
       <div className="qt-refused-acts">
-        {again ? (
+        {reload ? (
           <button type="button" className="sf-link" onClick={() => window.location.reload()}>
             {RUN.refresh}
           </button>

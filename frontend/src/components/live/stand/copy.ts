@@ -41,7 +41,7 @@ export const STAND = {
   settings: (time: number, speed: boolean, members: boolean) =>
     [`${time}${NBSP}с на вопрос.`, speed ? 'Быстрым больше очков.' : 'Очки только за верный ответ.', members ? 'Играют участники экзамена.' : 'Войти можно по PIN.'].join(' '),
   lost: 'Связь с игрой пропала. Подключаемся.',
-  noWebgl: 'Этот браузер не показывает 3D. Откройте игру в Chrome, Edge или Firefox.',
+  noWebgl: 'Этот компьютер не может показать 3D. Игра идёт как обычно: ученики играют с телефонов.',
   sound: 'Звук',
   soundOn: 'Включить звук',
   soundOff: 'Выключить звук',
@@ -99,8 +99,8 @@ export const RANGES = {
 };
 
 export const MULTI_ZONES = {
-  /** «Верных ответов два — встаньте на любой». */
-  hint: (n: number) => `Верных ответов ${ZONES_N[n] ?? n}${NBSP}— встаньте на любой`,
+  /** «Верных ответов два, подойдёт любой»: one phrase for the zones, the gates and the wagons. */
+  hint: (n: number) => `Верных ответов ${ZONES_N[n] ?? n}, подойдёт любой`,
 };
 
 /** Teams (CONTRACT §13): their names and colours, the same on the projector and the phones. */

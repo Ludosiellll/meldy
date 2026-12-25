@@ -22,6 +22,7 @@ import {
 } from '../../lib/studio/doc';
 import { amend, canRedo, canUndo, record, redo, startHistory, undo, type DocHistory } from '../../lib/studio/history';
 import { appendQuestions, pageOfInsert, pageRanges, pagesBySubject, pagesFit, type SubjectsOf } from '../../lib/studio/pages';
+import { unfinishedWords } from '../../lib/studio/drafts';
 import { templateDoc, type TemplateId } from '../../lib/studio/templates';
 import type { TextResult } from '../../lib/studio/textFormat';
 import type { ItemInput, ItemPatch, TestItem, Uuid } from '../../types/container';
@@ -163,6 +164,8 @@ export interface Studio {
   bySubject: () => number | null;
   /** The problems of the last check before saving, by block. */
   problems: ReadonlyMap<string, string>;
+  /** What the new constructor keeps beside the page and this view does not open: unfinished questions, as words. */
+  unfinished: readonly string[];
   /** A line read out and shown for a moment: «Блок удалён…». */
   notice: string;
   say: (text: string) => void;
@@ -245,6 +248,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
   const [phase, setPhase] = useState<Studio['phase']>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: 'idle' });
+  const [unfinished, setUnfinished] = useState<readonly string[]>([]);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [fullAt, setFullAtState] = useState<number | null>(null);
@@ -306,6 +310,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       blocked.current.clear();
       step({ type: 'load', doc });
       setSave({ kind: stored ? 'saved' : 'idle' });
+      setUnfinished(unfinishedWords(stored?.drafts));
       setPhase('ready');
       setLoadError(null);
     } catch (error) {
@@ -852,6 +857,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       newPage,
       bySubject,
       problems,
+      unfinished,
       notice,
       say,
       busy,
@@ -890,6 +896,7 @@ export function useStudio(containerId: Uuid, build: Build): Studio {
       newPage,
       bySubject,
       problems,
+      unfinished,
       notice,
       say,
       busy,

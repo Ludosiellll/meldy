@@ -23,6 +23,12 @@ export function looksLikeQuestion(text: string): boolean {
   return variants >= 2 || lines.some((line) => INLINE_VARIANTS.test(line)) || lines.some((line) => ANSWER_LINE.test(line));
 }
 
+/** A line such a question is made of; `asks`: it starts one. */
+export function questionLine(line: string): { reads: boolean; asks: boolean } {
+  const asks = NUMBERED.test(line);
+  return { reads: asks || VARIANT.test(line) || ANSWER_LINE.test(line), asks };
+}
+
 /** A paragraph's lines kept as words: a line that «Текст» would read as a mark gets a backslash in front. */
 function plain(text: string): string {
   return text
@@ -43,16 +49,18 @@ export interface StudioQuestions {
 /**
  * The parse of the pasted paragraphs as text in the marks of «Текст». A question without variants and without an
  * answer is left as the paragraph it was (it cannot be a question of the test); the lines that are not questions stay
- * too, as a paragraph before them.
+ * too, as a paragraph before them. `bare`: a question that has only its words is one too, and gets its answer later
+ * (the new constructor keeps unfinished questions).
  */
-export function studioMarkup(result: BankParseResult): StudioQuestions {
+export function studioMarkup(result: BankParseResult, bare = false): StudioQuestions {
   const questions = quickQuestions(result);
   // Lines that are not questions (the class, «Удачи!») are kept, as one paragraph before the questions.
   const parts: string[] = result.skipped.length > 0 ? [plain(result.skipped.join('\n'))] : [];
   let found = 0;
   let noKey = 0;
   for (const question of questions) {
-    if (question.state === 'blocked') {
+    const asks = bare && question.stem !== '' && question.options.length === 0;
+    if (question.state === 'blocked' && !asks) {
       if (question.stem) parts.push(plain(question.stem));
       continue;
     }

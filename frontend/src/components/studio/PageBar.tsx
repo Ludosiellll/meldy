@@ -7,7 +7,7 @@ import { UiIcon } from './icons';
  * page of the test at a time (lib/studio/pages.ts), and this quiet bar over it goes back and forth and jumps to any
  * page by its number, its title and its questions. PageFoot, under the page's last block, goes on to the next page (and
  * back), so a long page read to its end does not send the author back up. Both only ask: the studio decides whether the
- * page changes at once or after the question editor's own answer (StudioPage, as for another block).
+ * page changes at once or after the question editor's own answer (OldStudio, as for another block).
  */
 
 export interface PageInfo {

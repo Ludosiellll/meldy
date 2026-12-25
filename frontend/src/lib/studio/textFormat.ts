@@ -59,7 +59,7 @@ const KIND_TAGS: Record<string, string> = { number: 'число', order: 'пор
 const TAG_KINDS: Record<string, string> = Object.fromEntries(Object.entries(KIND_TAGS).map(([kind, tag]) => [tag, kind]));
 const KIND_MARK = /^\[(число|порядок|соответствие|пропуски|развёрнутый ответ)\](?:\s|$)/i;
 /** The words after a new kind's tag: what the line is for. */
-const KIND_MARK_WORDS = 'ключ — на холсте';
+const KIND_MARK_WORDS = 'ответ здесь не меняется';
 
 /** The words after a mark of `size` characters and the one space after it. */
 const rest = (line: string, size: number) => line.slice(size + 1);
@@ -489,9 +489,7 @@ function wordsOf(content: Content): Set<string> {
   return new Set(text.toLowerCase().replace(/ё/g, 'е').split(/[^\p{L}\p{N}]+/u).filter(Boolean));
 }
 
-function similarity(a: Content, b: Content): number {
-  const x = wordsOf(a);
-  const y = wordsOf(b);
+function similarity(x: ReadonlySet<string>, y: ReadonlySet<string>): number {
   if (x.size === 0 && y.size === 0) return 1;
   let both = 0;
   for (const word of x) if (y.has(word)) both += 1;
@@ -548,11 +546,9 @@ function matchBlocks(olds: readonly Content[], news: readonly Content[]): number
 
 /** Inside one gap: as many pairs of the same type as the order allows, the likeliest ones among them. */
 function alignGap(olds: readonly Content[], news: readonly Content[], oldGap: number[], newGap: number[], toOld: number[]): void {
-  const score = (a: number, b: number) => {
-    const x = olds[oldGap[a]];
-    const y = news[newGap[b]];
-    return x.type === y.type ? 1000 + Math.round(similarity(x, y) * 999) : -1;
-  };
+  // Every old block meets every new one here: a rewritten test of a thousand questions is a million pairs.
+  const [oldWords, newWords] = [oldGap.map((at) => wordsOf(olds[at])), newGap.map((at) => wordsOf(news[at]))];
+  const score = (a: number, b: number) => (olds[oldGap[a]].type === news[newGap[b]].type ? 1000 + Math.round(similarity(oldWords[a], newWords[b]) * 999) : -1);
   const rows = oldGap.length + 1;
   const cols = newGap.length + 1;
   const best: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
@@ -602,7 +598,10 @@ const DRAFT_WORDS: Record<DraftProblem, string> = {
   points: 'баллы — целое число от 1 до 100.',
 };
 
-function questionProblems(draft: Draft, question: QuestionText, lines: Lines): TextProblem[] {
+/** What a question may still lack where unfinished ones are kept (FromTextOptions `unfinished`). */
+const UNFINISHED: ReadonlySet<DraftProblem> = new Set<DraftProblem>(['stem', 'option_empty', 'options_few', 'forms']);
+
+function questionProblems(draft: Draft, question: QuestionText, lines: Lines, unfinished: boolean): TextProblem[] {
   const out: TextProblem[] = [];
   // A question with an option problem has options (one without them is a short answer, with forms).
   const optionLine = (test: (option: string) => boolean) => lines.options[Math.max(0, question.options.findIndex(test))];
@@ -610,6 +609,7 @@ function questionProblems(draft: Draft, question: QuestionText, lines: Lines): T
     out.push(say(lines.forms[0], 'у вопроса и варианты, и ответ «=». Оставьте что-то одно.'));
   }
   for (const problem of draftProblems(draft)) {
+    if (unfinished && UNFINISHED.has(problem) && question.forms.length <= LIMITS.forms) continue;
     let line = lines.first;
     let words = DRAFT_WORDS[problem];
     if (problem === 'option_empty') line = optionLine((option) => !option.trim());
@@ -622,7 +622,7 @@ function questionProblems(draft: Draft, question: QuestionText, lines: Lines): T
     } else if (problem === 'explanation_long') line = lines.explanation[0];
     out.push(say(line, words));
   }
-  if (!question.short && question.options.length > 0 && question.correct.length === 0) {
+  if (!unfinished && !question.short && question.options.length > 0 && question.correct.length === 0) {
     out.push(say(lines.options[0], 'у вопроса нет верного варианта. Отметьте его «+».'));
   }
   return out;
@@ -732,11 +732,20 @@ export interface FromTextOptions {
   random?: RandomFill;
   /** The first part of the new rows' refs ([A-Za-z0-9_.-]); a fresh «text-…» by default (a resent batch adds nothing twice). */
   importId?: string;
+  /** The new constructor keeps a question without its words, options or answer: there they are no problem of the text. */
+  unfinished?: boolean;
+}
+
+/** The text at a glance, while it is written: how many questions, and the paragraphs that are none. */
+export function glanceText(text: string): { questions: number; texts: Array<{ line: number; text: string }> } {
+  const { blocks } = parse(text);
+  return { questions: blocks.filter((block) => block.type === 'question').length, texts: blocks.flatMap((block) => (block.type === 'text' ? [{ line: block.line, text: block.text }] : [])) };
 }
 
 /** The text read back into the page: the document as the text has it and the rows to add, patch and delete. */
 export function fromText(text: string, doc: TestDoc, items: readonly TestItem[], options: FromTextOptions = {}): TextResult {
   const random = options.random ?? cryptoFill;
+  const { unfinished = false } = options;
   const rows = new Map(items.map((item) => [item.id, item]));
   const { blocks: parsed, problems } = parse(text);
 
@@ -765,33 +774,35 @@ export function fromText(text: string, doc: TestDoc, items: readonly TestItem[],
   };
   parsed.forEach((entry, at) => {
     const old = toOld[at] >= 0 ? olds[toOld[at]] : null;
-    const changed = !old || keyOf(old.content) !== keyOf(contentOfParsed(entry));
+    // «=» under options is no part of what is compared: without this the line would vanish without a word.
+    const mixed = entry.type === 'question' && entry.lines.options.length > 0 && entry.lines.forms.length > 0;
+    const changed = !old || mixed || keyOf(old.content) !== keyOf(contentOfParsed(entry));
     if (entry.type === 'question') {
       // A matched question is always a question of the page (matching keeps to one type), with its row.
       const item = old?.item;
       if (old && item && (entry.question.kind ?? null) !== (KIND_TAGS[item.kind] ? item.kind : null)) {
         // release 48: a kind changes on the canvas, not by its tag
         put(old.block, entry.line);
-        if (changed) problems.push(say(entry.line, 'тип вопроса меняют на холсте или в списке. Верните строку как была.'));
+        if (changed) problems.push(say(entry.line, 'вид вопроса здесь не меняют. Верните строку как была.'));
         return;
       }
       if (old && item) {
         put(old.block, entry.line);
         if (!changed) return;
-        problems.push(...questionProblems(draftWith(draftOf(item), entry.question), entry.question, entry.lines));
+        problems.push(...questionProblems(draftWith(draftOf(item), entry.question), entry.question, entry.lines, unfinished));
         const patch = patchFor(item, entry.question);
         if (patch) updates.push({ id: item.id, patch });
         return;
       }
       if (entry.question.kind) {
-        problems.push(say(entry.line, 'вопрос этого типа добавьте на холсте или в списке: его ключ правится там.'));
+        problems.push(say(entry.line, 'вопрос этого вида отсюда не добавить. Вернитесь к вопросам и добавьте его там.'));
         return;
       }
       const draft: Draft = {
         ...draftWith(emptyDraft(), entry.question),
         keepOrder: isTrueFalse(entry.question.options) || orderBound(entry.question.options) >= 0,
       };
-      problems.push(...questionProblems(draft, entry.question, entry.lines));
+      problems.push(...questionProblems(draft, entry.question, entry.lines, unfinished));
       const ref = `${importId}:${adds.length + 1}`;
       fileNo += 1;
       adds.push(inputOf(draft, String(fileNo), ref));
@@ -805,7 +816,7 @@ export function fromText(text: string, doc: TestDoc, items: readonly TestItem[],
     problems.push(...blockProblems(entry));
     if (entry.type === 'image') {
       if (old?.block.type === 'image') put({ ...old.block, caption: entry.caption }, entry.line);
-      else problems.push(say(entry.line, 'новую картинку добавьте на холсте. В тексте её можно только подписать или переставить.'));
+      else problems.push(say(entry.line, 'новую картинку отсюда не добавить. Здесь её можно подписать или переставить.'));
       return;
     }
     put(blockFrom(entry, old ? old.block.id : freshId(ids, random), old?.block ?? null), entry.line);
@@ -813,13 +824,13 @@ export function fromText(text: string, doc: TestDoc, items: readonly TestItem[],
 
   const kept = new Set(toOld);
   const removes = olds.flatMap((entry, at) => (!kept.has(at) && entry.block.type === 'question' ? [entry.block.item_id] : []));
-  if (blocks.length > DOC_MAX_BLOCKS) problems.push(say(blockLines[DOC_MAX_BLOCKS], `блоков больше ${DOC_MAX_BLOCKS}. Уберите лишние.`));
+  if (blocks.length > DOC_MAX_BLOCKS) problems.push(say(blockLines[DOC_MAX_BLOCKS], `вопросов, текстов и картинок больше ${DOC_MAX_BLOCKS}. Уберите лишние.`));
   // A page of the canvas holds DOC_PAGE_BLOCKS blocks: the first block past them is named (once a page).
   let pageSize = 0;
   blocks.forEach((block, at) => {
     pageSize = block.type === 'page' && at > 0 ? 1 : pageSize + 1;
     if (pageSize === DOC_PAGE_BLOCKS + 1 && at < DOC_MAX_BLOCKS) {
-      problems.push(say(blockLines[at], `на странице больше ${DOC_PAGE_BLOCKS} блоков. Начните новую строкой «===» перед этим блоком.`));
+      problems.push(say(blockLines[at], `на странице больше ${DOC_PAGE_BLOCKS} вопросов, текстов и картинок. Начните здесь новую строкой «===».`));
     }
   });
   problems.sort((a, b) => a.line - b.line);

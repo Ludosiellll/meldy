@@ -785,6 +785,7 @@ export default function StudyRun(props: StudyRunProps) {
               item={item}
               typed={pending.text}
               group={hasGroup(summary)}
+              exam={summary.kind !== 'test'}
               onFixed={(patch) => {
                 fixedNow.current = true;
                 setPatches((current) => ({ ...current, [item.id]: patch }));

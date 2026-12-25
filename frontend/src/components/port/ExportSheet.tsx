@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EXPORT_FORMATS, exportTest, saveExport, type ExportFormat, type ExportResult } from '../../api/testPort';
 import type { TestItem } from '../../types/container';
 import { Sheet } from '../containers/ui';
-import { PORT } from './copyPort';
+import { PORT, portWords } from './copyPort';
 import '../containers/containers.css';
 import './port.css';
 
@@ -13,7 +13,8 @@ type State = { kind: 'idle' } | { kind: 'counting' } | { kind: 'ready'; result: 
  * goes into the file (nothing is downloaded yet): «В файл войдут 18 из 20 вопросов» and every question left out with its
  * number and reason; «Скачать файл» saves it. The test in Meldy stays as it is.
  */
-export default function ExportSheet({ title, items, numbers, onClose }: { title: string; items: readonly TestItem[]; numbers?: ReadonlyMap<string, number>; onClose: () => void }) {
+export default function ExportSheet({ title, items, numbers, exam = false, onClose }: { title: string; items: readonly TestItem[]; numbers?: ReadonlyMap<string, number>; exam?: boolean; onClose: () => void }) {
+  const words = portWords(exam);
   const [format, setFormat] = useState<ExportFormat>('moodle');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [saved, setSaved] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export default function ExportSheet({ title, items, numbers, onClose }: { title:
 
   return (
     <Sheet
-      title={PORT.exportTitle}
+      title={words.exportTitle}
       onClose={onClose}
       className="pt-sheet"
       actions={
@@ -55,9 +56,9 @@ export default function ExportSheet({ title, items, numbers, onClose }: { title:
         </button>
       }
     >
-      <p data-muted="">{PORT.exportLead}</p>
+      <p data-muted="">{words.exportLead}</p>
       {items.length === 0 ? (
-        <p className="ct-sheet-status">{PORT.noItems}</p>
+        <p className="ct-sheet-status">{words.noItems}</p>
       ) : (
         <>
           <fieldset className="ct-choices pt-formats">

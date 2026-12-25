@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
-import { ACCENTS, FONT_STACKS, hexRgb, isHex, mix, readableAccent, rgbHex, SURFACES } from '../../lib/studio/contrast';
+import { ACCENTS, FONT_STACKS, readableAccent } from '../../lib/studio/contrast';
 import { emptyDoc } from '../../lib/studio/doc';
 import { typingKey } from '../../lib/studio/history';
 import { READY_THEMES } from '../../lib/studio/templates';
@@ -11,9 +11,12 @@ import { UiIcon } from './icons';
 import DocView from './DocView';
 import { gradeDoc, type DocItem } from './docRun';
 import { LAYOUT_OPTIONS } from './BlockPanel';
+import { firstColor, hexOf } from './look/lookModel';
 import PictureField from './PictureField';
 import type { Studio } from './useStudio';
 import type { SideApi } from './Workspace';
+
+export { firstColor, hexOf };
 
 /**
  * «Оформление» (spec §47.6 «Тема»): a sample of the page in its theme at the top (answerable), the four ready themes,
@@ -44,17 +47,6 @@ function sampleDoc(doc: TestDoc): TestDoc {
 
 function Swatch({ color }: { color: string }) {
   return <span className="st-swatch-dot" style={{ background: color }} aria-hidden="true" />;
-}
-
-/** «#abc», «abc», «#AABBCC» or «aabbcc» as the page keeps a colour (#rrggbb, lower case); anything else → null. */
-export function hexOf(raw: string): string | null {
-  const text = raw.trim();
-  return isHex(text) ? rgbHex(hexRgb(text)) : null;
-}
-
-/** A first own background: the accent, light in the light theme and deep in the dark one (the author's screen). */
-export function firstColor(fill: string, dark: boolean): string {
-  return dark ? mix(fill, SURFACES.dark.canvas, 0.32) : mix(fill, '#ffffff', 0.16);
 }
 
 /** «Свой цвет» of the background: the browser's picker and the colour's code (typed or pasted, taken on Enter or leaving). */

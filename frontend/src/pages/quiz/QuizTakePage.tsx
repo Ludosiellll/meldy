@@ -386,6 +386,8 @@ export default function QuizTakePage() {
           dark={dark}
           onResult={(result) => setStage({ kind: 'result', result, token })}
           onLost={(message) => toStart(message)}
+          // quiz_start gives the open attempt again; the name only names a new one
+          again={code ? () => startQuiz(code, stage.attempt.taker_name ?? '', token) : undefined}
         />
       </div>
     );

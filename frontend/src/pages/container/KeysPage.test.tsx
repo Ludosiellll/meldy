@@ -7,24 +7,24 @@ import doubtsJson from '../../../../contracts/container/doubts.json';
 import type { ContainerSummary, DoubtRow, TestItem } from '../../types/container';
 
 const api = vi.hoisted(() => ({
-  updateItem: vi.fn(),
+  changeItem: vi.fn(),
+  deleteItems: vi.fn(),
+  fetchTestPeople: vi.fn(),
   keysAi: vi.fn(),
   addItems: vi.fn(),
   keepKey: vi.fn(),
-  deleteItem: vi.fn(),
   fetchDoubts: vi.fn(),
   reload: vi.fn(),
   state: { summary: null as unknown, items: null as unknown, planInput: null as unknown, loading: false, error: null as string | null, gone: false },
 }));
 
 vi.mock('../../api/containers', () => ({
-  updateItem: api.updateItem,
   keysAi: api.keysAi,
   addItems: api.addItems,
   keepKey: api.keepKey,
-  deleteItem: api.deleteItem,
   fetchDoubts: api.fetchDoubts,
 }));
+vi.mock('../../api/itemRule', () => ({ changeItem: api.changeItem, deleteItems: api.deleteItems, fetchTestPeople: api.fetchTestPeople }));
 vi.mock('../../lib/containers/hooks', () => ({
   useContainerData: () => ({
     data: api.state.summary ? { summary: api.state.summary, items: api.state.items, planInput: api.state.planInput, oralWithoutPoints: 0 } : null,
@@ -78,6 +78,10 @@ function renderAt(path = `/exams/c/${ID}/keys`) {
   );
 }
 
+/** A save the rule let through, and how a change is asked for: never with a yes of its own, without the row's number until the page has one. */
+const SAVED = { status: 'saved', rev: 2, content_rev: 7, rev_changed: true, doubts_resolved: 0, ai_key: false, points: 1 };
+const ASK = { yes: false, seen: null };
+
 const withMembers = (members: number): ContainerSummary => ({ ...SUMMARY, owner: { ...SUMMARY.owner!, members } });
 
 beforeEach(() => {
@@ -89,13 +93,14 @@ beforeEach(() => {
   api.state.gone = false;
   // the database's answer carries the mark as stored (migration 20261107090300): set by ai_key true, kept by a change
   // that is not the key, dropped by a key change
-  api.updateItem.mockReset().mockImplementation(async (id: string, patch: { ai_key?: boolean; correct?: number[]; answers?: string[] } = {}) => {
+  api.changeItem.mockReset().mockImplementation(async (id: string, patch: { ai_key?: boolean; correct?: number[]; answers?: string[] } = {}) => {
     const flags = ((api.state.items as Map<string, TestItem> | null)?.get(id)?.flags ?? []) as string[];
     const kept = patch.correct === undefined && patch.answers === undefined && patch.ai_key === undefined && flags.includes('ai_key');
-    return { id, rev: 2, rev_changed: true, doubts_resolved: 0, ai_key: patch.ai_key === true || kept };
+    return { ...SAVED, id, ai_key: patch.ai_key === true || kept };
   });
   api.keepKey.mockReset().mockResolvedValue(2);
-  api.deleteItem.mockReset().mockResolvedValue(undefined);
+  api.deleteItems.mockReset().mockImplementation(async (_: string, ids: string[]) => ({ status: 'deleted', ids }));
+  api.fetchTestPeople.mockReset().mockResolvedValue({ writing: 0, items: [] });
   api.fetchDoubts.mockReset().mockResolvedValue(doubtsJson as unknown as DoubtRow[]);
   api.reload.mockReset();
   api.addItems.mockReset().mockResolvedValue([{ subject_id: SUBJECT_1, added: 1, in_container: 9, items: [{ ref: 'man:x', id: 'new-item', position: 9 }] }]);
@@ -126,7 +131,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     expect(await screen.findByText(/1 из 3/)).toBeInTheDocument();
     expect(screen.getByText(QUEUE.noKey)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Г\.\s?/ }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(BASE_ITEMS[1].id, { correct: [3] }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(BASE_ITEMS[1].id, { correct: [3] }, ASK));
     expect(await screen.findByText(KEYS.changed(true))).toBeInTheDocument();
     expect(screen.getByText('Ключ сейчас: Г.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
@@ -143,7 +148,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     expect(await screen.findByText(/Ключ подобран ИИ, не из файла\./)).toBeInTheDocument();
     // the author changes it: the patch takes the mark off (migration 20261107090300), and so does the card
     fireEvent.click(screen.getByRole('button', { name: /^Б\.\s?/ }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(five.id, { correct: [1] }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(five.id, { correct: [1] }, ASK));
     await waitFor(() => expect(screen.queryByText(/Ключ подобран ИИ/)).toBeNull());
     cleanup();
     items.set(five.id, { ...items.get(five.id)!, flags: [] });
@@ -168,7 +173,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     const go = await screen.findByRole('button', { name: 'Подобрать ключи с ИИ' });
     expect(screen.getByText((text) => text.replace(/\u00a0/g, ' ') === '1 вопрос без ключа · 5 единиц')).toBeInTheDocument();
     fireEvent.click(go);
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(two.id, { correct: [1], ai_key: true }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(two.id, { correct: [1], ai_key: true }, ASK));
     const [request] = api.keysAi.mock.calls[0];
     expect(request.questions.map((question: { id: string; options: string[]; kind: string }) => [question.id, question.kind])).toEqual([[two.id, 'single']]);
     expect(request.subject).toBe(SUMMARY.subjects[0].title);
@@ -190,11 +195,11 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
       units: 5,
       spent_questions: input.questions.length,
     }));
-    api.updateItem.mockImplementation(async (id: string) => {
+    api.changeItem.mockImplementation(async (id: string) => {
       // the database's refusals as api/containers.ts gives them: SQLSTATE and detail
       if (id === 'k-hand') throw Object.assign(new Error('invalid patch'), { code: '22023', status: 400, detail: 'keyed' });
       if (id === 'k-fail') throw Object.assign(new Error('Нет сети'), { code: 'network', status: 0, detail: null });
-      return { id, rev: 2, rev_changed: true, doubts_resolved: 0, ai_key: true };
+      return { ...SAVED, id, ai_key: true };
     });
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'Подобрать ключи с ИИ' }));
@@ -203,7 +208,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     expect(text).toContain('Не записаны 2 ключа от ИИ: уже есть ключ — 1, не удалось сохранить — 1.');
     expect(text).toContain('Списано 5 единиц.');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(api.updateItem).toHaveBeenCalledTimes(3);
+    expect(api.changeItem).toHaveBeenCalledTimes(3);
   });
 
   it('«Подобрать ключи с ИИ»: a database that does not keep the mark stops the run and takes the key back', async () => {
@@ -217,13 +222,13 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
       spent_questions: input.questions.length,
     }));
     // an old database: no ai_key in its answer
-    api.updateItem.mockImplementation(async (id: string) => ({ id, rev: 2, rev_changed: true, doubts_resolved: 0 }));
+    api.changeItem.mockImplementation(async (id: string) => ({ ...SAVED, id, ai_key: undefined }));
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'Подобрать ключи с ИИ' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Ключи от ИИ пока не сохраняются с подписью');
-    expect(api.updateItem.mock.calls).toEqual([
-      [two.id, { correct: [1], ai_key: true }],
-      [two.id, { correct: [] }], // keyless again, as before the run
+    expect(api.changeItem.mock.calls).toEqual([
+      [two.id, { correct: [1], ai_key: true }, ASK],
+      [two.id, { correct: [] }, { yes: false, seen: 7 }], // keyless again, as before the run
     ]);
   });
 
@@ -232,7 +237,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'Подобрать ключи с ИИ' }));
     expect(await screen.findByText(/Без ключа остался 1: ИИ не уверен/)).toBeInTheDocument();
-    expect(api.updateItem).not.toHaveBeenCalled();
+    expect(api.changeItem).not.toHaveBeenCalled();
     api.keysAi.mockRejectedValueOnce(Object.assign(new Error('ИИ сейчас занят.'), { code: 'ai_busy', status: 429 }));
     fireEvent.click(screen.getByRole('button', { name: 'Подобрать ключи с ИИ' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('ИИ сейчас занят. Попробуйте подобрать ключи через минуту.');
@@ -259,7 +264,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     expect(within(card).getByText(/Какие события относятся к истории ВКЛ/)).toBeInTheDocument();
     fireEvent.click(within(card).getByRole('button', { name: /Статут 1588/ }));
     fireEvent.click(within(card).getByRole('button', { name: QUEUE.saveKeys }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith('acddd718-39fa-4cc3-873f-f0c326505fa2', { correct: [0, 2] }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith('acddd718-39fa-4cc3-873f-f0c326505fa2', { correct: [0, 2] }, ASK));
   });
 
   it('opens a question by its number from the file, as the Telegram bot links (?s=…&no=…)', async () => {
@@ -277,20 +282,22 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
     const card = await screen.findByRole('article');
     fireEvent.click(within(card).getByRole('button', { name: 'Удалить вопрос' }));
-    expect(within(card).getByText(/Удалить №\s7\? Ответы по нему пропадут у всех участников\./)).toBeInTheDocument();
+    expect(await within(card).findByText(/^Удалить №\s7\? На него ещё никто не отвечал\.$/)).toBeInTheDocument();
+    expect(api.deleteItems).not.toHaveBeenCalled();
     fireEvent.click(within(card).getByRole('button', { name: 'Удалить' }));
-    await waitFor(() => expect(api.deleteItem).toHaveBeenCalledWith(BASE_ITEMS[6].id));
+    await waitFor(() => expect(api.deleteItems).toHaveBeenCalledWith(ID, [BASE_ITEMS[6].id], false));
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
   });
 
   it('edits a question in place: only the changed words go, the card shows them', async () => {
-    api.updateItem.mockImplementationOnce(async (id: string) => ({ id, rev: 1, rev_changed: false, doubts_resolved: 0 }));
+    api.changeItem.mockImplementationOnce(async (id: string) => ({ ...SAVED, id, rev: 1, rev_changed: false }));
     renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
     const card = await screen.findByRole('article');
     fireEvent.click(within(card).getByRole('button', { name: KEYS.edit }));
     const editor = screen.getByRole('form', { name: EDITOR.label });
     fireEvent.change(within(editor).getByLabelText(EDITOR.stem), { target: { value: 'Новая формулировка вопроса' } });
     fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(BASE_ITEMS[6].id, { stem: 'Новая формулировка вопроса' }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(BASE_ITEMS[6].id, { stem: 'Новая формулировка вопроса' }, ASK));
     expect(await screen.findByText('Новая формулировка вопроса')).toBeInTheDocument();
     expect(screen.getByText(KEYS.edited)).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: EDITOR.label })).toBeNull();
@@ -314,7 +321,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
       expect((within(editor).getByLabelText(EDITOR.stem) as HTMLTextAreaElement).value).toBe(stem);
       expect(within(editor).getByText(EDITOR.rescued)).toBeInTheDocument();
       fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
-      await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(item.id, { stem }));
+      await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(item.id, { stem }, ASK));
       expect(screen.queryByRole('button', { name: KEYS.rescuedOpen })).toBeNull();
     } finally {
       window.sessionStorage.clear();
@@ -322,7 +329,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
   });
 
   it('«Баллы» (20261107090700_item_points): the editor sends them alone, the card says them beside the number', async () => {
-    api.updateItem.mockImplementationOnce(async (id: string) => ({ id, rev: 1, rev_changed: false, doubts_resolved: 0, points: 4 }));
+    api.changeItem.mockImplementationOnce(async (id: string) => ({ ...SAVED, id, rev: 1, rev_changed: false, points: 4 }));
     renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
     const card = await screen.findByRole('article');
     // a question of 1 point says nothing of points
@@ -332,7 +339,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     expect((within(editor).getByLabelText(EDITOR.points) as HTMLInputElement).value).toBe('1');
     fireEvent.change(within(editor).getByLabelText(EDITOR.points), { target: { value: '4' } });
     fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenCalledWith(BASE_ITEMS[6].id, { points: 4 }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenCalledWith(BASE_ITEMS[6].id, { points: 4 }, ASK));
     const saved = await screen.findByRole('article');
     expect(within(saved).getByText(/№\s7 · .* · 4\sбалла$/)).toBeInTheDocument();
     expect(screen.getByText(KEYS.edited)).toBeInTheDocument();
@@ -342,7 +349,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     const number = EVERY_KIND.number;
     const at = BASE_ITEMS[6];
     api.state.items = new Map([...(api.state.items as Map<string, TestItem>)].map(([id, item]) => [id, id === at.id ? { ...number, id, subject_id: at.subject_id, position: at.position, file_no: at.file_no, topic: at.topic } : item]));
-    api.updateItem.mockImplementation(async (id: string) => ({ id, rev: 2, rev_changed: false, doubts_resolved: 0 }));
+    api.changeItem.mockImplementation(async (id: string) => ({ ...SAVED, id, rev: 2, rev_changed: false }));
     renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
     const open = async () => {
       fireEvent.click(within(await screen.findByRole('article')).getByRole('button', { name: KEYS.edit }));
@@ -352,7 +359,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     fireEvent.change(within(editor).getByLabelText('Допуск, ±'), { target: { value: '0,3' } });
     fireEvent.change(within(editor).getByLabelText('Единица'), { target: { value: 'км' } });
     fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(at.id, { tolerance: '0.3', unit: 'км' }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenLastCalledWith(at.id, { tolerance: '0.3', unit: 'км' }, ASK));
     expect((await screen.findByRole('article')).textContent).toMatch(/0,3/);
     expect(screen.getByRole('article').textContent).toMatch(/км/);
 
@@ -362,7 +369,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     // Only the next change goes: what was saved is not sent again.
     fireEvent.change(within(again).getByLabelText(EDITOR.stem), { target: { value: 'Чему равно ускорение?' } });
     fireEvent.click(within(again).getByRole('button', { name: EDITOR.save }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith(at.id, { stem: 'Чему равно ускорение?' }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenLastCalledWith(at.id, { stem: 'Чему равно ускорение?' }, { yes: false, seen: 7 }));
   });
 
   it('partial points just saved stay ticked in the editor opened again', async () => {
@@ -374,7 +381,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     const editor = await open();
     fireEvent.click(editor.getByRole('checkbox', { name: /балл/i }));
     fireEvent.click(editor.getByRole('button', { name: EDITOR.save }));
-    await waitFor(() => expect(api.updateItem).toHaveBeenLastCalledWith('acddd718-39fa-4cc3-873f-f0c326505fa2', { partial: true }));
+    await waitFor(() => expect(api.changeItem).toHaveBeenLastCalledWith('acddd718-39fa-4cc3-873f-f0c326505fa2', { partial: true }, ASK));
     const again = await open();
     expect(again.getByRole('checkbox', { name: /балл/i })).toBeChecked();
   });
@@ -402,7 +409,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
       const editor = screen.getByRole('form', { name: EDITOR.label });
       fireEvent.click(within(editor).getByLabelText(EDITOR.right('А')));
       fireEvent.click(within(editor).getByRole('button', { name: EDITOR.save }));
-      await waitFor(() => expect(api.updateItem).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(api.changeItem).toHaveBeenCalledTimes(1));
     };
 
     it('says only «Сохранено.» when nobody has answered the question: no members, the author never did', async () => {
@@ -438,7 +445,7 @@ describe('KeysPage: the author’s keys (spec decision 14, §16 #44)', () => {
     renderAt(`/exams/c/${ID}/keys?s=${SUBJECT_1}&no=7`);
     fireEvent.click(within(await screen.findByRole('article')).getByRole('button', { name: KEYS.edit }));
     fireEvent.click(screen.getByRole('button', { name: EDITOR.cancel }));
-    expect(api.updateItem).not.toHaveBeenCalled();
+    expect(api.changeItem).not.toHaveBeenCalled();
     expect(screen.getByRole('article')).toBeInTheDocument();
   });
 

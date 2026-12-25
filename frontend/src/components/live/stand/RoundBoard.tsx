@@ -54,19 +54,21 @@ export interface RoundOptionsProps {
   counts: readonly number[] | null;
   pics: ShownPictures['options'] | undefined;
   countRefs: RefObject<Array<HTMLElement | null>>;
-  /** Out: how many rows they take. */
-  rowsRef?: MutableRefObject<number>;
+  /** Out: where they end, px of the stage from its top (as asked: the camera stays put when the answer is told). */
+  belowRef?: MutableRefObject<number>;
 }
 
 /** An answer longer than this is set smaller, in two lines. */
 const SHORT = 16;
 
-export function RoundOptions({ options, keys, counts, pics, countRefs, rowsRef }: RoundOptionsProps) {
+export function RoundOptions({ options, keys, counts, pics, countRefs, belowRef }: RoundOptionsProps) {
   const listRef = useRef<HTMLOListElement>(null);
-  // a render or two a question: the answers fit in one row, or they do not
+  // a render or two a question: a picture, a hint line and a second row of answers push them down, over the signs
   useLayoutEffect(() => {
-    if (!rowsRef || !listRef.current) return;
-    rowsRef.current = Math.max(1, new Set([...listRef.current.children].map((li) => (li as HTMLElement).offsetTop)).size);
+    const list = listRef.current;
+    if (!belowRef || !list || keys) return;
+    const head = list.offsetParent as HTMLElement | null;
+    belowRef.current = (head?.offsetTop ?? 0) + list.offsetTop + list.offsetHeight;
   });
   return (
     <ol

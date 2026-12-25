@@ -84,7 +84,7 @@ describe('one answer the server does not take', () => {
     renderRun();
     await advance(0);
     expect([...kept.keys()].sort()).toEqual(['i1', 'i2', 'i4', 'i5']);
-    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 3 не принят: автор изменил этот вопрос. Обновите страницу и ответьте на него ещё раз.');
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 3 не принят: учитель поправил этот вопрос. Обновите страницу и ответьте на него ещё раз.');
     expect(stored()).toEqual({});
     expect(saved()).toBe(RUN.saved);
     // It is not sent again and again.
@@ -100,7 +100,7 @@ describe('one answer the server does not take', () => {
     renderRun();
     await advance(0);
     expect([...kept.keys()].sort()).toEqual(['i1', 'i3', 'i4']);
-    expect(plain(note()?.textContent)).toContain('Вопрос 2 автор удалил. На результат он не влияет.');
+    expect(plain(note()?.textContent)).toContain('Вопрос 2 учитель удалил. На результат он не влияет.');
     expect(plain(note()?.textContent)).toContain('Ответ на вопрос 5 не принят');
     press(RUN.refusedSeen);
     expect(note()).toBeNull();
@@ -294,8 +294,8 @@ describe('the server that names the answers it left out (20261223120000: skipped
     renderRun();
     await advance(0);
     expect([...kept.keys()].sort()).toEqual(['i1', 'i3', 'i4']);
-    expect(plain(note()?.textContent)).toContain('Вопрос 2 автор удалил. На результат он не влияет.');
-    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 5 не принят: автор изменил этот вопрос. Обновите страницу и ответьте на него ещё раз.');
+    expect(plain(note()?.textContent)).toContain('Вопрос 2 учитель удалил. На результат он не влияет.');
+    expect(plain(note()?.textContent)).toContain('Ответ на вопрос 5 не принят: учитель поправил этот вопрос. Обновите страницу и ответьте на него ещё раз.');
     expect(stored()).toEqual({});
     expect(saved()).toBe(RUN.saved);
     await advance(RETRY_MS[4] * 2);
@@ -365,7 +365,7 @@ describe('the words where the question is', () => {
     pick(2);
     await advance(SEND_DELAY_MS);
     vi.restoreAllMocks();
-    expect(plain(note()?.querySelector('p')?.textContent)).toBe('Ответ на вопрос 1 не принят: автор изменил этот вопрос.');
+    expect(plain(note()?.querySelector('p')?.textContent)).toBe('Ответ на вопрос 1 не принят: учитель поправил этот вопрос.');
     expect(screen.queryByRole('button', { name: RUN.refresh })).toBeNull();
     expect(screen.getByRole('button', { name: RUN.refusedSeen })).toBeInTheDocument();
   });
@@ -376,7 +376,7 @@ describe('the words where the question is', () => {
     pick(2);
     press(RUN.next);
     await advance(SEND_DELAY_MS);
-    expect(plain(note()?.querySelector('p')?.textContent)).toBe('Ответ на вопрос 1 не принят: автор изменил этот вопрос.');
+    expect(plain(note()?.querySelector('p')?.textContent)).toBe('Ответ на вопрос 1 не принят: учитель поправил этот вопрос.');
     expect(screen.queryByRole('button', { name: RUN.refresh })).toBeNull();
   });
 

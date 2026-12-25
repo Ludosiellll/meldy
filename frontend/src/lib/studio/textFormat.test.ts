@@ -5,7 +5,7 @@ import { draftOf, draftProblems } from '../../components/containers/keys/editorM
 import { draftInput } from '../../components/studio/newQuestion';
 import { itemFromInput } from '../../components/test/buildModel';
 import { bindRefs, emptyDoc, newId, normalizeDoc, questionIds, type RandomFill } from './doc';
-import { fromText, TEXT_SYNTAX, toText } from './textFormat';
+import { fromText, glanceText, TEXT_SYNTAX, toText } from './textFormat';
 
 function seeded(seed = 7): RandomFill {
   let state = seed;
@@ -392,7 +392,7 @@ describe('fromText makes the fewest changes', () => {
 
   it('a new picture cannot come from text', () => {
     const result = read(`${text}\n[картинка] Новая\n`);
-    expect(result.problems).toEqual([{ line: text.split('\n').length + 1, message: `Строка ${text.split('\n').length + 1}: новую картинку добавьте на холсте. В тексте её можно только подписать или переставить.` }]);
+    expect(result.problems).toEqual([{ line: text.split('\n').length + 1, message: `Строка ${text.split('\n').length + 1}: новую картинку отсюда не добавить. Здесь её можно подписать или переставить.` }]);
   });
 
   it('the refs start with a fresh import id when none is given', () => {
@@ -505,19 +505,52 @@ describe('problems: the line and what to do', () => {
 
   it('more than 400 blocks on a page: the first past them is named; a new page («===») makes room', () => {
     const text = Array.from({ length: 401 }, () => '---').join('\n\n');
-    expect(problemsOf(text)).toEqual([{ line: 801, message: 'Строка 801: на странице больше 400 блоков. Начните новую строкой «===» перед этим блоком.' }]);
+    expect(problemsOf(text)).toEqual([{ line: 801, message: 'Строка 801: на странице больше 400 вопросов, текстов и картинок. Начните здесь новую строкой «===».' }]);
     const paged = Array.from({ length: 801 }, (_, at) => (at > 0 && at % 400 === 0 ? '===' : '---')).join('\n\n');
     expect(problemsOf(paged)).toEqual([]);
   });
 
   it('more than 2100 blocks', () => {
     const text = Array.from({ length: 2101 }, (_, at) => (at > 0 && at % 400 === 0 ? '===' : '---')).join('\n\n');
-    expect(problemsOf(text)).toEqual([{ line: 4201, message: 'Строка 4201: блоков больше 2100. Уберите лишние.' }]);
+    expect(problemsOf(text)).toEqual([{ line: 4201, message: 'Строка 4201: вопросов, текстов и картинок больше 2100. Уберите лишние.' }]);
   });
 
   it('problems in line order; questions left as they were are not checked again', () => {
     const page: TestDoc = { ...emptyDoc('Т'), blocks: [q(Q4), q(Q5)] };
     const text = `${toText(page, [Q4, Q5])}\n#\n\nНовый\n- а\n- б\n`;
     expect(fromText(text, page, [Q4, Q5], { importId: 'imp' }).problems.map((problem) => problem.line)).toEqual([8, 11]);
+  });
+});
+
+describe('unfinished questions (the new constructor keeps them)', () => {
+  it('are no problem of the text: no words, no options, no answer', () => {
+    const text = '\\\n- да\n-\n\nСтолица?\n=\n\nОдин\n- вариант\n';
+    expect(fromText(text, emptyDoc('Т'), [], { importId: 'imp' }).problems).toHaveLength(6);
+    const read = fromText(text, emptyDoc('Т'), [], { importId: 'imp', unfinished: true });
+    expect(read.problems).toEqual([]);
+    expect(read.adds.map((add) => add.stem)).toEqual(['', 'Столица?', 'Один']);
+  });
+  it('still keep the limits of a question', () => {
+    const forms = Array.from({ length: 11 }, (_, at) => `ответ ${at}`).join('; ');
+    expect(fromText(`Вопрос\n= ${forms}\n`, emptyDoc('Т'), [], { unfinished: true }).problems.map((one) => one.line)).toEqual([2]);
+    expect(fromText(`Вопрос\n+ ${'я'.repeat(601)}\n- нет\n`, emptyDoc('Т'), [], { unfinished: true }).problems.map((one) => one.line)).toEqual([2]);
+  });
+  it('an answer line under the options of a question of the page is named, not dropped', () => {
+    const page: TestDoc = { ...emptyDoc('Т'), blocks: [q(Q1)] };
+    const text = toText(page, [Q1]).replace('+ 4', '+ 4\n= четыре');
+    expect(fromText(text, page, [Q1], { unfinished: true }).problems).toEqual([{ line: 4, message: 'Строка 4: у вопроса и варианты, и ответ «=». Оставьте что-то одно.' }]);
+  });
+  it('at a glance: the questions and the paragraphs that are none, with their lines', () => {
+    expect(glanceText('# Тема\n\nПрочитайте\nтекст.\n\nВопрос?\n+ да\n- нет\n')).toEqual({ questions: 1, texts: [{ line: 3, text: 'Прочитайте\nтекст.' }] });
+  });
+  it('a test rewritten from end to end is read in a moment', () => {
+    const items = Array.from({ length: 960 }, (_, at) => row(`r${at}`, { stem: `Сколько будет ${at} плюс ${at + 1}?`, options: [String(at), String(at * 2 + 1)], correct: [1] }));
+    const page: TestDoc = { ...emptyDoc('Т'), layout: 'pages', blocks: items.flatMap((item, at) => [...(at && at % 300 === 0 ? [{ type: 'page' as const, id: `p${at}`, title: '' }] : []), q(item)]) };
+    const text = toText(page, items).replace(/Сколько будет/g, 'Чему равно');
+    const from = performance.now();
+    const read = fromText(text, page, items, { unfinished: true });
+    expect(performance.now() - from).toBeLessThan(4000);
+    expect(read.problems).toEqual([]);
+    expect([read.updates.length, read.adds.length, read.removes.length]).toEqual([960, 0, 0]);
   });
 });

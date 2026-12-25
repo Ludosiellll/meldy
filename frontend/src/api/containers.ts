@@ -167,8 +167,8 @@ async function call<K extends keyof Rpc>(name: K, args: Rpc[K]['args'], signal?:
   return result.data;
 }
 
-/** A direct table read or write under RLS. */
-async function run(query: PromiseLike<DbResult>): Promise<unknown> {
+/** A direct table read or write under RLS, or a function outside ContainerRpc (api/itemRule.ts). */
+export async function run(query: PromiseLike<DbResult>): Promise<unknown> {
   let result: DbResult;
   try {
     result = await query;
