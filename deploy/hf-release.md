@@ -45,7 +45,7 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
   - Two tabs that change the same part of the page (a heading, the look): one takes the other's page, and «Отменить»
     brings its own back. For a question there are two buttons.
   - In «Вопросы и ключи» a change of the same question in another tab is still overwritten without a word, as before.
-- **Checks**: on the released code, together with the games and the main page, the full Vitest run (8607: 8604 passed,
+- **Checks**: on the released code, together with the games and the main page, the full Vitest run (8641: 8638 passed,
   3 skipped), the type check, the production build, the size check of the
   Space's files. In Chrome, on the real functions of the database on a local PostgreSQL with every migration: a walk of
   128 steps (five questions by mouse and by keyboard, nine kinds there and back, answered and being written, the text,
