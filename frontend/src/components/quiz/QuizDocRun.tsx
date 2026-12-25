@@ -27,7 +27,7 @@ import './quizTake.css';
  *   «Завершить» at the end; the top line «Отвечено 2 из 6». «По страницам»: «Дальше / Назад» between the pages; the top
  *   line «Страница 1 из 3».
  * - A required question: «Завершить» (at the end or in the top line) names those without an answer, marks them, takes
- *   the window to the first, and asks nothing more until they have one; then «Завершить контрольную?» as always. «Дальше»
+ *   the window to the first, and asks nothing more until they have one; then «Завершить тест?» as always. «Дальше»
  *   asks for the page's required ones too on «По страницам», and on any layout when going back is not allowed (they
  *   could not be answered later). The clock at 0:00 sends what there is.
  * - «Все вопросы» (when going back is allowed, or on one page): a cell a question, marked when it has an answer; a press

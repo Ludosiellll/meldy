@@ -364,7 +364,7 @@ describe('«Повторить эти вопросы» (release 47)', () => {
   });
 
   describe('while a quiz of the exam is open or not yet open (ready false, 20261018130000_quiz_guards)', () => {
-    const LATER = 'Тренировка по всем вопросам откроется, когда контрольная закроется.';
+    const LATER = 'Тренировка по всем вопросам откроется, когда тест закроется.';
 
     it.each([
       ['signed in', false, false],

@@ -225,13 +225,13 @@ describe('/k/<код> before the start (spec §2.2)', () => {
   it('a link the database does not know', async () => {
     api.previewQuiz.mockResolvedValue({ status: 'not_found' });
     renderAt();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Такой контрольной нет. Проверьте ссылку.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Такого теста нет. Проверьте ссылку.');
     expect(screen.queryByRole('link', { name: 'Войти, чтобы начать' })).toBeNull();
   });
 
   it('a code that cannot be one is not asked for', async () => {
     renderAt('nope');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Такой контрольной нет. Проверьте ссылку.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Такого теста нет. Проверьте ссылку.');
     expect(api.previewQuiz).not.toHaveBeenCalled();
   });
 
@@ -274,7 +274,7 @@ describe('/k/<код> signed in', () => {
 
   it.each([
     ['no_attempts', {}, 'Попытки закончились.'],
-    ['members_only', {}, 'Эта контрольная только для участников экзамена.'],
+    ['members_only', {}, 'Этот тест только для участников экзамена.'],
     ['not_yet', { status: 'not_yet', opens_at: new Date(2026, 9, 18, 9, 0).toISOString() }, 'Контрольная откроется 18 окт., 09:00.'],
     ['closed', { status: 'closed' }, 'Контрольная закрыта.'],
   ] as const)('%s: says why, without «Начать»', async (reason, preview, words) => {
@@ -298,7 +298,7 @@ describe('/k/<код> signed in', () => {
     renderAt();
     await screen.findByLabelText(NAME_LABEL);
     fireEvent.click(screen.getByRole('button', { name: 'Начать' }));
-    expect(await screen.findByText('Такой контрольной нет. Проверьте ссылку.')).toBeInTheDocument();
+    expect(await screen.findByText('Такого теста нет. Проверьте ссылку.')).toBeInTheDocument();
   });
 
   it('a session that ended on the way leads to sign-in, back here', async () => {
@@ -337,7 +337,7 @@ describe('/k/<код> signed in', () => {
   it('the author is told the attempt does not count', async () => {
     signedIn({ is_author: true });
     renderAt();
-    expect(await screen.findByText(/Это ваша контрольная/)).toBeInTheDocument();
+    expect(await screen.findByText(/Это ваш тест/)).toBeInTheDocument();
   });
 });
 
@@ -545,7 +545,7 @@ describe('/k/<код> signed in on a device with attempts written here without a
     });
   }
   const card = () => document.querySelector('.qt-device');
-  const LINE = () => `Эту контрольную уже писали на этом устройстве без входа, ${plain(dateTimeText(LATER))}. Это были вы?`;
+  const LINE = () => `Этот тест уже писали на этом устройстве без входа, ${plain(dateTimeText(LATER))}. Это были вы?`;
 
   it('nothing moves by itself: a card above the start asks whose they are, with the time of the last one', async () => {
     const token = ensureGuestToken(CODE);
@@ -587,7 +587,7 @@ describe('/k/<код> signed in on a device with attempts written here without a
     api.startQuiz.mockRejectedValue(new ContainerApiError('MC014', 'Попытки закончились.', { status: 400, detail: 'attempts' }));
     renderAt();
     fireEvent.click(await screen.findByRole('button', { name: 'Да, перенести в мой аккаунт' }));
-    expect(await screen.findByText('Попытки не перенесли. В аккаунте уже есть попытки этой контрольной.')).toBeInTheDocument();
+    expect(await screen.findByText('Попытки не перенесли. В аккаунте уже есть попытки этого теста.')).toBeInTheDocument();
     expect(card()).toBeNull();
     expect(guestToken(CODE)).toBe(token);
     // Another preview (after a refused start) does not bring the card back.
@@ -671,7 +671,7 @@ describe('/k/<код> signed in on a device with attempts written here without a
     signedIn({ is_author: true });
     deviceHas();
     renderAt();
-    await screen.findByText(/Это ваша контрольная/);
+    await screen.findByText(/Это ваш тест/);
     expect(card()).toBeNull();
     expect(api.claimGuestAttempts).not.toHaveBeenCalled();
   });

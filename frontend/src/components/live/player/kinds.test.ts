@@ -139,7 +139,7 @@ describe('«Тренировать ошибки»', () => {
     await toPodiumWith({ practice: async () => Promise.reject(new LiveError('ML012', 'practice', 403)) });
     await ctl.practiceMistakes();
     expect(ctl.getSnapshot().practice).toEqual({ status: 'refused', text: practiceRefusal(new LiveError('ML012', 'practice')) });
-    expect(practiceRefusal(new LiveError('ML012', 'open'))).toMatch(/контрольная/);
+    expect(practiceRefusal(new LiveError('ML012', 'open'))).toMatch(/тест/);
     expect(practiceRefusal(new LiveError('ML012', 'removed'))).toMatch(/убрал/);
     expect(practiceRefusal(new LiveError('ML012', 'full'))).toMatch(/мест/);
   });

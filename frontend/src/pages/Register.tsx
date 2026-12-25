@@ -24,7 +24,7 @@ export const TYPO_NOTE = 'Возможно, опечатка в адресе.';
 /** Under the heading: what the account keeps. */
 export const SIGN_UP_LEDE = 'Сохраните экзамены и продолжайте подготовку с\u00a0любого устройства.';
 /** The same line for a visitor who came through the landing's «Я преподаю» (?role=teacher). */
-export const SIGN_UP_LEDE_TEACHER = 'После входа откроется страница преподавателя: контрольные, игры на\u00a0паре и\u00a0экзамены для\u00a0группы.';
+export const SIGN_UP_LEDE_TEACHER = 'После входа откроется страница преподавателя: тесты, игры на\u00a0паре и\u00a0экзамены для\u00a0группы.';
 /** The panel above the reel: the way from the department's file to the plan of each day (the reel's story). */
 export const SIGN_UP_PANEL_TITLE = 'План на\u00a0каждый день из\u00a0файла с\u00a0вопросами';
 /**

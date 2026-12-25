@@ -15,9 +15,9 @@ const together = (text: string) => text.replace(/ /g, NBSP);
 export const TAKE = {
   docTitle: QUIZ.name,
   kicker: QUIZ.name,
-  loading: 'Открываем контрольную…',
-  notFound: 'Такой контрольной нет. Проверьте ссылку.',
-  failed: 'Не удалось открыть контрольную.',
+  loading: 'Открываем тест…',
+  notFound: 'Такого теста нет. Проверьте ссылку.',
+  failed: 'Не удалось открыть тест.',
   retry: 'Попробовать ещё раз',
   home: 'На главную',
   author: (name: string) => `автор: ${name}`,
@@ -46,7 +46,7 @@ export const TAKE = {
     score: 'После сдачи вы увидите свой балл.',
     mistakes: 'После сдачи вы увидите балл и ошибки.',
     answers: 'После сдачи вы увидите балл, ошибки и верные ответы.',
-    mistakes_then_answers: 'После сдачи вы увидите балл и ошибки. Верные ответы покажем, когда контрольная закроется.',
+    mistakes_then_answers: 'После сдачи вы увидите балл и ошибки. Верные ответы покажем, когда тест закроется.',
   },
   membersOnly: 'Писать могут только участники экзамена.',
   privacy: 'Автор увидит ваше имя, ответы и результат.',
@@ -67,10 +67,10 @@ export const TAKE = {
   start: 'Начать',
   resume: 'Продолжить',
   resumeNote: 'Вы уже начали. Ответы сохранены, время идёт.',
-  authorNote: 'Это ваша контрольная. Ваша попытка не попадёт в средний результат.',
+  authorNote: 'Это ваш тест. Ваша попытка не попадёт в средний результат.',
   reason: {
     no_attempts: 'Попытки закончились.',
-    members_only: 'Эта контрольная только для участников экзамена.',
+    members_only: 'Этот тест только для участников экзамена.',
     not_yet: (when: string | null) => (when ? glue(`Контрольная откроется ${when}.`) : 'Контрольная ещё не открыта.'),
     closed: 'Контрольная закрыта.',
   },
@@ -80,11 +80,11 @@ export const TAKE = {
    */
   deviceAttempt: (when: string | null) =>
     when
-      ? glue(`Эту контрольную уже писали на этом устройстве без входа, ${when}. Это были вы?`)
+      ? glue(`Этот тест уже писали на этом устройстве без входа, ${when}. Это были вы?`)
       : 'На этом устройстве есть начатая попытка без входа. Это были вы?',
   deviceMine: 'Да, перенести в мой аккаунт',
   deviceNotMine: 'Нет, это не я',
-  deviceKept: 'Попытки не перенесли. В аккаунте уже есть попытки этой контрольной.',
+  deviceKept: 'Попытки не перенесли. В аккаунте уже есть попытки этого теста.',
   /** A guest on a device with someone else's attempts: forget them here and start as a new person. */
   otherPerson: 'Я другой человек',
   pastTitle: 'Ваши попытки',
@@ -140,7 +140,7 @@ export const RUN = {
   /** The same with the top line's words («Страница 2 из 3», «Отвечено 4 из 6»). */
   resumedAt: (place: string, left: string | null) =>
     glue(left ? `Продолжаем. ${place}. Осталось ${left}.` : `Продолжаем. ${place}.`),
-  finishTitle: 'Завершить контрольную?',
+  finishTitle: 'Завершить тест?',
   /** «Нет ответа на вопросы 4, 17. Они засчитаются как ошибки.» */
   finishLine(answered: number, total: number, missing: number[]): string {
     if (missing.length === 0) return glue(`Вы ответили на все ${QUIZ.questions(total)}. Потом ответы не изменить.`);
@@ -218,7 +218,7 @@ export const GUARD = {
     return glue(`Вы уходили со страницы ${count} ${times(count)}.${last}${tail}`);
   },
   /** The strict level refused a copy. */
-  noCopy: 'В этой контрольной текст вопросов не копируется.',
+  noCopy: 'В этом тесте текст вопросов не копируется.',
   /** The card over the question. */
   awayTitle: 'Вопрос скрыт',
   awayText: 'Страница сейчас не на первом плане. Автор это увидит. Вернитесь на страницу, и вопрос появится.',
@@ -249,7 +249,7 @@ export const RESULT = {
   /** The strict level ended it (finish_reason 'protection'). */
   byGuard: (count: number) =>
     glue(`Вы уходили со страницы ${count} ${times(count)}, и попытка завершилась. Ответы до этого засчитаны. Вопросы без ответа считаются ошибками.`),
-  byClose: 'Автор закрыл контрольную, и попытка завершилась.',
+  byClose: 'Автор закрыл тест, и попытка завершилась.',
   answersAfter: (when: string) => glue(`Верные ответы откроются после ${when}.`),
   mistakesTitle: 'Где вы ошиблись',
   answersTitle: 'Ошибки и верные ответы',
@@ -280,7 +280,7 @@ export const RESULT = {
   practiceOpen: 'Открыть экзамен',
   practiceGuest: 'Создать аккаунт и тренироваться',
   /** While a quiz of the exam is open or not yet open: no button (a member sees every answer of the exam). */
-  practiceLater: 'Тренировка по всем вопросам откроется, когда контрольная закроется.',
+  practiceLater: 'Тренировка по всем вопросам откроется, когда тест закроется.',
   /** «Пройти ещё раз (осталась 1)»; without a limit — «Пройти ещё раз». */
   retry: (left: number | null) => (left === null ? 'Пройти ещё раз' : glue(`Пройти ещё раз (${plural(left, 'осталась', 'осталось', 'осталось')} ${left})`)),
 } as const;

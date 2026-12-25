@@ -47,7 +47,7 @@ export type PracticeView =
 /** The words of a refusal of live_practice (ML012 and the review's own). */
 export function practiceRefusal(e: LiveError): string {
   if (e.code === 'ML012') {
-    if (e.detail === 'open') return 'Тренировка откроется, когда закроется контрольная этого экзамена.';
+    if (e.detail === 'open') return 'Тренировка откроется, когда закроется тест этого экзамена.';
     if (e.detail === 'removed') return 'Учитель убрал вас из этого экзамена.';
     if (e.detail === 'full') return 'В экзамене нет свободных мест.';
     return 'Учитель не открыл тренировку по этой игре. Попросите у него ссылку на экзамен.';

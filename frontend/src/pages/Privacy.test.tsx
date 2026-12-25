@@ -58,7 +58,7 @@ describe('«Данные и приватность»', () => {
     }
     // a контрольная: its own line before the start
     expect(TAKE.privacy).toBe('Автор увидит ваше имя, ответы и результат.');
-    expect(page).toContain('В контрольной автор видит ваше имя, ответы и результат');
+    expect(page).toContain('В тесте по ссылке автор видит ваше имя, ответы и результат');
     // the landing's note about the statistics
     expect(FOOTER_NOTE).toContain('Тексты лекций и ответы туда не попадают');
     expect(page).toContain('Тексты лекций и ответы туда не попадают');

@@ -77,7 +77,7 @@ export const BUILD = {
   empty: 'В тесте пока нет вопросов. Выберите, с какого начать.',
   rightWord: 'верный',
   /** A question without its key, on the card and in the editor (release 47, M10). */
-  noKey: 'Отметьте верный ответ. Без него вопроса не будет в контрольной и в повторении.',
+  noKey: 'Отметьте верный ответ. Без него вопроса не будет в тесте и в повторении.',
   /** The answer is still the studio's sample. */
   sampleKey: 'Впишите верный ответ. Здесь пока образец.',
   forms: 'Принятые ответы',

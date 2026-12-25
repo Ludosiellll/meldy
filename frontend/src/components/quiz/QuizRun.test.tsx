@@ -269,7 +269,7 @@ describe('QuizRun: the questions', () => {
     renderRun();
     fireEvent.click(options()[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Завершить' }));
-    const sheet = screen.getByRole('dialog', { name: 'Завершить контрольную?' });
+    const sheet = screen.getByRole('dialog', { name: 'Завершить тест?' });
     expect(plain(sheet.textContent)).toContain('Нет ответа на вопросы 2, 3. Они засчитаются как ошибки.');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Завершить' }));
     await advance(0);
@@ -470,7 +470,7 @@ describe('QuizRun: the time strip and the quiz colour (release 47)', () => {
   it('the sheets open outside the page, so they take the colour by class', () => {
     renderRun(attempt(), null, 'green');
     fireEvent.click(screen.getByRole('button', { name: 'Завершить' }));
-    expect(screen.getByRole('dialog', { name: 'Завершить контрольную?' })).toHaveClass('qt-accent', 'qt-accent-green');
+    expect(screen.getByRole('dialog', { name: 'Завершить тест?' })).toHaveClass('qt-accent', 'qt-accent-green');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Вернуться к вопросам' }));
     fireEvent.click(screen.getByRole('button', { name: 'Все вопросы' }));
     expect(screen.getByRole('dialog', { name: 'Все вопросы' })).toHaveClass('qt-accent', 'qt-accent-green');

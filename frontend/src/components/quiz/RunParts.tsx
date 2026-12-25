@@ -5,7 +5,7 @@ import type { AttemptRun, Refusal } from './useAttempt';
 
 /**
  * What every way of drawing an attempt shares (QuizRun, QuizDocRun): the top line with the place, the clock and
- * «Завершить», the time strip along its lower edge, the screen of the end on its way, and «Завершить контрольную?».
+ * «Завершить», the time strip along its lower edge, the screen of the end on its way, and «Завершить тест?».
  */
 
 /** The top line of the attempt (RoomBar's look, with the clock as its own span: it turns red near the end). */
@@ -160,7 +160,7 @@ export function RunEnding({ run, place }: { run: AttemptRun; place: string }) {
   );
 }
 
-/** «Завершить контрольную?» with how many have an answer and which have none. */
+/** «Завершить тест?» with how many have an answer and which have none. */
 export function FinishSheet({
   line,
   className,
