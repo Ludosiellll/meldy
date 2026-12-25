@@ -4,6 +4,29 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-25 — Release 61.9: one way to a test and to its links (from the commit of this entry)
+
+- **Why**: the second part of the constructor the owner asked for on 23.12 («по-удобнее и понятнее»).
+- **What**:
+  - «Тесты» has one button, «Новый тест». It opens the sheet at once; the test is made with the first word written, so a
+    page opened and closed leaves nothing in the list. Ready questions go in by Ctrl+V. From the empty list to a link:
+    3 presses and one paste, and the link has the test's own look.
+  - «Отправить ученикам» is a tab of the constructor. It has every link of the test with its state, and the settings as
+    rows: who may write, how long, until what day, how many attempts, what the pupil sees at the end. The rest is under
+    «Ещё настройки». Beside them stands the check of the test. «Игра в классе» starts from the same place.
+  - A new link has no time limit and is open for 7 days unless the teacher chooses otherwise. Before, the time was
+    counted from the number of questions.
+  - The cards of tests show their two latest links with the results; the menu has the game and the deleting. The page of
+    a test and the results of a link use the same words and lead there and back.
+  - The old addresses (`/tests/quick`, `/quizzes`, `/quizzes/new`, `/quizzes/:id/edit`, `/quizzes/:id/link`) lead to the
+    new places. Links already sent to pupils do not change.
+  - The guide's film shows the new way.
+- **Known limits**:
+  - Giving each pupil fewer questions than the test has works only with the plain look; the page switches it and says so.
+  - «Дописать: N» on a card counts saved questions without an answer, not the ones begun and left on the sheet.
+  - «Контрольная» still stands on the teacher's page, in the Telegram messages and on the pupil's screens.
+- **Database**: nothing new.
+
 ## 2026-12-25 — Release 61.8: the new test constructor (from the commit of this entry)
 
 - **Why**: the owner, 23.12: «может и конструктор стоит как-то переделать по-удобнее и понятнее?».
