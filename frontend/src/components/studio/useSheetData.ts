@@ -2,7 +2,7 @@
  * The test open in the constructor (types/sheet.ts SheetLoad). React holds only which test it is; the test itself lives
  * outside (components/studio/data), so a letter draws one question and not the page around it.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CONTAINER_ERROR_TEXT, isGone, isOffline } from '../../api/containers';
 import { useAuth } from '../../hooks/useAuth';
@@ -12,6 +12,7 @@ import type { Uuid } from '../../types/container';
 import type { SheetLoad } from '../../types/sheet';
 import { errorText } from '../containers/copyImport';
 import { defaultSubject, takesItems } from '../test/buildModel';
+import { newTest } from './data/newTest';
 import { openSheet, type OpenSheet } from './data/openSheet';
 import { sheetServer } from './data/sheetServer';
 
@@ -86,4 +87,37 @@ export function useSheetData(containerId: Uuid): SheetLoad {
   if (read.unavailable) return { ...failed(CONTAINER_ERROR_TEXT.unavailable), again };
   if (read.error) return { ...failed(read.error), again };
   return { ...LOADING, again };
+}
+
+/** The sheet of a test that is not made yet (data/newTest.ts). `onMade`: it is, by its first word; the sheet stays the same. */
+export function useNewSheet(onMade: (id: Uuid) => void): SheetLoad {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [attempt, setAttempt] = useState(0);
+  const [now, setNow] = useState<Opened>(LOADING);
+  const made = useRef(onMade);
+  made.current = onMade;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let gone = false;
+    let sheet: OpenSheet | null = null;
+    setNow(LOADING);
+    const start = newTest({
+      serverOf: (id) => sheetServer(id, () => []),
+      copiesOf: (id) => sheetCopies(userId, id),
+      onMade: (id) => { if (!gone) made.current(id); },
+    });
+    void left().then(() => (gone ? null : openSheet(start))).then((next) => {
+      if (!next) return;
+      if (gone) { leaving = next.close(); return; }
+      sheet = next;
+      setNow({ phase: 'ready', error: null, data: next.data });
+    }).catch((error) => { if (!gone) setNow(failed(errorText(error))); });
+    return () => {
+      gone = true;
+      if (sheet) leaving = sheet.close();
+    };
+  }, [userId, attempt]);
+  const again = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...now, again };
 }

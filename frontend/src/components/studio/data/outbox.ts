@@ -21,7 +21,7 @@ import { RULE, sheetWords } from '../copySheet';
 import { STUDIO } from '../copyStudio';
 import { meet, meetRow } from './opening';
 import { refreshPeople } from './people';
-import { originOf, storedText, withOrigin, type Core } from './sheetCore';
+import { nowhere, originOf, storedText, withOrigin, type Core } from './sheetCore';
 
 const codeOf = (error: unknown): string => String((error as { code?: unknown } | null)?.code ?? '');
 /** The server said no to these very words: they are not sent again until they are others. */
@@ -305,6 +305,8 @@ export function createOutbox(core: Core): Outbox {
   // ─────────────────────────────────────────────── the page and the drafts
 
   function pageJob(): Job | null {
+    // Nothing is written yet in a test that is not made: there is nothing to make it for.
+    if (nowhere(core)) return null;
     const work = core.work();
     const drafts = storedText(work.drafts);
     const others = { doc: !sameValue(work.doc, saved.doc), drafts: drafts !== storedText(saved.drafts) };

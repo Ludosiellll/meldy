@@ -9,7 +9,7 @@ import { DEFAULT_TITLE, sameValue } from '../../../lib/studio/doc';
 import { createSteps, type Steps } from '../../../lib/studio/history';
 import { draftsToStore, splitWork, type Drafts, type Work } from '../../../lib/studio/drafts';
 import { followLines, placesOf, rowTakes, type Row } from '../../../lib/studio/questionEdits';
-import { blankDraft, lackOf, numbersIn, sheetKind } from '../../../lib/studio/sheetModel';
+import { begun, blankDraft, lackOf, numbersIn, sheetKind } from '../../../lib/studio/sheetModel';
 import type { SheetCopies, SheetCopy } from '../../../lib/draftRescue';
 import type { ItemInput, Uuid } from '../../../types/container';
 import type { AskAbout, ItemPeople, SeenItem } from '../../../types/itemRule';
@@ -27,6 +27,8 @@ export interface SheetMeta {
   subjects: ReadonlyArray<{ id: Uuid; title: string }>;
   /** The subject of a question that stands behind no other. */
   subjectId: Uuid;
+  /** A test that is nowhere yet: makes it, once, and gives its id. It is made for the first word, not for an empty question. */
+  make?: () => Promise<Uuid>;
 }
 /** What the sheet does not show of a question and must not lose: `key`: the answer that `key_source` and `flags` speak of. */
 export interface Origin extends Pick<ItemInput, 'file_no' | 'topic' | 'flags' | 'key_source'> {
@@ -145,7 +147,7 @@ export function createCore({ meta, server, copies, saved, doc: first, drafts: wo
     if (failure) return { kind: 'failed', message: failure };
     if (wire.offline) return { kind: 'offline' };
     if (unsettled()) return { kind: 'saving' };
-    return !doc.title && doc.blocks.length === 0 ? { kind: 'empty' } : { kind: 'saved', at: wire.savedAt };
+    return !doc.title && (doc.blocks.length === 0 || (meta.make && !saved.rev && !begun(doc, drafts))) ? { kind: 'empty' } : { kind: 'saved', at: wire.savedAt };
   };
 
   const start = bound(first);
@@ -304,6 +306,9 @@ export function createCore({ meta, server, copies, saved, doc: first, drafts: wo
     stopPause: () => window.clearTimeout(pause),
   };
 }
+
+/** A test that is not made yet and has not a word in it. */
+export const nowhere = ({ meta, saved, rows, state, drafts }: Core): boolean => meta.make !== undefined && saved.rev === 0 && rows.size === 0 && !begun(state.doc, drafts);
 
 const keyOf = ({ options, correct, answers }: Pick<ItemInput, 'options' | 'correct' | 'answers'>) => JSON.stringify([options, correct, answers ?? []]);
 export const originOf = (from: ItemInput | SeenItem, subjectId: Uuid | null): Origin => ({

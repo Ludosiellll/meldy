@@ -444,6 +444,8 @@ export function createFakeSheet(example: SheetExample, { pause = 0, clock = () =
 
     undo: () => travel(past, future),
     redo: () => travel(future, past),
+    ownId: async () => state.testId,
+    subjects: () => [{ id: 'subject-1', title: 'Вопросы', ready: data.seen().items.length }],
     save: async () => {
       for (const id of [...typing.keys()]) leaveField(id);
       if (sending !== null) await new Promise<void>((done) => waiting.push(done));

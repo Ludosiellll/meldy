@@ -86,8 +86,7 @@ export function createPictures(data: SheetData): Pictures {
   };
 
   const take = (target: SheetPictureTarget, file: Blob) => {
-    const { exam, testId } = data.get();
-    const words = sheetWords(exam).picture;
+    const words = sheetWords(data.get().exam).picture;
     const key = pictureKey(target);
     const run = (count += 1);
     latest.set(key, run);
@@ -96,7 +95,7 @@ export function createPictures(data: SheetData): Pictures {
     const last = () => latest.get(key) === run;
     const fail = (failed: string, again: () => void) => { if (last()) note(key, { failed, url, again }); };
     note(key, { stage: 'read', url });
-    send(testId, file, ofQuestion(target) ? PICTURE_BUCKET : COVER_BUCKET, (stage) => { if (last()) note(key, { stage, url }); })
+    data.ownId().then((testId) => send(testId, file, ofQuestion(target) ? PICTURE_BUCKET : COVER_BUCKET, (stage) => { if (last()) note(key, { stage, url }); }))
       .catch((): Sent => 'refused')
       .then((sent) => {
         if (sent === 'refused') return fail(words.failed, () => take(target, file));
