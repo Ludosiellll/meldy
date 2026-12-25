@@ -4,7 +4,7 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
-## 2026-12-23 — Release 61.8: the new test constructor (from the commit of this entry)
+## 2026-12-25 — Release 61.8: the new test constructor (from the commit of this entry)
 
 - **Why**: the owner, 23.12: «может и конструктор стоит как-то переделать по-удобнее и понятнее?».
 - **What**:
@@ -54,7 +54,7 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
   (68 checks) and not changed since. Not checked: the live database, a real phone and its keyboard, Safari and Firefox, a
   screen reader, a real upload to the storage, the making of questions by Meldy and the download (both only opened).
 
-## 2026-12-23 — Release 61.7: the main page rebuilt, with all five games on it (from the commit of this entry)
+## 2026-12-25 — Release 61.7: the main page rebuilt, with all five games on it (from the commit of this entry)
 
 - **Why**: the owner, 23.12: «на главном экране тоже это все отразить надо, плюс в целом его переделать можешь покрасивее
   как-то (я про тот который с роликом)».
@@ -73,6 +73,9 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
     are drawn from the same game at the same milliseconds. `node scripts/landing-clips.mjs` makes them all again.
   - **Study, the constructor, the end**: the exam's part opens on results, the small constructor stands on a light field,
     and the page ends with the student of the film beside the button.
+  - **The picture of the game in the setup** (`/live/new`; the owner, 25.12: the flat drawing shows nothing of the game).
+    Now it is a close frame of the real 3D game: the one picked, with the boss picked, or the four mini-games together for
+    «Все по очереди». Ten pictures, 27 to 36 KB each (`components/games/GameScene`); only the ones shown are fetched.
   - **«Битва с монстром», in class too**: when everybody had answered early, the monster's health showed the damage for
     0.7 s, jumped back to full and only then fell with the hits. Now it waits for the first hit.
   - The site's name in the tab, the link preview, the manifest, both READMEs and the sign-in page's film follow; the
@@ -82,6 +85,8 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
     park and the snow move all over. A game's recordings are fetched only when its name is pressed.
   - «Игры», the guide's films and the sign-in page still play the older recording of «Встань на ответ», with the
     characters as they were.
+  - The duel and the challenge by link are still drawn flat, on their setup pages and in play; so are the characters on a
+    pupil's phone outside the movement rounds.
   - The movement rounds were recorded with 10 seconds a question. In the battle's recording the pupils answer sooner than
     a class would.
 - **Checks**: on the released code the full Vitest run (8086: 8083 passed, 3 skipped), the type check, the build and the

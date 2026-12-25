@@ -34,8 +34,7 @@ import { bossPictureUrl } from '../../lib/live/three/thumbs';
 import { BOSSES, STAND } from '../../components/live/stand/copy';
 import { loginFor } from '../../lib/returnTo';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { Boss } from '../../components/live/art/Boss';
-import { Character } from '../../components/live/art/Character';
+import GameScene from '../../components/games/GameScene';
 import { MODE, ROUND_CARD, SETUP, nb } from '../../components/live/host/copy';
 import { fakeKnobs, saveHostInfo, saveHostToken } from '../../components/live/host/hostSession';
 import { MAX_GAME_QUESTIONS, MIN_GAME_QUESTIONS, amountChoices, fakeSource, loadSource, type SourcePreview, type SourceQuestion } from '../../components/live/host/source';
@@ -46,30 +45,8 @@ import '../../components/live/host/host.css';
 import { Row, Seg } from './setupParts';
 import { CHALLENGE_ENTRY } from '../../components/challenge/copyAuthor';
 
-/** The battle's picture; with an arena (a mini-game) the arena boss's picture in its corner. */
-function ModePicture({ arena = null }: { arena?: BossKind | null }) {
-  return (
-    <div className="lvs-mode-pic" aria-hidden="true">
-      <div className="lvs-mode-art">
-        <Boss size={112} phase={0} />
-        <Character look={{ body: 'round', colour: 'blue', eyes: 'round', hat: 'none' }} size={46} style={{ left: 10, top: 74 }} />
-        <Character look={{ body: 'drop', colour: 'yellow', eyes: 'round', hat: 'antenna' }} size={46} style={{ left: 168, top: 70 }} phaseMs={300} />
-      </div>
-      {arena ? <img className="lvs-mode-sticker" src={bossPictureUrl(arena)} alt="" width={56} height={56} /> : null}
-    </div>
-  );
-}
-
 const TIMES: Record<GameMode, readonly Settings['time_s'][]> = { boss: [10, 20, 30], stand: [15, 20, 30] };
 const DEFAULT_TIME: Record<GameMode, Settings['time_s']> = { boss: 20, stand: 15 };
-
-function StandPicture({ boss }: { boss: BossKind }) {
-  return (
-    <div className="lvs-mode-pic lvs-mode-pic--stand" aria-hidden="true">
-      <img src={bossPictureUrl(boss)} alt="" width={112} height={112} />
-    </div>
-  );
-}
 
 /** The pick of the address: `mode=stand` (a stand game's «Ещё раз»), `mini=none|3|5|10|all`, else every 5th question. */
 export function pickOf(params: URLSearchParams): MiniGame {
@@ -101,7 +78,7 @@ function GameChoice({ pick, kind, count, boss, onChange, onKind }: GameChoicePro
   const about = stand ? all.about : pick === 'none' ? MODE.about : SETUP.mixedAbout(pick, standRounds(pick, count), told);
   return (
     <section className="lvs-game" aria-labelledby="lvs-game-name" data-pick={String(pick)}>
-      {stand ? <StandPicture boss={boss} /> : <ModePicture arena={pick === 'none' ? null : boss} />}
+      <GameScene game={stand ? told : 'battle'} boss={boss} />
       <div className="lvs-game-text">
         <h2 id="lvs-game-name">{stand ? all.name : MODE.name}</h2>
         <p>{about}</p>
