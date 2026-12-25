@@ -42,7 +42,7 @@
 .lc-sheet-me { flex: none; margin-top: -6px; }
 .lc-sheet p { padding-right: 0; }
 .lc-sheet { display: flex; flex-direction: column; max-height: 82%; padding-bottom: calc(var(--lp-bottom) + 16px); }
-.lc-sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; }
+.lc-sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: -18px; padding: 18px 0 6px; } /* the top: room for a tall hat */
 .lc-sheet-points { display: flex; align-items: baseline; gap: 10px; }
 .lc-sheet-points > span:last-child { font: 600 18px/1 var(--ph-sans, sans-serif); }
 .lc-explain { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.62); }

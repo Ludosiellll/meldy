@@ -34,15 +34,15 @@ const HERO: Record<HeroPose, { clip: Pose; at: number; arms?: Pose; body?: { lea
 const ARMS_AT = 0.6;
 
 /** A boss's phase of the kit at a moment; the last three are the fall, frame by frame. */
-const BOSS: Record<BossKind, Record<BossPose, { phase: BossPhase; at: number; x?: number; tilt?: number; high?: true }>> = {
+const BOSS: Record<BossKind, Record<BossPose, { phase: BossPhase; at: number; x?: number; roll?: number; up?: number; near?: number }>> = {
   clock: {
     calm: { phase: 'idle', at: 0 },
     angry: { phase: 'roar', at: 0.3 },
     furious: { phase: 'warn', at: 0.16 },
     hurt: { phase: 'stunned', at: 0.2 },
     roar: { phase: 'point', at: 0.62 },
-    tip: { phase: 'stunned', at: 0.5, tilt: -0.7 },
-    down: { phase: 'stunned', at: 0.5, tilt: -1.3, high: true },
+    tip: { phase: 'stunned', at: 0.2, roll: -0.7, x: -45, up: 8 },
+    down: { phase: 'stunned', at: 0.2, roll: -1.42, x: -112, up: 64 },
   },
   skeleton: {
     calm: { phase: 'idle', at: 0 },
@@ -51,7 +51,7 @@ const BOSS: Record<BossKind, Record<BossPose, { phase: BossPhase; at: number; x?
     hurt: { phase: 'stunned', at: 0.13 },
     roar: { phase: 'warn', at: 0.3 },
     tip: { phase: 'stunned', at: 0.2, x: 30 },
-    down: { phase: 'stunned', at: 0.6, x: 60 },
+    down: { phase: 'stunned', at: 0.6, x: 55, near: 1.2 },
   },
 };
 
@@ -157,18 +157,18 @@ export async function poses(kit: KitImpl, canvas: HTMLCanvasElement, stage: HTML
   window.__bossPose = async (kind, pose, quality) => {
     boss?.dispose();
     if (kind === 'skeleton') await kit.loadBoss('skeleton');
-    const { phase, at, x = 0, tilt = 0, high } = BOSS[kind][pose];
+    const { phase, at, x = 0, roll = 0, up: lift = 0, near = 1 } = BOSS[kind][pose];
     sized(BOSS_PX);
     // the skeleton is the smaller one in its frame: nearer, so that both fill the same box
     const [far, up] = kind === 'clock' ? [700, 138] : [615, 122];
-    view.setCamera({ eye: { x: 0, y: far, z: high ? 330 : up + 45 }, target: { x: 0, y: 0, z: up }, fov: 30 });
+    view.setCamera({ eye: { x: 0, y: far / near, z: up / near + 45 }, target: { x: 0, y: 0, z: up / near - lift }, fov: 30 });
     boss = kit.createBoss(kind, { height: 5.4 });
     boss.setPosition(x, 0);
     boss.setFacing(kind === 'skeleton' ? 0.35 : -0.3);
     kit.bosses[0].impl.setEffects(false);
     for (let t = 0; t < 1; t += STEP) kit.update(STEP);
     boss.setPhase(phase);
-    if (tilt) boss.setBody({ tilt });
+    if (roll) boss.setBody({ roll });
     for (let t = 0; t < at; t += STEP) kit.update(STEP);
     render();
     sheet(BOSS_PX, 1);
