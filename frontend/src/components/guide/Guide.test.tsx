@@ -269,12 +269,12 @@ describe('the first run', () => {
     expect(panel()).toBeNull();
   });
 
-  it('«Даю тест ученикам»: three cards on «Тесты», then «Игры», and the last one opens «Быстрая контрольная»', async () => {
+  it('«Даю тест ученикам»: three cards on «Тесты», then «Игры», and the last one opens a new test', async () => {
     renderAt('/dashboard');
     await firstRunOpen();
     fireEvent.click(within(panel()!).getByRole('button', { name: /Даю тест ученикам/ }));
     await waitFor(() => expect(where()).toBe('/exams'));
-    expect(within(panel()!).getByRole('heading', { name: 'Быстрая контрольная' })).toBeInTheDocument();
+    expect(within(panel()!).getByRole('heading', { name: 'Новый тест' })).toBeInTheDocument();
     expect(panel()).toHaveTextContent('1 из 4');
     expect(document.querySelector('.sf-bar-link[href="/exams"]')).toHaveAttribute('data-guide-spot');
     next();
@@ -290,9 +290,9 @@ describe('the first run', () => {
     expect(panel()).toHaveTextContent('нажмите «Начать игру»');
     expect(panel()!.querySelector('.gd-clip')).not.toBeNull();
     expect(document.querySelector('.sf-bar-link[href="/games"]')).toHaveAttribute('data-guide-spot');
-    fireEvent.click(within(panel()!).getByRole('button', { name: 'Сделать контрольную' }));
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Сделать тест' }));
     expect(panel()).toBeNull();
-    await waitFor(() => expect(where()).toBe('/tests/quick'));
+    await waitFor(() => expect(where()).toBe('/tests/new'));
     expect(window.localStorage.getItem('meldy_goal:user-1')).toBe('test');
     await waitFor(() => expect(mocks.markSeen).toHaveBeenCalledWith('user-1', 'guide'));
   });
@@ -323,14 +323,14 @@ describe('the first run', () => {
     expect(where()).toBe('/exams/e-1/ticket');
   });
 
-  it('waits on «Быстрая контрольная»: a teacher signed up from the landing for it', async () => {
-    renderAt('/tests/quick');
+  it('waits on a new test: a teacher signed up from the landing for it', async () => {
+    renderAt('/tests/new');
     await waitFor(() => expect(mocks.getProfile).toHaveBeenCalled());
     await act(async () => {
       await Promise.resolve();
     });
     expect(panel()).toBeNull();
-    expect(where()).toBe('/tests/quick');
+    expect(where()).toBe('/tests/new');
   });
 
   it('is not shown once seen: in the profile (another device) or on this device', async () => {

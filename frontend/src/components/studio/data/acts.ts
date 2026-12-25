@@ -10,6 +10,7 @@ import { templateDoc } from '../../../lib/studio/templates';
 import type { ItemInput } from '../../../types/container';
 import { newRef, type SheetData, type SheetDraft, type SheetFull, type SheetHold } from '../../../types/sheet';
 import { DOC_MAX_BLOCKS, type DocBlock, type QuestionBlock, type TestDoc } from '../../../types/testDoc';
+import { isKeyed } from '../../quiz/setupModel';
 import { itemFromInput } from '../../test/buildModel';
 import { sheetWords } from '../copySheet';
 import type { Outbox } from './outbox';
@@ -367,6 +368,12 @@ export function createActs(core: Core, outbox: Outbox): SheetData {
     // — the history and the server —
     undo: () => travel(steps.undo(core.snapshot())),
     redo: () => travel(steps.redo(core.snapshot())),
+    ownId: async () => (core.meta.make ? core.meta.make() : core.meta.testId),
+    subjects: () => {
+      const ready = new Map<string, number>();
+      for (const [id, { item }] of core.rows) if (core.onPage(id) && isKeyed(item)) ready.set(item.subject_id, (ready.get(item.subject_id) ?? 0) + 1);
+      return core.meta.subjects.map(({ id, title }) => ({ id, title, ready: ready.get(id) ?? 0 }));
+    },
     save: async () => {
       for (const id of [...typing.keys()]) leaveField(id);
       fresh.clear();

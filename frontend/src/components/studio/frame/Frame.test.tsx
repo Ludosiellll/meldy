@@ -80,7 +80,7 @@ describe('the bar', () => {
   it('«Отправить» saves first and goes to the sending; with nothing ready it says what is missing and opens it', async () => {
     const s = await stand(EXAMPLES.chemistry5());
     await press('[data-act=send]');
-    expect(s.go).toHaveBeenCalledWith('/exams/c/test-1/quizzes/new?all=1&design=1');
+    expect(s.go).toHaveBeenCalledWith('/exams/c/test-1/send');
     cleanup();
     const begun = await stand(EXAMPLES.begun());
     await press('[data-act=send]');

@@ -301,7 +301,7 @@ export default function GuidePanel() {
     chapter.route && !chapter.match?.test(pathname) && chapter.route !== pathname && chapter.route !== `${pathname}${search}` ? chapter.route : null;
   // Where the section is on a phone: said with the chapter's own clip.
   const where = reelAt > 0 ? undefined : phone && chapter.narrow ? chapter.narrow : chapter.phone;
-  const stepReel = stop && stop.clip !== undefined ? stop.clip : reel?.clip ?? (chapter.id === 'tests' ? 'studio' : null);
+  const stepReel = stop && stop.clip !== undefined ? stop.clip : reel?.clip ?? (chapter.id === 'tests' ? 'quick' : null);
   // A card of words only (a stop with clip null): no frame, no «Показать ролик».
   const noClip = Boolean(stop && stop.clip === null);
   const clipShown = !noClip && (!narrow || clipAsked);

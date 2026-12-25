@@ -852,7 +852,7 @@ describe('«Сегодня» with exam containers: failures fall back', () => {
 });
 
 describe('«Первые шаги» with the exam container in the database (spec decisions 25, 33)', () => {
-  it('a new account: the goal first, an exam into /exams/import or a test into «Быстрая контрольная» (UX audit of 21.10)', async () => {
+  it('a new account: the goal first, an exam into /exams/import or a test into an empty sheet', async () => {
     db.tables.materials = () => ({ data: [] });
     db.tables.exams = () => ({ data: [] });
     db.countDueCards.mockResolvedValue(0);
@@ -866,8 +866,8 @@ describe('«Первые шаги» with the exam container in the database (spe
     expect(exam).toHaveAttribute('href', '/exams/import');
     expect(exam).toHaveClass('sf-primary');
     expect(within(goals[1]).getByRole('heading', { level: 3 })).toHaveTextContent('Даю тест ученикам');
-    const test = within(goals[1]).getByRole('link', { name: 'Быстрая контрольная' });
-    expect(test).toHaveAttribute('href', '/tests/quick');
+    const test = within(goals[1]).getByRole('link', { name: 'Новый тест' });
+    expect(test).toHaveAttribute('href', '/tests/new');
     expect(test).not.toHaveClass('sf-primary');
     expect(within(card).getByRole('link', { name: 'Попробовать на примере' })).toHaveAttribute('href', '/try');
     expect(card.textContent).not.toMatch(/Сделано|Добавьте лекции|Вытяните билет/);
@@ -882,7 +882,7 @@ describe('«Первые шаги» with the exam container in the database (spe
     await renderPage({ steps: null });
     const card = (await screen.findByRole('heading', { name: 'Первые шаги' })).closest('section')!;
     const goals = within(card).getAllByRole('listitem');
-    expect(within(goals[0]).getByRole('link', { name: 'Быстрая контрольная' })).toHaveClass('sf-primary');
+    expect(within(goals[0]).getByRole('link', { name: 'Новый тест' })).toHaveClass('sf-primary');
     expect(within(goals[1]).getByRole('link', { name: 'Новый экзамен' })).not.toHaveClass('sf-primary');
   });
 

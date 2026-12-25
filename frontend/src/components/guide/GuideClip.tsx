@@ -62,10 +62,10 @@ function ClipButton({ allowed, playing, onToggle }: { allowed: boolean; playing:
 /**
  * One chapter's clip: its own (OwnClip), real footage of the app (FootageClip: «Игра в классе»), or one of its step
  * clips (`reel`, components/clips: the picture with the line of each step under it). «Тесты» has step clips only:
- * without a reel it plays the studio's.
+ * without a reel it plays the one of a new test.
  */
 export default function GuideClip({ chapter, reel = null, active }: { chapter: GuideChapterId; reel?: StepClipId | null; active: boolean }) {
-  if (reel || chapter === 'tests') return <StepClip clip={STEP_CLIPS[reel ?? 'studio']} active={active} />;
+  if (reel || chapter === 'tests') return <StepClip clip={STEP_CLIPS[reel ?? 'quick']} active={active} />;
   if (chapter === 'game') return <FootageClip footage={GUIDE_FOOTAGE[chapter]} active={active} />;
   return <OwnClip chapter={chapter} active={active} />;
 }

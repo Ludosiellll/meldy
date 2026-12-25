@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { lazyPart, useLazyPart } from '../../lib/lazyPart';
 import { BUILDER_SECTION, CTA, SAMPLE_TEST_URL, bind } from './copy3';
 
-/** «Собрать свой тест»: a teacher's account, then straight into the quick test (Register keeps ?role=, goes to ?next=). */
-export const BUILD_URL = '/register?role=teacher&next=/tests/quick';
+/** «Собрать свой тест»: a teacher's account, then straight to an empty sheet (Register keeps ?role=, goes to ?next=). */
+export const BUILD_URL = '/register?role=teacher&next=/tests/new';
 
 const studioPart = lazyPart(() => import('./MiniStudio').then((module) => module.default));
 
@@ -43,7 +43,7 @@ export default function Builder() {
           <p>{bind(BUILDER_SECTION.text)}</p>
         </div>
         <div className="p3-builder-acts">
-          {/* The quick test after sign-up (the UX audit 21.10: the landing showed the builder, with no way into it). */}
+          {/* A new test after sign-up (the UX audit 21.10: the landing showed the builder, with no way into it). */}
           <a className="h3-btn p3-btn-ink" href={BUILD_URL}>
             {CTA.build}
           </a>

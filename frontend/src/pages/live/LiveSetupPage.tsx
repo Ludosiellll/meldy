@@ -56,6 +56,12 @@ export function pickOf(params: URLSearchParams): MiniGame {
   return found ?? (DEFAULT_STAND_EVERY === 0 ? 'none' : DEFAULT_STAND_EVERY);
 }
 
+/** The seconds a question stands: `time=` when that game has them («Отправить» asks it), else the game's own. */
+export function timeOf(params: URLSearchParams): Settings['time_s'] {
+  const mode: GameMode = pickOf(params) === 'all' ? 'stand' : 'boss';
+  return TIMES[mode].find((t) => String(t) === params.get('time')) ?? DEFAULT_TIME[mode];
+}
+
 interface GameChoiceProps {
   pick: MiniGame;
   kind: RoundPick;
@@ -134,7 +140,7 @@ export default function LiveSetupPage() {
   // which movement game, kept while the teacher looks at «Нет» (`kind=` in the address: «Ещё раз»)
   const [kind, setKind] = useState<RoundPick>(() => roundPickOf(params.get('kind')));
   const [boss, setBoss] = useState<BossKind>('clock');
-  const [time, setTime] = useState<Settings['time_s']>(() => DEFAULT_TIME[pickOf(params) === 'all' ? 'stand' : 'boss']);
+  const [time, setTime] = useState<Settings['time_s']>(() => timeOf(params));
   const setPick = useCallback(
     (p: MiniGame) => {
       // each game starts from its own times (stand: 15 s, MODE_STAND §1); the battle's picks share theirs

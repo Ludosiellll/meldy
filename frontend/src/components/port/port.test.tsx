@@ -176,13 +176,13 @@ describe('LectureToTest', () => {
       <MemoryRouter initialEntries={['/m/1']}>
         <Routes>
           <Route path="/m/1" element={<LectureToTest materialId="0f000000-0000-4000-8000-0000000000aa" title="Инфляция" />} />
-          <Route path="/exams/c/:id/quizzes/new" element={<p>форма контрольной</p>} />
+          <Route path="/exams/c/:id/send" element={<p>отправка</p>} />
         </Routes>
       </MemoryRouter>,
     );
   }
 
-  it('«Сделать контрольную» saves a test of the checked questions and opens the контрольная form', async () => {
+  it('«Сделать тест» saves a test of the checked questions and opens its sending', async () => {
     fetchMock.mockReturnValueOnce(answer({ title: 'Инфляция', items: ITEMS, dropped: 0 }));
     api.createContainer.mockResolvedValue({ container_id: 'c-new', subjects: [{ id: 's-new' }] });
     api.setContainerKind.mockResolvedValue(undefined);
@@ -193,7 +193,7 @@ describe('LectureToTest', () => {
     await within(sheet).findByText(ITEMS[0].quote);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ material_id: '0f000000-0000-4000-8000-0000000000aa' });
     fireEvent.click(within(sheet).getByRole('button', { name: PORT.makeGo }));
-    expect(await screen.findByText('форма контрольной')).toBeTruthy();
+    expect(await screen.findByText('отправка')).toBeTruthy();
     expect(api.createContainer.mock.calls[0][0]).toBe('Инфляция');
     expect(api.setContainerKind).toHaveBeenCalledWith('c-new', 'test');
     expect(api.addItems.mock.calls[0][0]).toBe('s-new');

@@ -54,6 +54,7 @@ import ContainerPage from './ContainerPage';
 import SubjectPage from './SubjectPage';
 import { PHONE_QUERY } from '../../lib/usePhone';
 import { SETTINGS } from '../../components/containers/copyImport';
+import { sendWords } from '../../components/send/copySend';
 import { TEST_HOME } from '../../components/test/copyTest';
 import { CONTAINER, SUBJECT_DB, containerData, subject, summary } from '../../components/containers/testkit/fixtures';
 
@@ -146,15 +147,15 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('the exam page acts in place (release 47.3)', () => {
-  it('a computer: four pills — «Пригласить группу», «Добавить предмет», «Вопросы и ключи», «Контрольные» — and «Ещё» with the rest', () => {
+  it('a computer: four pills — «Пригласить группу», «Добавить предмет», «Вопросы и ключи», «Отправить участникам» — and «Ещё» with the rest', () => {
     renderPage(loaded(containerData({ summary: summary({ owner: { members: 0, doubts_open: 0, links: [] } }) })));
     const row = document.querySelector('.ct-links') as HTMLElement;
     const pills = Array.from(row.querySelectorAll('.ct-pill-link')).map((node) => plain(node.textContent).split(' · ')[0]);
     // owner 19.11: «Добавить предмет» out of «Ещё» («это важнее чем "вопросы и ключи 1 ждут"»)
-    expect(pills).toEqual(['Пригласить группу', 'Добавить предмет', 'Вопросы и ключи', 'Контрольные']);
+    expect(pills).toEqual(['Пригласить группу', 'Добавить предмет', 'Вопросы и ключи', 'Отправить участникам']);
     fireEvent.click(within(row).getByRole('button', { name: 'Ещё: экзамен' }));
     expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((node) => node.textContent)).toEqual([
-      'Студия',
+      'Изменить вопросы',
       'Время в день',
       'Настройки',
       'Удалить',
@@ -289,94 +290,87 @@ describe('the exam page acts in place (release 47.3)', () => {
   });
 });
 
+const words = sendWords(false);
 describe('the author’s own test opens as the test’s page (release 47.3)', () => {
-  it('the name, «Тест · 12 вопросов · 2 контрольные», «Открыть студию», «Отправить по ссылке», the контрольные; no plan', async () => {
+  const way = (key: string) => document.querySelector<HTMLElement>(`[data-way="${key}"]`)!;
+  it('the name, «Тест · 12 вопросов · 2 ссылки», the ways to the questions, to the sending and to the game, the links; no plan', async () => {
     mocks.listQuizzes.mockResolvedValue([
-      quiz({ id: 'q-1', title: 'Контрольная · 18 октября', state: 'open', finished: 5 }),
-      quiz({ id: 'q-2', title: 'Пробный тур', state: 'closed', finished: 0, people: 0 }),
+      quiz({ id: 'q-1', title: '9 Б', state: 'open', closes_at: null, writing: 0, finished: 5, avg_percent: 64 }),
+      quiz({ id: 'q-2', title: 'Пробный тур', state: 'closed', writing: 0, finished: 0, people: 0, avg_percent: null }),
     ]);
     renderPage(loaded(containerData({ summary: testSummary() })));
     expect(screen.getByRole('heading', { level: 1, name: 'Кислоты и основания' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Открыть студию' }).getAttribute('href')).toBe(`/exams/c/${CONTAINER}/studio`);
-    expect(screen.getByRole('link', { name: TEST_HOME.send }).getAttribute('href')).toBe(`/exams/c/${CONTAINER}/quizzes/new?all=1&design=1`);
-    const list = await screen.findByRole('list', { name: 'Контрольные' });
-    expect(page()).toContain('Тест · 12 вопросов · 2 контрольные');
-    const rows = within(list).getAllByRole('link');
-    expect(rows.map((row) => plain(row.textContent))).toEqual(['Контрольная · 18 октябряОткрыта · сдали 5', 'Пробный турЗакрыта · пока никто не сдал']);
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual([`/exams/c/${CONTAINER}/quizzes/q-1`, `/exams/c/${CONTAINER}/quizzes/q-2`]);
+    expect(screen.getByRole('link', { name: 'Тесты' })).toHaveAttribute('href', '/exams?view=tests');
+    expect(screen.getByRole('link', { name: words.page.edit })).toHaveAttribute('href', `/exams/c/${CONTAINER}/studio`);
+    const list = await screen.findByRole('list', { name: 'Ссылки' });
+    expect(screen.getByRole('link', { name: words.another })).toHaveAttribute('href', `/exams/c/${CONTAINER}/send?new=1`);
+    expect(screen.getByRole('link', { name: words.ways.game })).toHaveAttribute('href', `/live/new?c=${CONTAINER}`);
+    expect(page()).toContain('Тест · 12 вопросов · 2 ссылки');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => plain(row.textContent))).toEqual(['9 БОткрыта без срока · Сдали 5 · Средний результат 64 %РезультатыСсылка', 'Пробный турЗакрытаСсылка']);
+    expect(within(rows[0]).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([`/exams/c/${CONTAINER}/quizzes/q-1`, `/exams/c/${CONTAINER}/send?link=q-1`]);
     expect(mocks.listQuizzes).toHaveBeenCalledWith(CONTAINER);
     // No plan card, no figure, no «В счёт идёт…», no «Время в день».
     expect(page()).not.toContain('В счёт идёт');
     expect(page()).not.toContain('На сегодня');
     expect(document.querySelector('.ct-plan')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Выученные вопросы' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: TEST_HOME.menuLabel }));
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((node) => node.textContent)).toEqual([
-      'Настройки',
-      'Вопросы и ключи',
-      'Пригласить группу',
-      'Соревнование по ссылке',
-      'Дуэль',
-      'Удалить',
-    ]);
-    // UX audit 06.11: «Провести игру» is a quiet link on the row, not a pill.
-    expect(screen.getByRole('link', { name: 'Провести игру' })).toHaveClass('th-game');
-    // The only pills of the row are the page's own two: the rest are in «Ещё».
-    expect(document.querySelectorAll('.ct-pill-link')).toHaveLength(0);
+    expect([...document.querySelectorAll('[data-way]')].map((node) => node.getAttribute('data-way'))).toEqual(['keys', 'invite', 'challenge', 'duel', 'settings', 'delete']);
+    expect(way('keys').querySelector('a')).toHaveAttribute('href', `/exams/c/${CONTAINER}/keys`);
+    expect(way('settings').querySelector('a')).toHaveAttribute('href', `/exams/c/${CONTAINER}/settings`);
   });
 
-  it('no контрольная yet: one line of what will be here', async () => {
+  it('not sent yet: «Отправить ученикам» and one line of what will be here', async () => {
     renderPage(loaded(containerData({ summary: testSummary() })));
-    expect(await screen.findByText((_, node) => node?.className === 'th-empty')).toHaveTextContent(/Контрольная — это ваш тест по ссылке/);
+    await waitFor(() => expect(page()).toContain(plain(words.page.noLinks)));
+    expect(screen.getByRole('link', { name: words.title })).toHaveAttribute('href', `/exams/c/${CONTAINER}/send`);
     expect(page()).toContain('Тест · 12 вопросов');
-    expect(page()).not.toContain('контрольные ·');
+    expect(page()).not.toMatch(/\d ссыл/);
   });
 
-  it('no question with its key: «Отправить по ссылке» is shut and says why', async () => {
-    const none = testSummary({ subjects: [subject({ id: SUBJECT_DB, title: 'Вопросы', exam_date: null, oral: null, keyed: 0, no_key: 0, topic_titles: [], topics: [] })] });
-    renderPage(loaded(containerData({ summary: none })));
-    const send = screen.getByRole('button', { name: TEST_HOME.send });
-    expect(send).toBeDisabled();
-    const why = document.getElementById(send.getAttribute('aria-describedby') ?? '');
-    expect(plain(why?.textContent)).toBe(TEST_HOME.sendWhyEmpty);
+  it('no question with its key: the game is shut and says why; the sending says it on its own page', async () => {
+    const keyless = (no_key: number) => testSummary({ subjects: [subject({ id: SUBJECT_DB, title: 'Вопросы', exam_date: null, oral: null, keyed: 0, no_key, topic_titles: [], topics: [] })] });
+    const why = () => {
+      const game = screen.getByRole('button', { name: words.ways.game });
+      expect(game).toBeDisabled();
+      return plain(document.getElementById(game.getAttribute('aria-describedby') ?? '')?.textContent);
+    };
+    renderPage(loaded(containerData({ summary: keyless(0) })));
+    expect(why()).toBe(TEST_HOME.sendWhyEmpty);
     expect(page()).toContain('Тест · пока без вопросов');
     cleanup();
-    const noKey = testSummary({ subjects: [subject({ id: SUBJECT_DB, title: 'Вопросы', exam_date: null, oral: null, keyed: 0, no_key: 3, topic_titles: [], topics: [] })] });
-    renderPage(loaded(containerData({ summary: noKey })));
-    const shut = screen.getByRole('button', { name: TEST_HOME.send });
-    expect(plain(document.getElementById(shut.getAttribute('aria-describedby') ?? '')?.textContent)).toBe(TEST_HOME.sendWhyKey);
+    renderPage(loaded(containerData({ summary: keyless(3) })));
+    expect(why()).toBe(TEST_HOME.sendWhyKey);
+    expect(screen.getByRole('link', { name: words.title })).toBeInTheDocument();
   });
 
-  it('a phone: the round «⋯», «Отправить по ссылке» under the meta, «Открыть студию» in the bar at the bottom', () => {
+  it('a phone has the same ways', () => {
     renderPage(loaded(containerData({ summary: testSummary() })), true);
-    expect(screen.getByRole('link', { name: 'Открыть студию' }).closest('.ct-cta')).not.toBeNull();
-    expect(screen.getByRole('link', { name: TEST_HOME.send }).closest('.ct-links')).not.toBeNull();
-    expect(screen.getByRole('button', { name: TEST_HOME.menuLabel }).closest('.ct-more')).not.toBeNull();
+    for (const name of [words.page.edit, words.title, words.ways.game]) expect(screen.getByRole('link', { name })).toBeInTheDocument();
   });
 
-  it('«Удалить» of a test says the test’s words, and «Экзамены» says it is gone', async () => {
+  it('«Удалить тест» asks with the test’s words, and «Экзамены» says it is gone', async () => {
     renderPage(loaded(containerData({ summary: testSummary({ owner: { members: 0, doubts_open: 0, links: [] } }) })));
-    fireEvent.click(screen.getByRole('button', { name: TEST_HOME.menuLabel }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+    fireEvent.click(way('delete').querySelector('button')!);
     await waitFor(() => expect(mocks.deleteContainer).toHaveBeenCalledWith(CONTAINER));
     expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Удалить тест', message: 'Удалить «Кислоты и основания»? Вопросы, контрольные и их результаты пропадут.', confirmText: 'Удалить тест' }),
+      expect.objectContaining({ title: 'Удалить тест', message: 'Удалить «Кислоты и основания»? Вопросы, ссылки и все результаты пропадут.', confirmText: 'Удалить тест' }),
     );
     expect(await screen.findByTestId('exams')).toHaveTextContent('/exams|Тест «Кислоты и основания» удалён.');
   });
 
-  it('a контрольные list that failed says so with «Попробовать ещё раз»', async () => {
+  it('a list of links that failed says so and can be asked for again', async () => {
     mocks.listQuizzes.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([quiz({})]);
     renderPage(loaded(containerData({ summary: testSummary() })));
-    fireEvent.click(await screen.findByRole('button', { name: 'Попробовать ещё раз' }));
-    expect(await screen.findByRole('list', { name: 'Контрольные' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: words.again }));
+    expect(await screen.findByRole('list', { name: 'Ссылки' })).toBeInTheDocument();
   });
 
   it('a member of a test studies it: the exam’s page with its plan', () => {
     renderPage(loaded(containerData({ summary: testSummary({ role: 'member', owner: null }) })));
     expect(document.querySelector('.th-page')).toBeNull();
     expect(document.querySelector('.ct-plan')).not.toBeNull();
-    expect(screen.queryByRole('link', { name: 'Открыть студию' })).toBeNull();
+    expect(screen.queryByRole('link', { name: words.page.edit })).toBeNull();
   });
 
   it('an exam the server says nothing of the kind about (an older server) is an exam', () => {

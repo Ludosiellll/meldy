@@ -1,3 +1,4 @@
+import { NEW_ID } from '../data/newTest';
 import { useMemo, type ReactNode } from 'react';
 import type { Place, SheetData, SheetSize } from '../../../types/sheet';
 import { sheetWords } from '../copySheet';
@@ -44,7 +45,8 @@ export function MoreMenu({ data, place, size, anchor, held, onAct, onClose }: Mo
       tab === 'write' && asked >= CONTENTS_FROM ? { key: 'contents', words: shown ? column.hide : column.show, act: () => place.contents(!shown) } : null,
       tab === 'text' ? item('sheet', more.sheet) : item('text', more.text, { note: more.textNote }),
       item('file', more.file, { note: more.fileNote }),
-      item('home', more.home, { note: more.homeNote }),
+      // A test that is not made yet has no page.
+      data.get().testId === NEW_ID ? null : item('home', more.home, { note: more.homeNote }),
       size.phone ? null : item('keys', more.keys),
     ],
   ].map((part) => part.filter((one) => one !== null)).filter((part) => part.length);

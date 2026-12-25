@@ -5,6 +5,7 @@ import { fromLecture, portInputs, type PortItem } from '../../api/testPort';
 import type { OverviewContainer } from '../../types/container';
 import { newImportId } from '../containers/import/importModel';
 import { Sheet } from '../containers/ui';
+import { sendPath } from '../send/paths';
 import { freshQuickSave, saveQuick } from '../quick/saveQuick';
 import { PORT } from './copyPort';
 import PortList, { firstPicks } from './PortList';
@@ -90,7 +91,7 @@ function LectureSheet({ materialId, title, mode, onClose }: { materialId: string
       const inputs = portInputs(take, newImportId());
       if (mode === 'make') {
         const saved = await saveQuick({ title: ready.title || title, items: inputs }, freshQuickSave());
-        navigate(`/exams/c/${saved.containerId}/quizzes/new?all=1`);
+        navigate(sendPath(saved.containerId!));
         return;
       }
       const test = tests?.find((entry) => entry.id === target);

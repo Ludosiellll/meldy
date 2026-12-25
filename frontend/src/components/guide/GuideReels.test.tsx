@@ -13,7 +13,7 @@ import { GUIDE_CHAPTERS, type GuideChapterId } from './chapters';
 import { STEP_CLIPS } from '../clips';
 
 /* The guide's chapters with more than one clip (the owner, 18.10): «Экзамены» with «Перенести экзамен» and the bot's
-   «Экзамены», the new «Тесты» with the studio and the test as the student gets it. */
+   «Экзамены», the new «Тесты» with a new test and the test as the student gets it. */
 
 function stubReducedMotion(reduce: boolean) {
   vi.stubGlobal(
@@ -92,26 +92,20 @@ describe('the chapters’ clips', () => {
     expect(panel().textContent).toContain('/settings');
   });
 
-  it('«Тесты» comes after «Экзамены»: «Быстрая контрольная» first, then the studio and the test by its link; another chapter starts on its first clip', async () => {
+  it('«Тесты» comes after «Экзамены»: a new test first, then the test as the student gets it; another chapter starts on its first clip', async () => {
     open('exams');
     await waitFor(() => expect(panel()).not.toBeNull());
     fireEvent.click(reel('Перенести'));
     fireEvent.click(within(panel()).getByRole('button', { name: /Дальше/ }));
-    expect(heading()).toBe('Быстрая контрольная');
-    expect(within(reels()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Контрольная', 'Студия', 'Глазами ученика']);
-    // «Быстрая контрольная» first (UX audit of 21.10).
-    expect(reel('Контрольная')).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(caption()).toBe(STEP_CLIPS.quick.steps[0].caption));
-    expect(panel().textContent).toContain('«Быстрая контрольная»');
-
-    fireEvent.click(reel('Студия'));
     expect(heading()).toBe('Тесты');
-    await waitFor(() => expect(caption()).toBe(STEP_CLIPS.studio.steps[0].caption));
+    expect(within(reels()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Новый тест', 'Глазами ученика']);
+    expect(reel('Новый тест')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(caption()).toBe(STEP_CLIPS.quick.steps[0].caption));
     expect(panel().textContent).toContain('«Новый тест»');
 
     fireEvent.click(reel('Глазами ученика'));
     expect(heading()).toBe('Тест по ссылке');
-    await waitFor(() => expect(caption()).toBe(STEP_CLIPS.quizLink.steps[0].caption));
+    await waitFor(() => expect(caption()).toBe(STEP_CLIPS.quizStudent.steps[0].caption));
 
     // Back on «Экзамены» the chapter's own clip again.
     fireEvent.click(within(panel()).getByRole('button', { name: 'Назад' }));
@@ -123,7 +117,7 @@ describe('the chapters’ clips', () => {
     open('tests');
     await waitFor(() => expect(caption()).toBe(STEP_CLIPS.quick.steps[0].caption));
     const names = Array.from(panel().querySelectorAll<HTMLElement>('button, a[href]')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(names).toEqual(expect.arrayContaining(['Закрыть', 'Следующий шаг', 'Пауза', 'Контрольная', 'Студия', 'Глазами ученика', 'Назад']));
+    expect(names).toEqual(expect.arrayContaining(['Закрыть', 'Следующий шаг', 'Пауза', 'Новый тест', 'Глазами ученика', 'Назад']));
     expect(names.some((name) => /Дальше/.test(name ?? ''))).toBe(true);
     for (const button of Array.from(panel().querySelectorAll('button'))) expect(button).toHaveAttribute('type', 'button');
     fireEvent.click(screen.getByRole('button', { name: 'Следующий шаг' }));

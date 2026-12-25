@@ -57,8 +57,8 @@ describe('the guide names what is on screen', () => {
   it('«?» on a test’s own page opens «Тесты», though its address is an exam’s', () => {
     renderWith('/exams/c/abc', <div data-guide-chapter="tests" />);
     fireEvent.click(screen.getByRole('button', { name: 'Как пользоваться Meldy' }));
-    expect(within(panel()!).getByRole('heading', { name: 'Быстрая контрольная' })).toBeInTheDocument();
-    expect(within(panel()!).getByRole('button', { name: 'Контрольная' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel()!).getByRole('heading', { name: 'Тесты' })).toBeInTheDocument();
+    expect(within(panel()!).getByRole('button', { name: 'Новый тест' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('«?» on a test’s own page (it says «game») opens «Игры», with «Начать игру» and the way to the section', () => {
@@ -71,7 +71,7 @@ describe('the guide names what is on screen', () => {
     expect(document.querySelector('.sf-bar-link[href="/games"]')).toHaveAttribute('data-guide-spot');
     // «Назад» is «Тесты».
     fireEvent.click(within(panel()!).getByRole('button', { name: 'Назад' }));
-    expect(within(panel()!).getByRole('heading', { name: 'Быстрая контрольная' })).toBeInTheDocument();
+    expect(within(panel()!).getByRole('heading', { name: 'Тесты' })).toBeInTheDocument();
   });
 
   it('on «Игры» itself the chapter has no «Открыть раздел»: the page is the one it opens', () => {

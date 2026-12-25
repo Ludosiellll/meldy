@@ -12,7 +12,7 @@ import { writeGoal, type Goal } from '../quick/goal';
  * Pages where the first run waits: loading a question file, the exam container's group link (/g/<код>), a quiz link
  * (/k/<код>) and «Быстрая контрольная» (a teacher signs up from the landing straight into it).
  */
-const WAITING_PATHS: readonly RegExp[] = [/^\/exams\/(import|new)\/?$/, /^\/g\//, /^\/k\//, /^\/tests\/quick\/?$/];
+const WAITING_PATHS: readonly RegExp[] = [/^\/exams\/(import|new)\/?$/, /^\/g\//, /^\/k\//, /^\/tests\/(?:new|quick)\/?$/];
 
 export { GUIDE_SEEN_KEY };
 /** The profile's `onboarding_status` key. */

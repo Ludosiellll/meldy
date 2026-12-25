@@ -19,7 +19,7 @@ import { containerDays, useContainerLayer } from './containerLayer';
 import { containerDateLine, containerFigure, containerFigureLine, containerQuestions, containerSizeLine } from './containerFigure';
 import { NEW_TEST, TEST_HOME } from '../components/test/copyTest';
 import { isOwnTest } from '../components/containers/model';
-import TestsView, { TestDoors, ViewSwitch } from '../components/quick/TestsView';
+import TestsView, { NewTestButton, ViewSwitch } from '../components/quick/TestsView';
 import { TESTS_VIEW } from '../components/quick/copyQuick';
 import { isMemberOnly } from '../lib/accountShape';
 
@@ -445,7 +445,8 @@ export default function Exams() {
   // The plain exams: every exam but those inside a container, once the layer has answered (none of them flashes).
   const plain = useMemo(() => (items && settled ? items.filter((item) => !attached.has(item.id)) : null), [items, settled, attached]);
   // «Экзамены | Тесты» (UX audit of 21.10, P2): the author's own tests are on «Тесты», the rest here.
-  const ownTests = useMemo(() => containers.filter(isOwnTest), [containers]);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const ownTests = useMemo(() => containers.filter((one) => isOwnTest(one) && !removed.has(one.id)), [containers, removed]);
   const examContainers = useMemo(() => containers.filter((container) => !isOwnTest(container)), [containers]);
   const rows = useMemo(() => (plain ? listRows(plain, examContainers) : null), [plain, examContainers]);
   const oralTotals = useMemo(() => oralTotalsOf(items), [items]);
@@ -571,9 +572,8 @@ export default function Exams() {
         <div>
           {switchShown ? <ViewSwitch view={view} exams={rows?.length ?? null} tests={ownTests.length} onChange={chooseView} /> : null}
           <h1 className="ex-h1">{view === 'tests' ? TESTS_VIEW.title : 'Экзамены'}</h1>
-          {view === 'tests' ? <p className="ex-meta tv-lede">{TESTS_VIEW.lede}</p> : null}
         </div>
-        {view === 'tests' ? <TestDoors /> : null}
+        {view === 'tests' ? <NewTestButton /> : null}
         {view === 'exams' && anyRow ? (
           memberOnly ? (
             <OwnDoors>{doors}</OwnDoors>
@@ -591,7 +591,7 @@ export default function Exams() {
       ) : null}
 
       {view === 'tests' ? (
-        <TestsView tests={ownTests} />
+        <TestsView tests={ownTests} onRemoved={(id) => setRemoved((was) => new Set(was).add(id))} />
       ) : error && containerRows.length > 0 ? (
         <>
           {/* The containers' rows stay (from the device's copy without network); the rest is one quiet line. */}

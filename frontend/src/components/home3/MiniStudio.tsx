@@ -318,7 +318,7 @@ export default function MiniStudio() {
 
   const insert = (kind: Kind, at?: number) => {
     if (full) {
-      setSaid('На этой странице помещается 9 блоков. В студии их до 400.');
+      setSaid('На этой странице помещается 9 блоков. В своём тесте их до 400.');
       return;
     }
     const block = makeBlock(kind, blocks);

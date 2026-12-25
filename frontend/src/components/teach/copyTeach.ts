@@ -2,6 +2,8 @@
  * The teacher's words (owner, 21.11: «максимально не "иишно"… максимально понятно но при этом максимально информатично»):
  * what the thing is called in a staff room, what you need to have, what you get. No «ИИ», no «контейнер», no promises.
  */
+import { PASTE_PATH } from '../quick/paths';
+
 export const TEACH_PATH = '/teach';
 
 const QUESTIONS = ['вопрос', 'вопроса', 'вопросов'] as const;
@@ -19,7 +21,7 @@ export const TEACH = {
   actions: [
     {
       id: 'quiz',
-      to: '/tests/quick',
+      to: PASTE_PATH,
       name: 'Провести контрольную',
       text: 'Вставьте вопросы из Word. Получите ссылку и QR-код: ученики отвечают с телефона, регистрация им не нужна. Результаты видны сразу.',
       go: 'Вставить вопросы',
@@ -39,7 +41,7 @@ export const TEACH = {
       go: 'Загрузить вопросы',
     },
   ],
-  testsTitle: 'Ваши тесты и контрольные',
+  testsTitle: 'Ваши тесты',
   examsTitle: 'Экзамены для группы',
   examMeta: (items: number) => (items > 0 ? `${items} ${plural(items, QUESTIONS)}` : 'Пока без вопросов'),
   open: 'Открыть',

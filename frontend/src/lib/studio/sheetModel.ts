@@ -165,6 +165,17 @@ export function tidyDraft(draft: SheetDraft): SheetDraft {
   return same ? draft : { ...draft, options: clean.options, correct: clean.correct, forms: clean.forms, rights: clean.rights, extras: clean.extras };
 }
 
+const written = (draft: SheetDraft): boolean =>
+  [draft.stem, draft.explanation, draft.forms, draft.numbers ?? '', ...draft.options.map((option) => option.text), ...(draft.rights ?? []), ...(draft.extras ?? []), ...(draft.gaps ?? [])].some((words) => words.trim() !== '');
+/** Something has been written in the test: a name, a word, a picture. Empty questions and parts alone are not a test yet. */
+export const begun = (doc: TestDoc, drafts: ReadonlyMap<string, SheetDraft>): boolean =>
+  doc.title.trim() !== ''
+  || doc.blocks.some((block) => {
+    const draft = block.type === 'question' ? drafts.get(block.id) : undefined;
+    if (draft) return written({ ...draft, options: sheetKind(draft) === 'truefalse' ? [] : draft.options });
+    return Object.entries(block).some(([key, value]) => ['text', 'title', 'url', 'path', 'caption', 'subtitle'].includes(key) && typeof value === 'string' && value.trim() !== '');
+  });
+
 /** What the question still lacks, the first thing first; null: the server can take it. */
 export function lackOf(draft: SheetDraft): Lack | null {
   const kind = sheetKind(draft);

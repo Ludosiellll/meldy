@@ -329,11 +329,11 @@ describe('the landing (owner, 23.12)', () => {
     meta.remove();
   });
 
-  it('offers «Собрать свой тест» beside the sample test: a teacher’s account, then the quick test (UX audit 21.10)', () => {
+  it('offers «Собрать свой тест» beside the sample test: a teacher’s account, then an empty sheet', () => {
     renderLanding();
     expect(screen.getByRole('link', { name: CTA.test })).toHaveAttribute('href', SAMPLE_TEST_URL);
-    expect(BUILD_URL).toBe('/register?role=teacher&next=/tests/quick');
-    expect(returnToFromSearch(BUILD_URL.slice(BUILD_URL.indexOf('?')))).toBe('/tests/quick');
+    expect(BUILD_URL).toBe('/register?role=teacher&next=/tests/new');
+    expect(returnToFromSearch(BUILD_URL.slice(BUILD_URL.indexOf('?')))).toBe('/tests/new');
     expect(screen.getByRole('link', { name: CTA.build })).toHaveAttribute('href', BUILD_URL);
   });
 

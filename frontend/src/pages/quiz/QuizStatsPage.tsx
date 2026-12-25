@@ -18,6 +18,7 @@ import QuizRepeat from '../../components/quiz/QuizRepeat';
 import QuizTelegram from '../../components/quiz/QuizTelegram';
 import { analysisStamp, useQuizAnalysis } from '../../components/quiz/useQuizAnalysis';
 import { fastSigns } from '../../lib/quizzes/analysis';
+import { linkPath, linkSettingsPath, sendPath } from '../../components/send/paths';
 import { QA_ERRORS, QA_LIST, QA_STATS } from '../../components/quiz/copyAuthor';
 import { QUIZ } from '../../components/quiz/copyQuiz';
 import type { TestItem, Uuid } from '../../types/container';
@@ -74,7 +75,7 @@ export default function QuizStatsPage() {
   useEffect(() => {
     if (summary) rememberContainerTitle(summary.id, summary.title);
   }, [summary]);
-  const listPath = `/exams/c/${containerId}/quizzes`;
+  const listPath = linkPath(containerId, quizId);
 
   // ── the results, polled ──
   const [results, setResults] = useState<QuizResults | null>(null);
@@ -215,7 +216,7 @@ export default function QuizStatsPage() {
       if (asking === 'remove') {
         await deleteQuiz(quizId);
         // A test's quizzes live on the test's own page (TestHome, release 47.3): back there, not to the exam's list.
-        navigate(ofTest ? `/exams/c/${containerId}` : listPath, { replace: true });
+        navigate(ofTest ? `/exams/c/${containerId}` : sendPath(containerId), { replace: true });
         return;
       }
       const row = await closeQuiz(quizId);
@@ -379,7 +380,7 @@ export default function QuizStatsPage() {
         <QuizShare url={url} title={quiz.title} />
         <QuizTelegram quizId={quizId} url={url} title={quiz.title} closed={quiz.state === 'closed'} />
         <p className="qa-acts">
-          <Link className="sf-link" to={`${listPath}/${quizId}/edit`}>
+          <Link className="sf-link" to={linkSettingsPath(containerId, quizId)}>
             {QA_STATS.edit}
           </Link>
           {/* While a confirm is open its own buttons stand for these (one «Удалить» on the screen). */}

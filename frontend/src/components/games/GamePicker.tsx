@@ -4,7 +4,7 @@ import type { OverviewContainer } from '../../types/container';
 import { Chevron, Sheet } from '../containers/ui';
 import { challengePath, duelPath, keyCounts, liveGamePath } from '../test/gameEntry';
 import { DUEL_ENTRY } from '../duel/copy';
-import { QUICK_PATH } from '../quick/paths';
+import { NEW_TEST_PATH } from '../quick/paths';
 import { GAMES, pickMeta } from './copyGames';
 import '../containers/containers.css';
 import './games.css';
@@ -54,7 +54,7 @@ export default function GamePicker({ onClose, mode = 'game' }: { onClose: () => 
     body = (
       <>
         <p className="gm-pick-note">{GAMES.pick.empty}</p>
-        <Link className="sf-primary gm-pick-quick" to={QUICK_PATH} data-autofocus="">
+        <Link className="sf-primary gm-pick-quick" to={NEW_TEST_PATH} data-autofocus="">
           {GAMES.pick.quick}
         </Link>
       </>

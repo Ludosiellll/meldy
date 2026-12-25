@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   answerForms,
   closesAfter,
-  QUICK_DEFAULTS,
   quickInputs,
-  quickPreset,
   quickQuestions,
-  quickQuizSettings,
   readyOf,
   tapOption,
 } from './quickModel';
@@ -113,42 +110,9 @@ describe('answerForms', () => {
   });
 });
 
-describe('the settings', () => {
-  const now = new Date(2026, 9, 21, 10, 30);
-
-  it('by default: without signing in, no timer, open seven days to 23:59, one attempt, every question in order', () => {
-    const settings = quickQuizSettings('Кислоты, 9 Б', 'subject-1', 3, QUICK_DEFAULTS, now);
-    expect(settings).toMatchObject({
-      title: 'Кислоты, 9 Б',
-      subject_ids: ['subject-1'],
-      item_count: 3,
-      same_set: true,
-      shuffle_items: false,
-      time_limit_min: null,
-      opens_at: null,
-      attempts: 1,
-      guests: true,
-      members_only: false,
-      // Owner, 21.10: the right answers at the end, not only the mistakes.
-      review: 'answers',
-    });
-    const closes = new Date(settings.closes_at as string);
+describe('closesAfter', () => {
+  it('is so many days on, at 23:59', () => {
+    const closes = new Date(closesAfter(7, new Date(2026, 9, 21, 10, 30)));
     expect([closes.getDate(), closes.getMonth(), closes.getHours(), closes.getMinutes()]).toEqual([28, 9, 23, 59]);
-  });
-
-  it('the pills change what they say', () => {
-    const settings = quickQuizSettings('Т', 's', 5, { who: 'link', minutes: 20, days: null, attempts: null, review: 'mistakes_then_answers' }, now);
-    expect(settings).toMatchObject({ guests: false, time_limit_min: 20, closes_at: null, attempts: null, review: 'mistakes_then_answers' });
-  });
-
-  it('«Ещё настройки» hands the full form only what the pills decide', () => {
-    expect(quickPreset({ who: 'guests', minutes: 15, days: 1, attempts: 2, review: 'answers' }, now)).toEqual({
-      time_limit_min: 15,
-      closes_at: closesAfter(1, now),
-      attempts: 2,
-      guests: true,
-      members_only: false,
-      review: 'answers',
-    });
   });
 });

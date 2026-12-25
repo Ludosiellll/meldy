@@ -62,8 +62,6 @@ const SubjectPage = lazy(() => import('./pages/container/SubjectPage'));
 const StudyPage = lazy(() => import('./pages/container/StudyPage'));
 const MockPage = lazy(() => import('./pages/container/MockPage'));
 const KeysPage = lazy(() => import('./pages/container/KeysPage'));
-const QuizListPage = lazy(() => import('./pages/quiz/QuizListPage'));
-const QuizSetupPage = lazy(() => import('./pages/quiz/QuizSetupPage'));
 const QuizStatsPage = lazy(() => import('./pages/quiz/QuizStatsPage'));
 const SettingsPage = lazy(() => import('./pages/container/SettingsPage'));
 const JoinContainerPage = lazy(() => import('./pages/container/JoinContainerPage'));
@@ -78,10 +76,9 @@ const TgPlayPage = lazy(() => import('./pages/play/TgPlayPage'));
 const ChallengePage = lazy(() => import('./pages/challenge/ChallengePage'));
 // «Дуэль» by its invite link (docs/live/DUEL.md): /d/<code>, two seats, one server clock.
 const DuelPage = lazy(() => import('./pages/duel/DuelPage'));
-const NewTestPage = lazy(() => import('./pages/test/NewTestPage'));
 // «Быстрая контрольная» (UX audit of 21.10): pasted questions to a link on one screen, and that link with its QR code.
-const QuickTestPage = lazy(() => import('./pages/test/QuickTestPage'));
-const QuickLinkPage = lazy(() => import('./pages/quiz/QuickLinkPage'));
+const OldLinks = lazy(() => import('./pages/quiz/OldAddress').then((module) => ({ default: module.OldLinks })));
+const OldQuick = lazy(() => import('./pages/quiz/OldAddress').then((module) => ({ default: module.OldQuick })));
 const StudioPage = lazy(() => import('./pages/test/StudioPage'));
 // Meldy as a Telegram Mini App (meldy-notes 10_Project/Telegram_Mini_App_Spec_2026-10-10.md): the bot opens /tg.
 const TelegramMiniApp = lazy(() => import('./pages/TelegramMiniApp'));
@@ -260,17 +257,19 @@ export default function App() {
           <Route path="exams/c/:id/study" element={<StudyPage />} />
           <Route path="exams/c/:id/mock" element={<MockPage />} />
           <Route path="exams/c/:id/keys" element={<KeysPage />} />
-          {/* «Конструктор» (spec 2026-10-18 §47.2): the author's questions as cards; /tests/new names a new test. */}
+          {/* «Конструктор» (spec 2026-10-18 §47.2): the author's questions on one sheet, and the sending beside it; /tests/new is an empty one. */}
           <Route path="exams/c/:id/build" element={<BuildRedirect />} />
           <Route path="exams/c/:id/studio" element={<StudioPage />} />
-          <Route path="tests/new" element={<NewTestPage />} />
-          <Route path="tests/quick" element={<QuickTestPage />} />
+          <Route path="exams/c/:id/send" element={<StudioPage />} />
+          <Route path="tests/new" element={<StudioPage />} />
+          <Route path="tests/quick" element={<OldQuick />} />
+          <Route path="tests/quick/:id" element={<OldQuick />} />
           {/* «Контрольная» (spec 2026-10-16 part 2): the author's list, settings and live results. */}
-          <Route path="exams/c/:id/quizzes" element={<QuizListPage />} />
-          <Route path="exams/c/:id/quizzes/new" element={<QuizSetupPage />} />
-          <Route path="exams/c/:id/quizzes/:quizId/edit" element={<QuizSetupPage />} />
+          <Route path="exams/c/:id/quizzes" element={<OldLinks to="list" />} />
+          <Route path="exams/c/:id/quizzes/new" element={<OldLinks to="new" />} />
+          <Route path="exams/c/:id/quizzes/:quizId/edit" element={<OldLinks to="edit" />} />
           <Route path="exams/c/:id/quizzes/:quizId" element={<QuizStatsPage />} />
-          <Route path="exams/c/:id/quizzes/:quizId/link" element={<QuickLinkPage />} />
+          <Route path="exams/c/:id/quizzes/:quizId/link" element={<OldLinks to="link" />} />
           <Route path="exams/c/:id/settings" element={<SettingsPage />} />
           <Route path="exams/:id" element={<ExamDetail />} />
           <Route path="exams/:id/edit" element={<ExamEditor />} />

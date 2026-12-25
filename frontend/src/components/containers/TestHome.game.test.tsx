@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* «Провести игру» on the test's own page: the first-use tip with the guide's clip of the game, shown on one visit. */
+/* «Игра в классе» on the test's own page: the first-use tip with the guide's clip of the game, shown on one visit. */
 
 const mocks = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
@@ -29,6 +29,7 @@ vi.mock('../tips/clipPart', () => ({ tipClipPart: { load: () => Promise.resolve(
 import TestHome from './TestHome';
 import { TIPS } from '../tips/tips';
 import { TEST_HOME } from '../test/copyTest';
+import { sendWords } from '../send/copySend';
 import type { ContainerData } from '../../lib/containers/hooks';
 
 function data(keyed: number, noKey = 0): ContainerData {
@@ -46,6 +47,7 @@ function renderHome(keyed = 12, noKey = 0) {
   );
 }
 
+const GAME = sendWords(false).ways.game;
 const tipCard = () => document.querySelector('section.tp-card') as HTMLElement | null;
 
 beforeEach(() => {
@@ -62,9 +64,9 @@ describe('the test’s page and the game', () => {
     expect(document.querySelector('[data-guide-chapter="game"]')).not.toBeNull();
   });
 
-  it('the first time a test can be played, a tip with the clip points at «Провести игру»; its action is the button’s', async () => {
+  it('the first time a test can be played, a tip with the clip points at «Игра в классе»; its action is the button’s', async () => {
     renderHome();
-    const button = await screen.findByRole('link', { name: 'Провести игру' }, { timeout: 3000 });
+    const button = await screen.findByRole('link', { name: GAME }, { timeout: 3000 });
     expect(button).toHaveAttribute('href', '/live/new?c=c-1');
     await waitFor(() => expect(tipCard()).not.toBeNull(), { timeout: 3000 });
     const card = tipCard()!;
@@ -76,8 +78,7 @@ describe('the test’s page and the game', () => {
     // The anchor has its ring while the card is shown; the card comes right after it. The link is asked for again: under
     // a full run's load the page may draw it anew while the card comes (the gate of 2026-10-26 failed here once).
     await waitFor(() => {
-      // The card's own action has the same name; the anchor is the page's link.
-      const anchor = screen.getAllByRole('link', { name: 'Провести игру' }).find(link => !tipCard()?.contains(link));
+      const anchor = screen.getByRole('link', { name: GAME });
       expect(anchor).toHaveAttribute('data-tip-spot');
       expect(anchor).toHaveAttribute('href', '/live/new?c=c-1');
       expect(anchor!.nextElementSibling).toBe(tipCard());
@@ -91,7 +92,7 @@ describe('the test’s page and the game', () => {
 
   it('no tip while the test cannot be played: the button waits with the page’s reason', async () => {
     renderHome(0, 6);
-    const shut = await screen.findByRole('button', { name: 'Провести игру' });
+    const shut = await screen.findByRole('button', { name: GAME });
     expect(shut).toBeDisabled();
     expect(shut).toHaveAccessibleDescription(TEST_HOME.sendWhyKey);
     await new Promise((resolve) => setTimeout(resolve, 900));
@@ -102,33 +103,24 @@ describe('the test’s page and the game', () => {
   it('a tip put away before does not come again', async () => {
     window.localStorage.setItem('meldy_tip_game', '1');
     renderHome();
-    await screen.findByRole('link', { name: 'Провести игру' });
+    await screen.findByRole('link', { name: GAME });
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(tipCard()).toBeNull();
   });
 });
 
-/* UX audit 06.11 (owner 07.11): on the row only «Открыть студию» and «Отправить по ссылке» are pills; «Провести игру» is a
-   quiet link, «Соревнование по ссылке» and «Дуэль» moved into «Ещё». */
-describe('the test’s page: one row, the rest in «Ещё»', () => {
-  it('the game is a quiet link; the challenge and the duel are not on the row but in «Ещё»', async () => {
+/* konstr/DESIGN.md §2, decision 13: the three ways on the row, the rest under «Что ещё можно», each with what it is. */
+describe('the test’s page: what is needed less often', () => {
+  const ways = () => [...document.querySelectorAll('[data-way]')].map((way) => [way.getAttribute('data-way'), way.querySelector('a')?.getAttribute('href')]);
+  it('the challenge and the duel are under «Что ещё можно», the game is a button of the row', async () => {
     renderHome();
-    const game = await screen.findByRole('link', { name: 'Провести игру' });
-    expect(game).toHaveClass('sf-link');
-    expect(game).not.toHaveClass('th-send');
-    expect(screen.queryByRole('link', { name: 'Соревнование по ссылке' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Дуэль' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Ещё: тест' }));
-    const items = await screen.findAllByRole('menuitem');
-    const names = items.map((item) => item.textContent);
-    expect(names).toEqual(['Соревнование по ссылке', 'Дуэль']);
-    expect(items[0]).toHaveAttribute('href', '/live/challenge?c=c-1');
-    expect(items[1]).toHaveAttribute('href', '/live/duel?c=c-1');
+    expect(await screen.findByRole('link', { name: GAME })).toHaveClass('sh-line');
+    expect(ways()).toEqual([['challenge', '/live/challenge?c=c-1'], ['duel', '/live/duel?c=c-1']]);
   });
 
-  it('a test that cannot be played has no challenge or duel in the menu', async () => {
+  it('a test that cannot be played has neither', async () => {
     renderHome(0, 5);
-    await screen.findByRole('button', { name: 'Провести игру' });
-    expect(screen.queryByRole('button', { name: 'Ещё: тест' })).toBeNull();
+    await screen.findByRole('button', { name: GAME });
+    expect(ways()).toEqual([]);
   });
 });

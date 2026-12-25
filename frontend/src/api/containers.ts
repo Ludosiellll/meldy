@@ -377,6 +377,14 @@ export async function fetchItemsPage(subjectId: Uuid, afterPosition = 0): Promis
     .filter((item): item is TestItem => item !== null);
 }
 
+/** Questions that wait for their answer, by test. The overview's `no_key` has essays in it, which never get one. */
+export async function fetchUnfinished(containerIds: readonly Uuid[]): Promise<Map<Uuid, number>> {
+  const rows = await run(supabase.from('test_items').select('container_id').in('container_id', [...containerIds]).eq('keyed', false).neq('kind', 'essay').limit(1000));
+  const counts = new Map<Uuid, number>();
+  for (const { container_id: id } of list<{ container_id: Uuid }>(rows)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+
 async function subjectItems(subjectId: Uuid): Promise<TestItem[]> {
   const items = new Map<string, TestItem>();
   let after = 0;

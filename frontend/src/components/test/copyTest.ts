@@ -101,30 +101,18 @@ export const BUILD = {
   noSubjects: 'В этом экзамене только устные предметы. Их вопросы меняют на странице предмета.',
 } as const;
 
-const quizzes = (n: number) => count(n, 'контрольная', 'контрольные', 'контрольных');
+const links = (n: number) => count(n, 'ссылка', 'ссылки', 'ссылок');
 
-/**
- * The test's own page (release 47.3; owner, 18.10: the page of a test was an exam's study page — eight pills, the
- * plan's «На сегодня здесь всё», «В счёт идёт вопрос…»): /exams/c/:id for the author of a test (containers.kind 'test').
- */
+/** The test's own page for its author; its other words are those of the sending (components/send/copySend.ts `page`). */
 export const TEST_HOME = {
-  /** «Тест · 12 вопросов · 2 контрольные»; no question yet — «пока без вопросов»; no quiz — not said. */
-  meta: (total: number, quizCount: number | null) =>
-    ['Тест', total > 0 ? questions(total) : 'пока без вопросов', quizCount ? quizzes(quizCount) : null].filter(Boolean).join(`${NBSP}· `),
+  /** «Тест · 12 вопросов · 2 ссылки»; no question yet — «пока без вопросов»; no link — not said. */
+  meta: (total: number, linkCount: number | null) =>
+    ['Тест', total > 0 ? questions(total) : 'пока без вопросов', linkCount ? links(linkCount) : null].filter(Boolean).join(`${NBSP}· `),
   /** The row on «Экзамены»: «Тест · 12 вопросов». */
   listMeta: (total: number) => `Тест${NBSP}· ${total > 0 ? questions(total) : 'пока без вопросов'}`,
-  studio: 'Открыть студию',
-  send: BUILD.send,
-  /** Why «Отправить по ссылке» waits: no question yet, or none with its key. */
-  sendWhyEmpty: 'Чтобы отправить, добавьте вопросы в студии.',
-  sendWhyKey: BUILD.sendWhy,
-  quizzes: BUILD.quizzes,
-  quizzesLoading: 'Загружаем контрольные…',
-  quizzesFailed: 'Не получилось загрузить контрольные.',
-  retry: 'Попробовать ещё раз',
-  quizzesEmpty: 'Контрольная — это ваш тест по ссылке, со сроком сдачи. Нажмите «Отправить по ссылке», и здесь появятся результаты.',
-  /** «сдали 5»; nobody yet — «пока никто не сдал». */
-  finished: (n: number) => (n > 0 ? `сдали ${n}` : 'пока никто не сдал'),
+  /** Why the game waits: no question yet, or none with its key. */
+  sendWhyEmpty: 'Для игры добавьте в тест вопросы.',
+  sendWhyKey: 'Для игры отметьте верный ответ хотя бы в одном вопросе.',
   menuLabel: 'Ещё: тест',
 } as const;
 
@@ -143,7 +131,7 @@ export const KIND = {
 /** «Удалить» of a test: the words of «Настройки» and of the confirm on the test's page, one source. */
 export const REMOVE_TEST = {
   title: 'Удалить тест',
-  ask: (title: string) => `Удалить «${title}»? Вопросы, контрольные и их результаты пропадут.`,
+  ask: (title: string) => `Удалить «${title}»? Вопросы, ссылки и все результаты пропадут.`,
   yes: 'Удалить тест',
   done: (title: string) => `Тест «${title}» удалён.`,
 } as const;

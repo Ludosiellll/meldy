@@ -178,8 +178,8 @@ describe('the exam page: a normal day (Concept 1 §3.3, decision 46)', () => {
       'Пригласить группу',
       'Добавить предмет',
       'Вопросы и ключи · проверить 4',
-      'Контрольные',
-      'Студия',
+      'Отправить участникам',
+      'Изменить вопросы',
       'Время в день',
       'Настройки',
       // a phone has no pencil by the name: «Переименовать» is here (owner 19.11)
@@ -635,7 +635,7 @@ describe('a one-subject exam is its subject page (decision 44)', () => {
     expect(screen.getByRole('list', { name: 'Темы' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ещё: экзамен' }));
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem').map((node) => plain(node.textContent));
-    expect(items).toEqual(['Пригласить группу', 'Добавить предмет', 'Вопросы и ключи', 'Контрольные', 'Студия', 'Время в день', 'Настройки', 'Переименовать', 'Удалить']);
+    expect(items).toEqual(['Пригласить группу', 'Добавить предмет', 'Вопросы и ключи', 'Отправить участникам', 'Изменить вопросы', 'Время в день', 'Настройки', 'Переименовать', 'Удалить']);
   });
 });
 

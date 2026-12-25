@@ -17,6 +17,9 @@ export interface OpenSheet {
 
 export async function openSheet(options: OpenOptions): Promise<OpenSheet> {
   const core = await openCore(options);
+  const { make } = core.meta;
+  // From the moment it is made a new test is known by its own id.
+  if (make) core.meta.make = async () => { const testId = await make(); if (core.state.testId !== testId) core.publish([], { testId }); return testId; };
   const outbox = createOutbox(core);
   core.wake = () => { void outbox.run(); };
   const data = createActs(core, outbox);

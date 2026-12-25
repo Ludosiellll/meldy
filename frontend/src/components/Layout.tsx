@@ -106,12 +106,11 @@ export function sectionOf(pathname: string, links: readonly NavItem[] = DESK_LIN
 }
 
 /**
- * The exam container's pages (App.tsx): /exams/c/:id, and under it /s/:subjectId, /study, /mock, /keys, /settings and
- * «Контрольные» — the list /quizzes, «Новая контрольная» /quizzes/new, a quiz's stats /quizzes/:quizId and its settings
- * /quizzes/:quizId/edit. [1] is the container id, [2] the page under it (undefined on the exam's own page).
+ * The exam container's pages (App.tsx): /exams/c/:id, and under it /s/:subjectId, /study, /mock, /keys, /settings, the
+ * constructor (/studio, /send) and a link's results /quizzes/:quizId; the older /quizzes, /new and /:quizId/edit lead to /send. [1] is the container id, [2] the page under it (undefined on the exam's own page).
  */
 const CONTAINER_PAGE =
-  /^\/exams\/c\/([^/]+)(?:\/(s\/[^/]+|study|mock|keys|build|studio|settings|quizzes(?:\/[^/]+(?:\/edit)?)?))?\/?$/;
+  /^\/exams\/c\/([^/]+)(?:\/(s\/[^/]+|study|mock|keys|build|studio|send|settings|quizzes(?:\/[^/]+(?:\/edit)?)?))?\/?$/;
 /** An oral exam's pages, /exams/:id and /edit, /draw, /ticket, /report; [1] is the exam id. Never c, new or import. */
 const ORAL_EXAM_PAGE = /^\/exams\/(?!(?:c|new|import)(?:\/|$))([^/]+)(?:\/(?:edit|draw|ticket|report|write))?\/?$/;
 /** A container id as ?from=c:<id> may carry it: no slash, dot or other path character. */
@@ -137,7 +136,8 @@ export function hidesBottomNav(pathname: string): boolean {
   const container = CONTAINER_PAGE.exec(pathname);
   // The exam page pins its «Начать» bar at the bottom, like an oral exam's page, so no page of a container shows tabs.
   if (container) return true;
-  if (/^\/exams\/import\/?$/.test(pathname) || /^\/g\/[^/]+\/?$/.test(pathname)) return true;
+  // A new test is the constructor, as its own address is.
+  if (/^\/exams\/import\/?$/.test(pathname) || /^\/tests\/new\/?$/.test(pathname) || /^\/g\/[^/]+\/?$/.test(pathname)) return true;
   return /^\/exams\/(new|[^/]+(\/edit)?)\/?$/.test(pathname) || /^\/library\/[^/]+\/?$/.test(pathname);
 }
 

@@ -1,18 +1,21 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ listQuizzes: vi.fn() }));
+const api = vi.hoisted(() => ({ listQuizzes: vi.fn(), deleteContainer: vi.fn(), fetchUnfinished: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
 vi.mock('../../api/quizzes', () => ({ listQuizzes: api.listQuizzes }));
+vi.mock('../../api/containers', async (original) => ({ ...(await original<object>()), deleteContainer: api.deleteContainer, fetchUnfinished: api.fetchUnfinished }));
+vi.mock('../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: api.confirm, alert: api.alert }) }));
+vi.mock('../../lib/containers/bankCache', () => ({ forgetBank: vi.fn(async () => undefined) }));
 
-import TestsView, { TestDoors, ViewSwitch } from './TestsView';
+import TestsView, { CARD_LINKS, NewTestButton, ViewSwitch } from './TestsView';
 import { TESTS_VIEW } from './copyQuick';
-import { LIVE_ENTRY } from '../test/gameEntry';
+import { TESTS } from '../send/copySend';
 import { TEST_HOME } from '../test/copyTest';
 import type { OverviewContainer } from '../../types/container';
 import type { QuizListRow } from '../../types/quiz';
 
-/* «Тесты» on «Экзамены» (UX audit of 21.10, P2; mockups m1, m4). */
+/* «Тесты» on «Экзамены» (konstr/DESIGN.md §2, decision 12): a card of a test, its links, its «⋯». */
 
 function test(id: string, title: string, items: number, keyed = items): OverviewContainer {
   return {
@@ -31,104 +34,125 @@ function quiz(id: string, patch: Partial<QuizListRow> = {}): QuizListRow {
   };
 }
 
+const removed = vi.fn();
+const Where = () => { const { pathname, search } = useLocation(); return <output data-testid="where">{pathname + search}</output>; };
 function renderView(tests: OverviewContainer[]) {
   return render(
-    <MemoryRouter>
-      <TestsView tests={tests} />
+    <MemoryRouter initialEntries={['/exams']}>
+      <Routes>
+        <Route path="*" element={<><TestsView tests={tests} onRemoved={removed} /><Where /></>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
+const plain = (node: Element | null) => (node?.textContent ?? '').replace(/\u00a0/g, ' ');
+const cardOf = async (title: string) => (await screen.findByRole('link', { name: title })).closest('li')!;
+const openMenu = (card: HTMLElement) => fireEvent.click(within(card).getByRole('button', { name: /^Ещё: / }));
+const item = (key: string) => document.querySelector<HTMLButtonElement>(`[role=menu] [data-key="${key}"]`)!;
 
 beforeEach(() => {
-  api.listQuizzes.mockReset();
+  for (const one of Object.values(api)) one.mockReset();
+  removed.mockReset();
+  api.fetchUnfinished.mockResolvedValue(new Map());
 });
 afterEach(() => cleanup());
 
-describe('TestsView', () => {
-  it('a test’s card shows its контрольные with «Показать ссылку» and «Открыть результаты»', async () => {
+describe('a card of a test', () => {
+  it('has the two latest links, each with its state, its counts, its results and itself; the rest on the test’s page', async () => {
     api.listQuizzes.mockResolvedValue([quiz('q-1'), quiz('q-2', { state: 'closed', writing: 0, finished: 24 }), quiz('q-3')]);
-    renderView([test('c-1', 'Кислоты и основания', 12)]);
-    const card = (await screen.findByRole('link', { name: 'Кислоты и основания' })).closest('li')!;
-    expect(card).toHaveTextContent('12 вопросов');
-    const rows = await within(card).findAllByRole('listitem');
-    expect(rows).toHaveLength(2);
-    expect(within(rows[0]).getByRole('link', { name: TESTS_VIEW.link })).toHaveAttribute('href', '/exams/c/c-1/quizzes/q-1/link');
-    expect(within(rows[0]).getByRole('link', { name: TESTS_VIEW.results })).toHaveAttribute('href', '/exams/c/c-1/quizzes/q-1');
-    expect(rows[0]).toHaveTextContent('Пишут 3');
-    expect(rows[0]).toHaveTextContent('Сдали 17');
-    // A closed one has no link to hand out.
-    expect(within(rows[1]).queryByRole('link', { name: TESTS_VIEW.link })).toBeNull();
+    // Three have no key, one of them an essay.
+    api.fetchUnfinished.mockResolvedValue(new Map([['c-1', 2]]));
+    renderView([test('c-1', 'Кислоты и основания', 12, 9), test('c-5', 'Все готовы', 4)]);
+    const card = await cardOf('Кислоты и основания');
+    await within(card).findByRole('list');
+    const rows = [...card.querySelectorAll('[data-link]')];
+    expect(rows).toHaveLength(CARD_LINKS);
+    expect(plain(rows[0])).toContain('Открыта без срока · Пишут 3 · Сдали 17 · Средний результат 71 %');
+    expect(plain(rows[1])).toContain('Закрыта · Сдали 24');
+    expect([...rows[0].querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/exams/c/c-1/quizzes/q-1', '/exams/c/c-1/send?link=q-1']);
     expect(within(card).getByRole('link', { name: /^Ещё 1/ })).toHaveAttribute('href', '/exams/c/c-1');
-    expect(card).toHaveTextContent('3 контрольные');
+    expect(plain(card)).toContain('12 вопросов');
+    expect(plain(card)).toContain('Дописать: 2');
+    expect(api.fetchUnfinished).toHaveBeenCalledWith(['c-1']);
+    expect(within(card).getByRole('link', { name: 'Изменить: Кислоты и основания' })).toHaveAttribute('href', '/exams/c/c-1/studio');
+    expect(within(card).getByRole('link', { name: 'Ещё одна ссылка' })).toHaveAttribute('href', '/exams/c/c-1/send?new=1');
   });
 
-  it('a test not sent yet offers «Отправить по ссылке»', async () => {
-    api.listQuizzes.mockResolvedValue([]);
-    renderView([test('c-2', 'Входной тест', 8)]);
-    expect(await screen.findByText(TESTS_VIEW.notSent)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: TESTS_VIEW.send })).toHaveAttribute('href', '/exams/c/c-2/quizzes/new?all=1&design=1');
+  it('not sent yet: says so and offers «Отправить ученикам»; a link nobody opened has no results', async () => {
+    api.listQuizzes.mockImplementation(async (id: string) => (id === 'c-2' ? [] : [quiz('q-9', { writing: 0, finished: 0, avg_percent: null })]));
+    renderView([test('c-2', 'Входной тест', 8), test('c-1', 'Кислоты', 5)]);
+    const fresh = await cardOf('Входной тест');
+    expect(await within(fresh).findByText(/Ещё не отправлен/)).toBeInTheDocument();
+    expect(within(fresh).getByRole('link', { name: 'Отправить ученикам' })).toHaveAttribute('href', '/exams/c/c-2/send');
+    const quiet = (await cardOf('Кислоты')).querySelector('[data-link]')!;
+    expect([...quiet.querySelectorAll('a')].map(plain)).toEqual([TESTS.link]);
   });
 
-  it('every test offers «Провести игру» by the test page’s rule: the game’s setup for that test', async () => {
-    api.listQuizzes.mockImplementation(async (id: string) => (id === 'c-1' ? [quiz('q-1'), quiz('q-2'), quiz('q-3')] : []));
-    renderView([test('c-1', 'Кислоты и основания', 12), test('c-2', 'Входной тест', 8)]);
-    const sent = (await screen.findByRole('link', { name: 'Кислоты и основания' })).closest('li')!;
-    expect(await within(sent).findByRole('link', { name: LIVE_ENTRY.host })).toHaveAttribute('href', '/live/new?c=c-1');
-    // Beside «Ещё 1 контрольная», under the контрольные.
-    expect(within(sent).getByRole('link', { name: LIVE_ENTRY.host }).closest('.tv-foot')).toContainElement(within(sent).getByRole('link', { name: /^Ещё 1/ }));
-    // Not sent yet: beside «Отправить по ссылке».
-    const fresh = screen.getByRole('link', { name: 'Входной тест' }).closest('li')!;
-    const game = await within(fresh).findByRole('link', { name: LIVE_ENTRY.host });
-    expect(game).toHaveAttribute('href', '/live/new?c=c-2');
-    expect(game.parentElement).toContainElement(within(fresh).getByRole('link', { name: TESTS_VIEW.send }));
-    expect(LIVE_ENTRY.host).toBe('Провести игру');
-  });
-
-  it('«Провести игру» waits, with the test page’s reason, while no question has its key, or there is none', async () => {
-    api.listQuizzes.mockResolvedValue([]);
-    renderView([test('c-3', 'Без ключей', 6, 0), test('c-4', 'Пустой', 0)]);
-    const noKey = (await screen.findByRole('link', { name: 'Без ключей' })).closest('li')!;
-    const shut = await within(noKey).findByRole('button', { name: LIVE_ENTRY.host });
-    expect(shut).toBeDisabled();
-    expect(shut).toHaveAccessibleDescription(TEST_HOME.sendWhyKey);
-    const empty = screen.getByRole('link', { name: 'Пустой' }).closest('li')!;
-    expect(await within(empty).findByRole('button', { name: LIVE_ENTRY.host })).toHaveAccessibleDescription(TEST_HOME.sendWhyEmpty);
-    expect(screen.queryByRole('link', { name: LIVE_ENTRY.host })).toBeNull();
-  });
-
-  it('a read that failed offers «Повторить»', async () => {
+  it('a read that failed offers it again', async () => {
     api.listQuizzes.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([quiz('q-1')]);
     renderView([test('c-1', 'Кислоты и основания', 12)]);
-    fireEvent.click(await screen.findByRole('button', { name: TESTS_VIEW.retry }));
-    expect(await screen.findByRole('link', { name: TESTS_VIEW.link })).toBeInTheDocument();
-  });
-
-  it('no test yet: one line that leads to the quick one', () => {
-    renderView([]);
-    expect(screen.getByText(TESTS_VIEW.empty)).toBeInTheDocument();
-    expect(api.listQuizzes).not.toHaveBeenCalled();
-  });
-
-  it('«?» there opens the «Тесты» chapter (the view says which chapter it is)', () => {
-    renderView([]);
-    expect(document.querySelector('[data-guide-chapter="tests"]')).not.toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ещё раз' }));
+    expect(await screen.findByRole('link', { name: TESTS.link })).toBeInTheDocument();
   });
 });
 
-describe('TestDoors and ViewSwitch', () => {
-  it('two doors, each with its line: the quick one is the blue pill', () => {
-    render(
-      <MemoryRouter>
-        <TestDoors />
-      </MemoryRouter>,
-    );
-    const quick = screen.getByRole('link', { name: TESTS_VIEW.quick });
-    expect(quick).toHaveAttribute('href', '/tests/quick');
-    expect(quick).toHaveClass('sf-primary');
-    expect(quick).toHaveAccessibleDescription(TESTS_VIEW.quickNote);
-    const studio = screen.getByRole('link', { name: TESTS_VIEW.studio });
-    expect(studio).toHaveAttribute('href', '/tests/new');
-    expect(studio).toHaveAccessibleDescription(TESTS_VIEW.studioNote);
+describe('«⋯» of a card', () => {
+  it('leads to the game and to the test’s page; with no key the game says what it needs', async () => {
+    api.listQuizzes.mockResolvedValue([]);
+    renderView([test('c-1', 'Кислоты', 12), test('c-3', 'Без ключей', 6, 0), test('c-4', 'Пустой', 0)]);
+    openMenu(await cardOf('Без ключей'));
+    expect(item('game')).toBeDisabled();
+    expect(plain(item('game'))).toContain(TEST_HOME.sendWhyKey);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    openMenu(await cardOf('Пустой'));
+    expect(plain(item('game'))).toContain(TEST_HOME.sendWhyEmpty);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    openMenu(await cardOf('Кислоты'));
+    await act(async () => { fireEvent.click(item('game')); });
+    expect(screen.getByTestId('where')).toHaveTextContent('/live/new?c=c-1');
+    openMenu(await cardOf('Кислоты'));
+    await act(async () => { fireEvent.click(item('page')); });
+    expect(screen.getByTestId('where')).toHaveTextContent('/exams/c/c-1');
+  });
+
+  it('deletes only after a yes, and says it is done', async () => {
+    api.listQuizzes.mockResolvedValue([]);
+    api.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    api.deleteContainer.mockResolvedValue(undefined);
+    renderView([test('c-1', 'Кислоты', 12)]);
+    openMenu(await cardOf('Кислоты'));
+    await act(async () => { fireEvent.click(item('remove')); });
+    expect(api.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: TESTS.removeAsk('Кислоты'), message: TESTS.removeText }));
+    expect(api.deleteContainer).not.toHaveBeenCalled();
+    openMenu(await cardOf('Кислоты'));
+    await act(async () => { fireEvent.click(item('remove')); });
+    await vi.waitFor(() => expect(removed).toHaveBeenCalledWith('c-1'));
+    expect(screen.getByText('Тест удалён.')).toHaveAttribute('role', 'status');
+  });
+
+  it('a test people study as a group is not deleted: it says who is first', async () => {
+    api.listQuizzes.mockResolvedValue([]);
+    api.confirm.mockResolvedValue(true);
+    api.deleteContainer.mockRejectedValue(Object.assign(new Error('members'), { code: 'MC009' }));
+    renderView([test('c-1', 'Кислоты', 12)]);
+    openMenu(await cardOf('Кислоты'));
+    await act(async () => { fireEvent.click(item('remove')); });
+    await vi.waitFor(() => expect(api.alert).toHaveBeenCalledWith(expect.objectContaining({ message: TESTS_VIEW.membersFirst })));
+    expect(removed).not.toHaveBeenCalled();
+  });
+});
+
+describe('the list, its door and its switch', () => {
+  it('no test yet: one line, nothing is read; «?» opens the «Тесты» chapter', () => {
+    renderView([]);
+    expect(screen.getByText(TESTS_VIEW.empty)).toBeInTheDocument();
+    expect(api.listQuizzes).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-guide-chapter="tests"]')).not.toBeNull();
+  });
+
+  it('one door to a new test: an empty sheet', () => {
+    render(<MemoryRouter><NewTestButton /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Новый тест' })).toHaveAttribute('href', '/tests/new');
   });
 
   it('the switch says which list is shown and the counts', () => {

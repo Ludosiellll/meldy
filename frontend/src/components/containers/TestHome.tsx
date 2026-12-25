@@ -3,38 +3,32 @@ import { Link } from 'react-router-dom';
 import type { ContainerData } from '../../lib/containers/hooks';
 import { updateContainer } from '../../api/containers';
 import { listQuizzes } from '../../api/quizzes';
-import { quizStateWords } from '../../lib/quizzes/quizModel';
 import { usePhone } from '../../lib/usePhone';
 import type { QuizListRow } from '../../types/quiz';
-import PageHead from './PageHead';
+import PageHead, { type HeadAction } from './PageHead';
 import { renamer, useExamActions } from './actions';
-import { Chevron } from './ui';
-import { useWide } from './useWide';
-import { glue, TO_EXAMS } from './copy';
 import { nb } from './copyImport';
 import { TEST_HOME } from '../test/copyTest';
-import { LIVE_ENTRY, challengePath, duelPath, keyCounts, liveGameOpen, liveGamePath, liveGameWhy } from '../test/gameEntry';
-import { DUEL_ENTRY } from '../duel/copy';
+import { challengePath, duelPath, keyCounts, liveGameOpen, liveGamePath, liveGameWhy } from '../test/gameEntry';
 import ChallengeList from '../challenge/ChallengeList';
-import { CHALLENGE_ENTRY } from '../challenge/copyAuthor';
+import { studioPath, TESTS_PATH } from '../quick/paths';
+import { sendWords, TESTS } from '../send/copySend';
+import { LinkRows } from '../send/LinkRows';
+import { newLinkPath, sendPath } from '../send/paths';
 import TipCard from '../tips/TipCard';
 import { TIPS } from '../tips/tips';
 import { useFirstUseTip } from '../tips/useFirstUseTip';
 import './testHome.css';
 
 /**
- * The test's own page (release 47.3; owner 18.10: «перегружена» — a row of eight pills and the plan's lines that mean
- * nothing for a test): /exams/c/:id for the author of a test (containers.kind 'test'). The name, «Тест · N вопросов ·
- * K контрольных», the one blue pill «Открыть студию» and «Отправить по ссылке» (a new контрольная of all the questions,
- * as the studio sends it; shut, with the reason, while no question has its key), the «⋯» with «Настройки», «Вопросы и
- * ключи», «Пригласить группу» and «Удалить» (in place, as on the exam's page); then the test's контрольные as rows —
- * name, state, «сдали N» — each to its results, or one line when there are none. No plan card, no figure, no «В счёт
- * идёт…». A member of a test studies it on the exam's page (ContainerPage).
+ * The test's own page for its author, /exams/c/:id (konstr/DESIGN.md §2, decision 13): the name, «Тест · 6 вопросов ·
+ * 3 ссылки», the ways to the questions, to the sending and to the game; every link of the test; and under «Что ещё
+ * можно» what is needed less often, each with a line of what it is. A member of a test studies it on the exam's page
+ * (ContainerPage).
  */
 export default function TestHome({ containerId, data, reload }: { containerId: string; data: ContainerData; reload: () => void }) {
   const { summary } = data;
   const phone = usePhone();
-  const wide = useWide();
   const ids = useId();
   const { actions, dialogs } = useExamActions({ summary, planInput: data.planInput ?? null, reload, test: true });
 
@@ -51,136 +45,85 @@ export default function TestHome({ containerId, data, reload }: { containerId: s
     load();
   }, [load]);
 
+  const words = sendWords(false);
+  const { page } = words;
   const counts = keyCounts(summary.subjects);
-  const meta = TEST_HOME.meta(counts.total, rows ? rows.length : null);
   const whyId = `${ids}-why`;
+  const headingId = `${ids}-links`;
   const why = liveGameWhy(counts);
-  const studio = (
-    <Link className="sf-primary th-studio" to={`/exams/c/${containerId}/studio`}>
-      {TEST_HOME.studio}
-    </Link>
-  );
-  const send = why ? (
-    <button type="button" className="th-send" disabled aria-describedby={whyId}>
-      {TEST_HOME.send}
-    </button>
-  ) : (
-    <Link className="th-send" to={`/exams/c/${containerId}/quizzes/new?all=1&design=1`}>
-      {TEST_HOME.send}
-    </Link>
-  );
-  // «Провести игру» (live game «Битва с монстром», docs/live/CONTRACT.md): the setup at /live/new; shut for the same reason,
-  // and hidden while the game is shut (lib/live/open: open to every author since 47.12).
-  const playable = liveGameOpen() && !why;
+  const playing = liveGameOpen();
   const gameRef = useRef<HTMLAnchorElement | null>(null);
-  // The first time a test can be played (its контрольные read, the page settled), a card with the guide's clip of the
-  // game points at the button (tips.ts «game»), on that one visit only.
-  const gameTip = useFirstUseTip('game', { enabled: playable && rows !== null, visits: 1 });
+  // The first time a test can be played (its links read, the page settled), a card with the guide's clip of the game
+  // points at the button (tips.ts «game»), on that one visit only.
+  const gameTip = useFirstUseTip('game', { enabled: playing && !why && rows !== null, visits: 1 });
   const gamePath = liveGamePath(containerId);
-  // UX audit 06.11 (owner 07.11 «да, делай В»): two pills on the row — «Открыть студию» and «Отправить по ссылке»;
-  // «Провести игру» a quiet link beside them, «Соревнование» and «Дуэль» in «⋯» (0 uses so far).
-  const game = !liveGameOpen() ? null : why ? (
-    <button type="button" className="sf-link th-game" disabled aria-describedby={whyId}>
-      {LIVE_ENTRY.host}
-    </button>
-  ) : (
-    <>
-      <Link ref={gameRef} className="sf-link th-game" to={gamePath} onClick={gameTip.done}>
-        {LIVE_ENTRY.host}
-      </Link>
-      {/* Right after the button, so Tab goes from it to its tip; the card lies over the page. */}
-      {gameTip.show ? <TipCard tip={TIPS.game} anchor={gameRef} to={gamePath} onAction={gameTip.done} onDismiss={gameTip.dismiss} /> : null}
-    </>
-  );
-  // «Соревнование по ссылке» (docs/live/CHALLENGE.md) and «Дуэль» (docs/live/DUEL.md) in «⋯» before «Удалить»; left out
-  // while the game is shut or the test cannot be played (the same reason as the game).
-  const more = !liveGameOpen() || why
-    ? actions
-    : [
-        ...actions.filter((action) => action.key !== 'delete'),
-        { key: 'challenge', label: CHALLENGE_ENTRY.action, to: challengePath(containerId), separatorBefore: true },
-        { key: 'duel', label: DUEL_ENTRY.action, to: duelPath(containerId) },
-        ...actions.filter((action) => action.key === 'delete'),
-      ];
   const lead = (
     <>
-      {wide ? studio : null}
-      {send}
-      {game}
+      <Link className="sh-ink" to={studioPath(containerId)}>{page.edit}</Link>
+      <Link className="sh-line" to={rows?.length ? newLinkPath(containerId) : sendPath(containerId)}>{rows?.length ? words.another : words.title}</Link>
+      {!playing ? null : why ? <button type="button" className="sh-line" disabled aria-describedby={whyId}>{words.ways.game}</button> : (
+        <>
+          <Link ref={gameRef} className="sh-line" to={gamePath} onClick={gameTip.done}>{words.ways.game}</Link>
+          {/* Right after the button, so Tab goes from it to its tip; the card lies over the page. */}
+          {gameTip.show ? <TipCard tip={TIPS.game} anchor={gameRef} to={gamePath} onAction={gameTip.done} onDismiss={gameTip.dismiss} /> : null}
+        </>
+      )}
     </>
   );
 
-  const headingId = `${ids}-quizzes`;
-  let list;
-  if (failed) {
-    list = (
-      <p className="th-line" role="alert">
-        {TEST_HOME.quizzesFailed}{' '}
-        <button type="button" className="sf-link" onClick={load}>
-          {TEST_HOME.retry}
-        </button>
-      </p>
+  // The page's words over the actions of actions.tsx: what waits in «Вопросы и ключи» is said in its own name there.
+  const of = (key: string) => actions.find((action) => action.key === key);
+  const way = (key: string, title: HeadAction['label'], note: string, action: Pick<HeadAction, 'to' | 'onSelect' | 'haspopup'> | undefined) => {
+    if (!action) return null;
+    const said = <><b>{title}</b><small>{note}</small></>;
+    return (
+      <li key={key} data-way={key}>
+        {action.to ? <Link to={action.to}>{said}</Link> : <button type="button" aria-haspopup={action.haspopup} onClick={action.onSelect}>{said}</button>}
+      </li>
     );
-  } else if (rows === null) {
-    list = (
-      <p className="th-line th-wait" role="status">
-        {TEST_HOME.quizzesLoading}
-      </p>
-    );
-  } else if (rows.length === 0) {
-    list = <p className="th-empty">{nb(TEST_HOME.quizzesEmpty)}</p>;
-  } else {
-    list = (
-      <ul className="ct-rows th-rows" aria-labelledby={headingId}>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Link className="ct-row" to={`/exams/c/${containerId}/quizzes/${row.id}`} data-state={row.state}>
-              <span>
-                <span className="ct-row-t">{row.title}</span>
-                <span className="ct-row-m">
-                  <span className="th-state" data-state={row.state}>
-                    {nb(quizStateWords(row))}
-                  </span>
-                  {glue(` · ${TEST_HOME.finished(row.finished)}`)}
-                </span>
-              </span>
-              <Chevron />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  };
 
   return (
     // «?» here opens the guide on «Игра в классе» (the address /exams/c/:id is an exam's as well): the page's own news,
-    // its «Провести игру»; «Тесты» is a step back in the guide.
+    // its game; «Тесты» is a step back in the guide.
     <div className="sf-page ct-page th-page" data-view="test" data-guide-chapter="game">
       <PageHead
         title={summary.title}
-        meta={meta}
-        crumb={{ to: '/exams', label: TO_EXAMS }}
-        actions={more}
+        meta={TEST_HOME.meta(counts.total, rows ? rows.length : null)}
+        crumb={{ to: TESTS_PATH, label: TESTS.title }}
+        actions={[]}
         menuLabel={TEST_HOME.menuLabel}
         phone={phone}
         pills={0}
         lead={lead}
         onRename={renamer((title) => updateContainer(containerId, { title }), reload)}
       />
-      {why ? (
-        <p id={whyId} className="th-why">
-          {nb(why)}
-        </p>
-      ) : null}
-      <section className="th-quizzes" aria-labelledby={headingId}>
-        <h2 id={headingId} className="th-h2">
-          {TEST_HOME.quizzes}
-        </h2>
-        {list}
+      {why && playing ? <p id={whyId} className="th-why">{nb(why)}</p> : null}
+      <section className="th-card" aria-labelledby={headingId}>
+        <h2 id={headingId}>{page.links}</h2>
+        {failed ? (
+          <p role="alert">{words.failed} <button type="button" className="sh-link" onClick={load}>{words.again}</button></p>
+        ) : rows === null ? (
+          <p role="status">{words.loading}</p>
+        ) : rows.length === 0 ? (
+          <p>{page.noLinks}</p>
+        ) : (
+          <LinkRows testId={containerId} rows={rows} label={page.links} />
+        )}
       </section>
       {/* This test's challenges by a link, when it has any: their state and leader, each to its results. */}
-      {liveGameOpen() ? <ChallengeList container={containerId} className="th-challenges" /> : null}
-      {!wide ? <div className="ct-cta">{studio}</div> : null}
+      {playing ? <ChallengeList container={containerId} className="th-challenges" /> : null}
+      <section className="th-card" aria-labelledby={`${ids}-more`}>
+        <h2 id={`${ids}-more`}>{page.more}</h2>
+        <ul className="th-ways">
+          {way('keys', of('keys')?.label ?? page.keys, page.keysNote, of('keys'))}
+          {way('invite', page.group, page.groupNote, of('invite'))}
+          {playing && !why ? way('challenge', page.contest, page.contestNote, { to: challengePath(containerId) }) : null}
+          {playing && !why ? way('duel', page.duel, page.duelNote, { to: duelPath(containerId) }) : null}
+          {way('settings', page.settings, page.settingsNote, of('settings'))}
+          {way('delete', page.remove, page.removeNote, of('delete'))}
+        </ul>
+      </section>
       {dialogs}
     </div>
   );

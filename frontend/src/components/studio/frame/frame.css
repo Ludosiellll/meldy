@@ -50,7 +50,7 @@
 .kf-keys dd { flex: none; margin: 0; }
 .kf-keys kbd { color: var(--sf-muted); font: inherit; }
 
-.kf-dlg .kf-sum { margin: 0 0 16px; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+:is(.kf-dlg, .sn-check) .kf-sum { margin: 0 0 16px; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
 .kf-check { margin-bottom: 16px; font-size: 15px; }
 .kf-check[data-tone='unseen'] { padding: 14px 12px 6px 16px; border-radius: 16px; background: var(--m-yellow-soft); }
 .kf-check h3 { margin: 0; font-size: 15px; font-weight: 500; }
@@ -63,7 +63,7 @@
 .kf-check b:empty { display: none; }
 .kf-check .sh-words { color: var(--sf-accent-fg); }
 .kf-check > .sh-words { margin-left: -12px; }
-.kf-dlg .kf-good { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--sf-ok); font-weight: 500; }
+:is(.kf-dlg, .sn-check) .kf-good { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--sf-ok); font-weight: 500; }
 .kf-good svg { width: 20px; height: 20px; }
 .kf-answers { border-top: 1px solid var(--sf-line); font-size: 15px; }
 :is(.kf-answers, .kf-how) summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--sf-muted); font-size: 15px; font-weight: 500; list-style: none; cursor: pointer; }

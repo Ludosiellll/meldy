@@ -1,36 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { backLinkFor, NAV_ITEMS, sectionOf } from '../Layout';
+import { backLinkFor, hidesBottomNav, NAV_ITEMS, sectionOf } from '../Layout';
 import { safeReturnTo, withReturn } from '../../lib/returnTo';
 import { signedInPageOf } from '../../lib/prefetch';
 import { chapterIndexFor, GUIDE_CHAPTERS } from '../guide/chapters';
-import { QUICK_PATH, TESTS_PATH, quickLinkPath } from './paths';
+import { sendPath } from '../send/paths';
+import { NEW_TEST_PATH, PASTE_PATH } from './paths';
 
-/* The ways to «Быстрая контрольная» (UX audit of 21.10): the menu, the phone's back link, sign-up's way back, the guide. */
+/* The ways to a new test and to the sending: the menu, sign-up's way back, the page's own load, the guide. */
 
-describe('the quick test in the app’s frame', () => {
+describe('the constructor in the app’s frame', () => {
   it('lives in «Экзамены»: the tab stays lit, no sixth tab', () => {
     expect(NAV_ITEMS).toHaveLength(5);
-    expect(sectionOf(QUICK_PATH)?.label).toBe('Экзамены');
-    expect(sectionOf(quickLinkPath('c-1', 'q-1'))?.label).toBe('Экзамены');
-    expect(sectionOf('/tests/new')?.label).toBe('Экзамены');
+    expect(sectionOf(NEW_TEST_PATH)?.label).toBe('Экзамены');
+    expect(sectionOf(sendPath('c-1'))?.label).toBe('Экзамены');
   });
 
-  it('a phone’s top line leads back to the tests', () => {
-    expect(backLinkFor(QUICK_PATH)).toEqual({ to: TESTS_PATH, label: 'Тесты' });
-    expect(backLinkFor(quickLinkPath('c-1', 'q-1'))).toEqual({ to: TESTS_PATH, label: 'Тесты' });
+  it('has its own way back: a new test and the sending hide the phone’s tabs as the sheet does', () => {
+    expect([NEW_TEST_PATH, sendPath('c-1'), '/exams/c/c-1/studio'].map(hidesBottomNav)).toEqual([true, true, true]);
   });
 
-  it('sign-up comes back to it: /register?next=/tests/quick', () => {
-    expect(safeReturnTo(QUICK_PATH)).toBe('/tests/quick');
-    expect(withReturn('/register', QUICK_PATH)).toBe('/register?next=%2Ftests%2Fquick');
+  it('sign-up comes back to it, by the old address of the quick test too', () => {
+    expect(safeReturnTo(PASTE_PATH)).toBe('/tests/new?paste=1');
+    expect(withReturn('/register', '/tests/quick')).toBe('/register?next=%2Ftests%2Fquick');
   });
 
   it('its page loads with the shell when it is the first screen', () => {
-    expect(signedInPageOf(QUICK_PATH)).toBe('QuickTestPage');
+    expect([NEW_TEST_PATH, '/tests/quick', sendPath('c-1')].map(signedInPageOf)).toEqual(['StudioPage', 'StudioPage', 'StudioPage']);
   });
 
   it('«?» there opens the «Тесты» chapter', () => {
-    expect(GUIDE_CHAPTERS[chapterIndexFor(QUICK_PATH)].id).toBe('tests');
-    expect(GUIDE_CHAPTERS[chapterIndexFor(quickLinkPath('c-1', 'q-1'))].id).toBe('tests');
+    expect([NEW_TEST_PATH, sendPath('c-1')].map((path) => GUIDE_CHAPTERS[chapterIndexFor(path)].id)).toEqual(['tests', 'tests']);
   });
 });

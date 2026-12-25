@@ -1,8 +1,9 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { mayLeave } from '../../../lib/leaveCheck';
 import { TEMPLATES } from '../../../lib/studio/templates';
 import type { Place, SheetData, SheetPictures, SheetTab, SheetTools } from '../../../types/sheet';
+import { sendPath } from '../../send/paths';
 import ExportSheet from '../../port/ExportSheet';
 import GenerateSheet from '../../port/GenerateSheet';
 import Contents from '../contents/Contents';
@@ -30,6 +31,8 @@ import { TopBar } from './TopBar';
 import { useKeys } from './useKeys';
 import './frame.css';
 
+const SendPage = lazy(() => import('../../send/SendPage'));
+
 type Over = { kind: 'paste'; text: string } | { kind: 'check' | 'keys' | 'lecture' | 'file' | 'view' } | { kind: 'held'; then: () => void };
 type OpenMenu = { kind: 'more' | 'examples' | 'add'; anchor: HTMLElement };
 
@@ -40,15 +43,16 @@ interface FrameProps {
   userId: string | null;
   /** Goes to an address of the app. */
   go: (to: string) => void;
+  /** «Вставить готовые вопросы» is open from the start, with this text in it. */
+  startPaste?: string | null;
 }
 /** The constructor around the sheet: the bar, the tabs, «Ещё» with its dialogs, saving, leaving. */
-function FrameOf({ data, place, pictures, userId, go }: FrameProps) {
+function FrameOf({ data, place, pictures, userId, go, startPaste = null }: FrameProps) {
   const size = useSheetSize();
   const exam = useSheet(data, (now) => now.exam);
   const tab = useSheet(place, (now) => now.tab);
   const words = sheetWords(exam);
-  const { testId } = data.get();
-  const [over, setOver] = useState<Over | null>(null);
+  const [over, setOver] = useState<Over | null>(startPaste === null ? null : { kind: 'paste', text: startPaste });
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [held, setHeld] = useState<HeldText | null>(null);
   const [saved, setSaved] = useState(0);
@@ -74,8 +78,8 @@ function FrameOf({ data, place, pictures, userId, go }: FrameProps) {
   useEffect(() => {
     if (shown.current === tab) return;
     shown.current = tab;
-    // What was pressed may have gone with its tab; «Править текстом» puts the focus on its own heading.
-    if (document.activeElement === document.body && tab !== 'text') document.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
+    // What was pressed may have gone with its tab; «Править текстом» and «Отправить» put the focus on their own heading.
+    if (document.activeElement === document.body && tab !== 'text' && tab !== 'send') document.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
   }, [tab]);
 
   // — saving and sending —
@@ -96,7 +100,7 @@ function FrameOf({ data, place, pictures, userId, go }: FrameProps) {
   const send = () => {
     void saveAll().then((done) => {
       if (!done) return;
-      if (data.seen().items.length) { go(`/exams/c/${testId}/quizzes/new?all=1&design=1`); return; }
+      if (data.seen().items.length) { go(sendPath(data.get().testId)); return; }
       const first = [...data.get().questions.values()].find((question) => question.lack !== null);
       if (!first) { data.tell(words.check.empty); place.tab('write'); return; }
       data.tell(lackAct(first.lack!, data.get().numbers.get(first.id)!, first.kind, exam));
@@ -133,18 +137,19 @@ function FrameOf({ data, place, pictures, userId, go }: FrameProps) {
       case 'view': view(); return;
       case 'sheet': toTab('write'); return;
       case 'text': place.tab('text'); return;
-      case 'home': void mayLeave().then((ok) => { if (ok) go(`/exams/c/${testId}`); }); return;
+      case 'home': void mayLeave().then(async (ok) => { if (ok) go(`/exams/c/${await data.ownId()}`); }); return;
       case 'keys': setOver({ kind: 'keys' }); return;
       case 'example': { const { anchor } = menu!; free(() => setMenu({ kind: 'examples', anchor })); return; }
       case 'paste': free(() => setOver({ kind: 'paste', text: '' })); return;
       default: free(() => setOver({ kind: what }));
     }
   };
-  const fromCheck = (check: CheckRow) => closeThen(() => {
+  const toCheck = (check: CheckRow) => {
     if (check.act === 'name') { name.current?.focus(); name.current?.select(); }
     else if (check.act === 'answer') place.ask(check.id!);
     else if (check.id) place.goTo(check.id, data.get().questions.get(check.id)?.lack === 'stem' ? 'stem' : undefined);
-  });
+  };
+  const fromCheck = (check: CheckRow) => closeThen(() => toCheck(check));
 
   useKeys({ save, undo: data.undo, redo: data.redo, busy: over !== null || leaving !== null, typing: tab === 'text' });
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -158,6 +163,8 @@ function FrameOf({ data, place, pictures, userId, go }: FrameProps) {
           <Contents data={data} place={place} size={size} />
           <Page data={data} place={place} tools={tools} pictures={pictures} size={size} />
         </div>
+      ) : tab === 'send' ? (
+        <div className="kf-row"><Suspense fallback={null}><SendPage data={data} onGo={toCheck} onWrite={() => place.tab('write')} /></Suspense></div>
       ) : (
         <div className="kf-row">{tab === 'look' ? <Look data={data} place={place} pictures={pictures} size={size} /> : <TextPage data={data} onHeld={setHeld} onDone={() => place.tab('write')} />}</div>
       )}

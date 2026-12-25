@@ -49,7 +49,7 @@ vi.mock('../../components/live/host/source', async (importOriginal) => {
 });
 
 import { fetchTelegramGroups } from '../../api/telegramGroups';
-import LiveSetupPage from './LiveSetupPage';
+import LiveSetupPage, { timeOf } from './LiveSetupPage';
 
 async function open(path: string) {
   const view = render(
@@ -278,6 +278,13 @@ describe('«Провести игру»', () => {
     await open('/live/new?c=c1');
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Мини-игра с движением' })).getByRole('radio', { name: 'Все вопросы' }));
     expect(screen.queryByRole('radiogroup', { name: 'Без спешки' })).toBeNull();
+  });
+});
+
+describe('`time=` of the address (from «Отправить»)', () => {
+  it('is taken when that game has it, else the game starts from its own', () => {
+    const of = (query: string) => timeOf(new URLSearchParams(query));
+    expect([of('c=1'), of('time=30'), of('time=10'), of('time=7'), of('mini=all&time=10'), of('mini=all&time=30')]).toEqual([20, 30, 10, 20, 15, 30]);
   });
 });
 

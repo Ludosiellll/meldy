@@ -236,6 +236,10 @@ export interface SheetData {
   // — the history and the server —
   undo: () => void;
   redo: () => void;
+  /** The id of the test, for what is kept under it; a test that is not on the server yet is made first. */
+  ownId: () => Promise<Uuid>;
+  /** How many whole questions the server has, by subject in the order of the test. */
+  subjects: () => SheetSubject[];
   /** Sends everything now. Never says a yes for the author. */
   save: () => Promise<SaveOutcome>;
   /** After `stale`: the page as the other tab left it. */
@@ -254,6 +258,12 @@ export interface SheetData {
   tell: (words: string, more?: { back?: boolean; stay?: boolean }) => void;
   hush: () => void;
   say: (words: string) => void;
+}
+
+export interface SheetSubject {
+  id: Uuid;
+  title: string;
+  ready: number;
 }
 
 /** What useSheetData(containerId) gives the frame. `gone`: no such test, or it is not this person's to change. */
@@ -318,7 +328,8 @@ export type ContentsRow =
 
 // ─────────────────────────────────────────────── where the person is
 
-export type SheetTab = 'write' | 'look' | 'text';
+/** `send`: «Отправить», which has an address of its own (/exams/c/:id/send). */
+export type SheetTab = 'write' | 'look' | 'text' | 'send';
 export interface Caret {
   id: string;
   /** 'frame': the question as a whole, no caret. */

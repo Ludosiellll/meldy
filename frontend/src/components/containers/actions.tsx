@@ -9,8 +9,9 @@ import { useConfirm } from '../../contexts/ConfirmContext';
 import type { HeadAction } from './PageHead';
 import * as copy from './copy';
 import { SETTINGS } from './copyImport';
-import { QUIZ } from '../quiz/copyQuiz';
-import { STUDIO } from '../studio/copyStudio';
+import { studioPath } from '../quick/paths';
+import { sendWords } from '../send/copySend';
+import { sendPath } from '../send/paths';
 import { REMOVE_TEST } from '../test/copyTest';
 import InviteExam from './group/InviteExam';
 import MinutesDialog from './MinutesDialog';
@@ -82,7 +83,7 @@ function act(key: string, label: string, to: string, handler: (() => void) | und
  * The exam's «⋯» (decision 44, the critique's I9; release 47.3, owner 18.10: «Удалить» and the others only led to
  * «Настройки» — «нужно чтобы они сразу давали возможность сделать то, чего ты хочешь»). The author's «Пригласить группу»
  * (the invite dialog), «Добавить предмет» (owner 19.11: «это важнее чем "вопросы и ключи 1 ждут"» — it was in «Ещё»),
- * «Вопросы и ключи» (with what waits), «Контрольные» — the computer's four pills (EXAM_PILLS) — then in «Ещё» «Студия»,
+ * «Вопросы и ключи» (with what waits), «Отправить участникам» — the computer's four pills (EXAM_PILLS) — then in «Ещё» «Изменить вопросы»,
  * «Время в день» (a dialog), «Настройки» and «Удалить» (its confirm, here); a member's «Время в день», «Настройки» and
  * «Выйти из экзамена» (its confirm, here). On a phone all of them are the round «⋯».
  */
@@ -101,10 +102,8 @@ export function examActions(summary: ContainerSummary, handlers: ExamHandlers = 
     act('invite', copy.MENU_INVITE, links.invite, handlers.invite),
     { key: 'add', label: copy.MENU_ADD_SUBJECT, to: `/exams/import?from=c:${summary.id}` },
     { key: 'keys', label: waiting > 0 ? copy.menuKeysWaiting(waiting) : copy.MENU_KEYS, to: links.keys },
-    { key: 'quizzes', label: QUIZ.names, to: `/exams/c/${summary.id}/quizzes` },
-    // «Студия» (spec 2026-10-18 §47.6, release 47.2) in place of «Конструктор»: the test built like a site; its «Список»
-    // is the constructor's cards (the old /build address still opens them).
-    { key: 'studio', label: STUDIO.label, to: `/exams/c/${summary.id}/studio` },
+    { key: 'send', label: sendWords(true).title, to: sendPath(summary.id) },
+    { key: 'studio', label: sendWords(true).page.edit, to: studioPath(summary.id) },
     act('minutes', copy.MENU_MINUTES, links.minutes, handlers.minutes),
     { key: 'settings', label: copy.MENU_SETTINGS, to: links.settings },
     act('delete', copy.MENU_DELETE, links.remove, handlers.remove, { danger: true }),
