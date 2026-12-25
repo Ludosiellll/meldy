@@ -1,19 +1,24 @@
 /**
  * Every part of the live game's art on one page, for W2 and W3 to look at and copy from (dev only: /dev/live-art).
- * Sizes 40 / 64 / 168 px: the projector's crowd, the phone's own character, the builder's preview.
+ * Sizes 24 to 168 px: the projector's crowd, the phone's own character, the builder's preview.
  */
 import { useState, type ReactNode } from 'react';
 import type { BossPhase, Expression, Look } from '../../../lib/live/types';
-import { BODIES, COLOURS, EYES, HATS } from '../../../lib/live/rules';
+import { BODIES, COLOURS, HATS } from '../../../lib/live/rules';
+import { BODY_OPTIONS, COLOUR_OPTIONS, HAT_OPTIONS } from '../../../lib/live/three/look';
 import { Boss, type BossMove } from './Boss';
 import { Character, type CharacterMove } from './Character';
 import { Burst, DamageLabel, Debris, Shard, Star } from './Fx';
-import { BODY_PARTS, COLOUR_PARTS, EYE_PARTS, HAT_PARTS } from './parts';
+
+const nameIn = (options: readonly { id: string; name: string; lock?: string | null }[], id: string) => {
+  const o = options.find((x) => x.id === id);
+  return `${o?.name}${o?.lock ? ' · закрыто' : ''}`;
+};
 
 const ME: Look = { body: 'cloud', colour: 'orange', eyes: 'round', hat: 'phones' };
 const FACES: Expression[] = ['idle', 'happy', 'hurt', 'frozen'];
 const MOVES: CharacterMove[] = ['idle', 'bounce', 'hit', 'cheer', 'none'];
-const BOSS_MOVES: BossMove[] = ['idle', 'hit', 'roar', 'fall', 'none'];
+const BOSS_MOVES: BossMove[] = ['idle', 'hit', 'roar', 'fall', 'down', 'none'];
 
 const row = { display: 'flex', flexWrap: 'wrap' as const, gap: 22, alignItems: 'flex-end', padding: '12px 0 28px' };
 const label = { font: '500 13px/1.3 system-ui, sans-serif', color: '#4B515B', marginTop: 6, textAlign: 'center' as const };
@@ -49,7 +54,7 @@ export default function LiveArtPreview() {
       <h2>Тела · 168 px</h2>
       <div style={row}>
         {BODIES.map((b, i) => (
-          <Cell key={b} text={BODY_PARTS[b].name}>
+          <Cell key={b} text={nameIn(BODY_OPTIONS, b)}>
             <Character look={{ ...ME, body: b, colour: COLOURS[i] }} size={168} move={move} phaseMs={i * 170} />
           </Cell>
         ))}
@@ -58,19 +63,14 @@ export default function LiveArtPreview() {
       <h2>Цвета · 64 px</h2>
       <div style={row}>
         {COLOURS.map((c) => (
-          <Cell key={c} text={`${COLOUR_PARTS[c].name}${COLOUR_PARTS[c].lock ? ' · закрыт' : ''}`}>
+          <Cell key={c} text={nameIn(COLOUR_OPTIONS, c)}>
             <Character look={{ ...ME, colour: c }} size={64} move={move} />
           </Cell>
         ))}
       </div>
 
-      <h2>Глаза и выражения · 96 px</h2>
+      <h2>Выражения · 96 px</h2>
       <div style={row}>
-        {EYES.map((e) => (
-          <Cell key={e} text={EYE_PARTS[e].name}>
-            <Character look={{ ...ME, eyes: e }} size={96} move={move} />
-          </Cell>
-        ))}
         {FACES.map((f) => (
           <Cell key={f} text={f}>
             <Character look={ME} size={96} face={f} frozen={f === 'frozen'} move={move} />
@@ -81,16 +81,23 @@ export default function LiveArtPreview() {
       <h2>Шапки · 64 px</h2>
       <div style={row}>
         {HATS.map((h, i) => (
-          <Cell key={h} text={`${HAT_PARTS[h].name}${HAT_PARTS[h].lock ? ' · закрыта' : ''}`}>
+          <Cell key={h} text={nameIn(HAT_OPTIONS, h)}>
             <Character look={{ ...ME, hat: h, body: BODIES[i % BODIES.length] }} size={64} move={move} />
           </Cell>
         ))}
       </div>
 
-      <h2>Класс на проекторе · 40 px</h2>
+      <h2>Мелко · 24, 30, 34, 40, 44 px</h2>
+      <div style={{ ...row, gap: 14 }}>
+        {[24, 30, 34, 40, 44].flatMap((size) =>
+          BODIES.map((b, i) => <Character key={`${size}${b}`} look={{ body: b, colour: COLOURS[i], eyes: 'round', hat: HATS[i * 2] }} size={size} frozen={i === 4} move={move} />),
+        )}
+      </div>
+
+      <h2>Класс на проекторе · 60 px</h2>
       <div style={{ ...row, gap: 14 }}>
         {Array.from({ length: 24 }, (_, i) => (
-          <Character key={i} look={{ body: BODIES[i % 5], colour: COLOURS[(i * 3) % 8], eyes: EYES[(i * 2) % 5], hat: HATS[(i * 7) % 7] }} size={40} move={move} phaseMs={(i * 137) % 800} name={String(i + 1)} />
+          <Character key={i} look={{ body: BODIES[i % 5], colour: COLOURS[(i * 3) % 8], eyes: 'round', hat: HATS[(i * 7) % 7] }} size={60} move={move} phaseMs={(i * 137) % 800} name={String(i + 1)} />
         ))}
       </div>
 
@@ -114,8 +121,11 @@ export default function LiveArtPreview() {
         ))}
       </div>
       <div style={row}>
-        <Boss size={300} phase={phase} hurt={hurt} move={bossMove} flashKey={flash} />
+        {(['clock', 'skeleton'] as const).map((kind) => (
+          <Boss key={kind} kind={kind} size={300} phase={phase} hurt={hurt} move={bossMove} flashKey={flash} />
+        ))}
         <Boss size={58} phase={phase} hurt={hurt} move={bossMove} />
+        <Boss kind="skeleton" size={58} phase={phase} hurt={hurt} move={bossMove} />
       </div>
 
       <h2>Удары</h2>

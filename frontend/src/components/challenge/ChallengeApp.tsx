@@ -12,6 +12,7 @@ import { Builder } from '../live/player/Builder';
 import { ReviewScreen } from '../live/player/ReviewScreen';
 import { Answer, Countdown, HpBar, type AnsLook } from '../live/player/Battle';
 import { NumberPad } from '../live/player/NumberPad';
+import { useBossPictures, useHeroPictures } from '../live/art/pictures';
 import { LiveBoss, LiveChar, reducedMotion } from '../live/player/art';
 import { KINDS, multText, nb } from '../live/player/copy';
 import { OPTION_STYLES, questionSize } from '../live/player/options';
@@ -228,6 +229,8 @@ function QuestionScreen({ ctl, s, st }: { ctl: ChallengeController; s: Challenge
   const [draft, setDraft] = useState('');
   const bar = useRef<HTMLElement>(null);
   const sec = useRef<HTMLSpanElement>(null);
+  useBossPictures();
+  useHeroPictures(st.run.look);
   const closed = !!result;
   const isOpen = !closed && openNow && !timeUp;
   const answered = st.answer;
@@ -351,9 +354,8 @@ function QuestionScreen({ ctl, s, st }: { ctl: ChallengeController; s: Challenge
           size={58}
           phase={boss.phase}
           hurt={!!result && impact && result.dmg > 0 && !downBefore}
-          move={downBefore ? 'none' : result && impact && result.dmg > 0 ? (boss.defeated ? 'fall' : 'hit') : 'idle'}
+          move={downBefore ? 'down' : result && impact && result.dmg > 0 ? (boss.defeated ? 'fall' : 'hit') : 'idle'}
           flashKey={flash}
-          className={downBefore ? 'lc-boss-down' : undefined}
         />
         <div className="lp-hp">
           <div className="lp-hp-row">
@@ -580,7 +582,7 @@ function Final({ ctl, st, top }: { ctl: ChallengeController; st: RunState; top: 
         <h1 className="lp-h1">{won ? CH.final.won : CH.final.lost}</h1>
         <div className="lc-stage lc-stage--final" aria-hidden="true">
           <LiveChar look={run.look} size={120} face={won ? 'happy' : 'idle'} move={won ? 'bounce' : 'idle'} />
-          <LiveBoss size={won ? 92 : 112} phase={run.boss.phase} move={won ? 'none' : 'idle'} className={won ? 'lc-boss-down' : undefined} />
+          <LiveBoss size={won ? 92 : 112} phase={run.boss.phase} move={won ? 'down' : 'idle'} />
         </div>
         <div className="lp-card lp-result lc-result">
           <div className="lp-result__place">

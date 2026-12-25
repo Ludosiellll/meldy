@@ -15,8 +15,7 @@ import { LiveError } from '../../lib/live/types';
 import { liveFakeWanted } from '../../lib/live/api';
 import { loginFor } from '../../lib/returnTo';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { Boss } from '../../components/live/art/Boss';
-import { Character } from '../../components/live/art/Character';
+import { LinkGameScene } from '../../components/games/GameScene';
 import { SETUP, nb } from '../../components/live/host/copy';
 import { MAX_GAME_QUESTIONS, MIN_GAME_QUESTIONS, amountChoices, fakeSource, loadSource, type SourcePreview, type SourceQuestion } from '../../components/live/host/source';
 import { CSETUP } from '../../components/challenge/copyAuthor';
@@ -29,23 +28,6 @@ import { Row, Seg } from './setupParts';
 function localValue(at: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}T${p(at.getHours())}:${p(at.getMinutes())}`;
-}
-
-function ChallengePicture() {
-  return (
-    <div className="lvs-mode-pic lcs-pic" aria-hidden="true">
-      <div className="lvs-mode-art">
-        <Boss size={112} phase={0} />
-        <Character look={{ body: 'bean', colour: 'teal', eyes: 'glasses', hat: 'none' }} size={46} style={{ left: 12, top: 74 }} />
-      </div>
-      <span className="lcs-clock">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" />
-        </svg>
-      </span>
-    </div>
-  );
 }
 
 export default function ChallengeSetupPage() {
@@ -151,7 +133,7 @@ export default function ChallengeSetupPage() {
         ) : (
           <>
             <section className="lvs-game lcs-game" aria-label={CSETUP.top}>
-              <ChallengePicture />
+              <LinkGameScene game="challenge" />
               <div className="lvs-game-text">
                 <h2>{CSETUP.top}</h2>
                 <p>{CSETUP.lead(Math.min(chosen, cap))}</p>

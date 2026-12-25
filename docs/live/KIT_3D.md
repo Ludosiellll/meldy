@@ -358,6 +358,24 @@ are. Paint the player's colour with `paintThumb(canvas, img, colour)` or in CSS:
 
 Re-render after a model or accessory change: `node scripts/game-kit.mjs thumbs` (writes the folder and `thumbs.gen.ts`).
 
+### 6.1 The heroes and the bosses on the screens without 3D
+
+The battle's phone, the challenge by a link, the duel and the flat projector draw no 3D scene: their `Character` and
+`Boss` (components/live/art) show the kit's own renders, one file a pose (`lib/live/three/poses.ts`).
+
+- `heroPoseUrl(body, hat, pose)`: `idle`, `happy`, `hurt`, `leap` (in the air, for the hop and the cheer), 5 bodies × the
+  wardrobe's 10 hats, 448 × 224: white clothes and their mask, as the thumbnails above. 6–11 KB each.
+- `iceUrl()`: the block of ice, laid over any hero (3 KB).
+- `bossPoseUrl(kind, pose)`: `calm`, `angry`, `furious` (the battle's phases), `hurt`, `roar`, `tip`, `down`, 264 × 264.
+  5–12 KB each.
+
+215 files, 1.5 MB, in one folder of `game/thumbs/` named by a hash. A screen asks only for what it shows; in a battle the
+own hero's expressions and the boss's poses are asked for a moment after it opens, about 100 KB. Up to 44 px a hero is
+its head and shoulders, cut by CSS. All movement is CSS transform and opacity (`live-art.css`).
+
+Re-render after a model, hat or clip change: `node scripts/game-kit.mjs poses` (the folder and `poses.gen.ts`).
+`node scripts/game-kit.mjs setups` renders the pictures on the setup pages of the challenge and the duel.
+
 ## 7. Files and caching
 
 | file | what | raw | gz |

@@ -103,7 +103,7 @@ describe('player screens on the fake server', () => {
 
   it('builder: four parts; locked hats and colours shown locked and saying how they open', async () => {
     await mount();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Тело', 'Цвет', 'Глаза', 'Шапка']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Тело', 'Цвет', 'Шапка']);
     fireEvent.click(screen.getByRole('tab', { name: 'Шапка' }));
     const crown = screen.getByRole('button', { name: 'Корона, закрыто: место в тройке' });
     expect(crown).toHaveAttribute('data-locked', 'true');

@@ -66,7 +66,7 @@ function Stage({ store, rows, fx, defs }: { store: StageStore; rows: RosterRow[]
     <div>
       <HpBar store={store} width={1600} enter={false} />
       <UnderBar store={store} width={1600} />
-      <BossView store={store} width={1600} enter={false} />
+      <BossView store={store} width={1600} enter={false} kind="clock" />
       <Crowd view="battle" rows={rows} places={places} store={store} onPick={null} first={null} />
       <div ref={fx} />
       <FxDefs defsRef={defs} />

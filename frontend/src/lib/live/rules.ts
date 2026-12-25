@@ -33,8 +33,8 @@ export const LOCKED: ReadonlySet<string> = new Set<UnlockId>(['graphite', 'snow'
  * The hats the 3D kit draws beyond the wardrobe (docs/live/KIT_3D.md §3: колпак, пропеллер, цилиндр), free once the
  * database takes them: migration 20261023090000_live_stand_phone.sql adds them to `live_look_check`. Until that
  * migration is applied the server refuses them (ML007 unknown_part), so KIT_HATS_ON stays false and no screen offers
- * them; `checkLook` above mirrors the SQL that is live. Turning it on also needs the battle's art to draw them
- * (components/live/art/parts.ts), because a look carries over between games.
+ * them; `checkLook` above mirrors the SQL that is live. Turning it on also needs their pictures for the battle, the
+ * challenge and the duel (three/poses.ts HERO_HATS, `game-kit.mjs poses`), because a look carries over between games.
  */
 export const KIT_HATS: readonly string[] = ['party', 'propeller', 'tophat'];
 export const KIT_HATS_ON = false;

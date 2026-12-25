@@ -150,16 +150,9 @@
   overflow: hidden;
   aspect-ratio: 16 / 9;
   border-radius: 30px;
-  background: #fbe3dc;
+  background: #262250;
 }
-.gm-mode-pic[data-pic='frame'] { background: #262250; }
-.gm-mode-pic[data-pic='frame'] img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.gm-mode-pic[data-pic='chase'] { background: #dfe6fb; }
-.gm-chase-boss { position: absolute; left: 50%; top: 50%; width: 46%; height: auto; transform: translate(-50%, -54%); }
-.gm-mode-pic .lv-char { position: absolute; }
-/* The battle as the setup draws it (LiveSetupPage ModePicture): 224 × 124, centred in the card's frame. */
-.gm-battle { position: absolute; left: 50%; top: 50%; width: 224px; height: 124px; transform: translate(-50%, -50%) scale(1.1); }
-.gm-battle .lv-boss { position: absolute; left: 56px; top: 10px; }
+.gm-mode-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gm-mode-h {
   margin: 22px 16px 0;
   font-size: 22px;
@@ -278,7 +271,6 @@
   .gm-mode > :not(.gm-mode-pic) { flex: 1 1 260px; }
   .gm-mode-h { margin: 0 8px 0 16px; }
   .gm-mode-p { margin: 6px 8px 4px 16px; }
-  .gm-battle { transform: translate(-50%, -50%) scale(.72); }
 }
 @media (max-width: 639px) {
   .gm-head { padding-top: 24px; align-items: flex-start; }
@@ -299,9 +291,6 @@
   .gm-mode-pic { grid-row: 1 / span 2; width: 112px; aspect-ratio: 1; border-radius: 20px; }
   .gm-mode-h { margin: 4px 0 0; font-size: 18px; }
   .gm-mode-p { margin: 4px 0 0; font-size: 14.5px; }
-  .gm-battle { transform: translate(-50%, -50%) scale(.5); }
-  .gm-chase-boss { width: 76%; transform: translate(-50%, -50%); }
-  .gm-mode-pic[data-pic='chase'] .gm-runner { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

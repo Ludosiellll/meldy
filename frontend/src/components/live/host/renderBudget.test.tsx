@@ -1,6 +1,6 @@
 /**
- * Render budget of the teacher's screen: a hit re-renders the character it touches and the HP bar — never the crowd,
- * never a character's drawing, never the monster's layers; a poll that changed nothing renders no character. Counted
+ * Render budget of the teacher's screen: a hit re-renders the character it touches (its picture is one element, `Pose`,
+ * swapped for the other expression), the monster (`Layer`, the same) and the HP bar — never the crowd; a poll that changed nothing renders no character. Counted
  * like React DevTools does: a hook installed before React loads walks the fibers of every commit and notes which
  * components ran (same method as the smoothness audit's inpage.js).
  */
@@ -118,7 +118,7 @@ function Arena({ store, rows, fx, defs }: { store: StageStore; rows: RosterRow[]
   return (
     <div>
       <HpBar store={store} width={1600} enter={false} />
-      <BossView store={store} width={1600} enter={false} />
+      <BossView store={store} width={1600} enter={false} kind="clock" />
       <Crowd view="battle" rows={rows} places={places} store={store} onPick={null} first={null} />
       <div ref={fx} />
       <FxDefs defsRef={defs} />
@@ -184,10 +184,10 @@ describe('render budget of the teacher screen', () => {
     expect(commits.length).toBeGreaterThan(0);
     const c = sum(commits);
     expect(c.CrowdChar).toBe(24);
-    expect(c.Drawing).toBe(24);
+    expect(c.Pose).toBe(24);
   });
 
-  it('one hit re-renders at most 9 components: the hitter twice, the HP bar, the monster on and off — no drawing, no crowd', async () => {
+  it('one hit re-renders at most 13 components: the hitter and the monster twice, each with its one picture, and the HP bar — no crowd', async () => {
     const { rows, store, director } = setup();
     const hpMax = rows.length * 6 * 55;
     const s = revealState(rows, [{ player_id: rows[5].player_id, dmg: 98, hp_after: hpMax - 98 }]);
@@ -196,13 +196,13 @@ describe('render budget of the teacher screen', () => {
     expect(c.Character ?? 0).toBeLessThanOrEqual(2);
     expect(c.HpBar ?? 0).toBe(1);
     expect(c.BossView ?? 0).toBeLessThanOrEqual(2); // hurt on, hurt off (BossView + Boss each)
-    expect(c.Drawing ?? 0).toBe(0);
-    expect((c.Body ?? 0) + (c.Face ?? 0) + (c.Bells ?? 0)).toBe(0);
-    expect(total(c)).toBeLessThanOrEqual(9);
+    expect(c.Pose ?? 0).toBeLessThanOrEqual(2);
+    expect(c.Layer ?? 0).toBeLessThanOrEqual(2);
+    expect(total(c)).toBeLessThanOrEqual(13);
     expect(store.getHp().hp).toBe(hpMax - 98);
   });
 
-  it('24 hits: each hitter renders twice at most, the drawings never', async () => {
+  it('24 hits: each hitter renders twice at most, its picture with it', async () => {
     const { rows, store, director } = setup();
     let hp = rows.length * 6 * 55;
     const hits = rows.map((r) => {
@@ -211,11 +211,11 @@ describe('render budget of the teacher screen', () => {
     });
     const c = await play(director, revealState(rows, hits), store);
     expect(c.CrowdChar).toBeLessThanOrEqual(48);
-    expect(c.Drawing ?? 0).toBe(0);
+    expect(c.Pose).toBeLessThanOrEqual(48);
     expect(c.HpBar).toBeLessThanOrEqual(24);
     expect(c.BossView ?? 0).toBeLessThanOrEqual(2);
-    // every further hit of a burst: the hitter (twice, with its drawing untouched) and the bar
-    expect(total(c)).toBeLessThanOrEqual(9 + 23 * 5);
+    // every further hit of a burst: the hitter (twice, with its picture) and the bar
+    expect(total(c)).toBeLessThanOrEqual(13 + 23 * 7);
     expect(store.getHp().hp).toBe(hp);
   });
 
@@ -239,8 +239,7 @@ describe('render budget of the teacher screen', () => {
     view.rerender(<Arena store={store} rows={fewer} fx={fx} defs={defs} />);
     const c = sum(commits);
     expect(c.CrowdChar).toBeGreaterThan(0);
-    expect(c.Drawing ?? 0).toBe(0);
-    expect((c.Eyes ?? 0) + (c.Mouth ?? 0) + (c.Base ?? 0) + (c.Hat ?? 0)).toBe(0);
+    expect(c.Pose ?? 0).toBe(0);
   });
 
   it('a new answer during the question re-renders nothing (the hop is a Web Animation)', () => {

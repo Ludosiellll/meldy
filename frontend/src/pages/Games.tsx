@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Footage from '../components/film/Footage';
-import { Boss } from '../components/live/art/Boss';
-import { Character } from '../components/live/art/Character';
 import GamePicker from '../components/games/GamePicker';
 import ChallengeList from '../components/challenge/ChallengeList';
 import { DUEL_ENTRY } from '../components/duel/copy';
@@ -11,7 +9,6 @@ import { GAME_FRAMES } from '../components/games/frames';
 import { liveGameOpen } from '../components/test/gameEntry';
 import { STAND_RUN, STAND_RUN_PHONE } from '../lib/footage';
 import { follow } from '../lib/footageSync';
-import { bossPictureUrl } from '../lib/live/three/thumbs';
 import { ROUND_KIND_PICK } from '../lib/live/types';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import '../styles/paper.css';
@@ -116,26 +113,11 @@ export default function Games() {
   );
 }
 
-/** Each game's picture: its real frame (frames.ts); until it has one, the battle as the setup draws it and the boss that hunts. */
+/** Each game's picture: its real frame (frames.ts). */
 function ModePicture({ id }: { id: GameId }) {
-  const frame = GAME_FRAMES[id];
   return (
-    <div className="gm-mode-pic" data-pic={frame ? 'frame' : id} aria-hidden="true">
-      {frame ? (
-        <img src={frame} alt="" width={800} height={450} loading="lazy" decoding="async" />
-      ) : id === 'chase' ? (
-        <>
-          <img className="gm-chase-boss" src={bossPictureUrl('clock')} alt="" width={200} height={200} loading="lazy" decoding="async" />
-          <Character look={{ body: 'drop', colour: 'green', eyes: 'round', hat: 'none' }} size={44} className="gm-runner" style={{ left: '12%', bottom: 14 }} />
-          <Character look={{ body: 'round', colour: 'pink', eyes: 'round', hat: 'antenna' }} size={40} className="gm-runner" style={{ right: '10%', bottom: 22 }} phaseMs={300} />
-        </>
-      ) : id === 'battle' ? (
-        <div className="gm-battle">
-          <Boss size={112} phase={0} />
-          <Character look={{ body: 'round', colour: 'blue', eyes: 'round', hat: 'none' }} size={46} style={{ left: 10, top: 74 }} />
-          <Character look={{ body: 'drop', colour: 'yellow', eyes: 'round', hat: 'antenna' }} size={46} style={{ left: 168, top: 70 }} phaseMs={300} />
-        </div>
-      ) : null}
+    <div className="gm-mode-pic" aria-hidden="true">
+      <img src={GAME_FRAMES[id]} alt="" width={800} height={450} loading="lazy" decoding="async" />
     </div>
   );
 }

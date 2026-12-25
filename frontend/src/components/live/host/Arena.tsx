@@ -3,10 +3,12 @@
  * after a question's blow — the three who hit hardest, «Дедлайн», the count of players not drawn and the hidden
  * templates of the effects. Positions come from layout.ts; the effects layer is filled by the director.
  */
-import { memo, useLayoutEffect, useRef, type RefObject } from 'react';
-import type { RosterRow } from '../../../lib/live/types';
+import { memo, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { bossPoseUrl } from '../../../lib/live/three/poses';
+import type { BossKind, RosterRow } from '../../../lib/live/types';
 import { Boss } from '../art/Boss';
 import { Character } from '../art/Character';
+import { useBossPictures } from '../art/pictures';
 import { Burst, Debris, Shard, Star } from '../art/Fx';
 import { BATTLE, nb } from './copy';
 import { FX_COLOURS } from './director';
@@ -75,8 +77,9 @@ export function UnderBar({ store, width }: { store: StageStore; width: number })
   );
 }
 
-export function BossView({ store, width, enter }: { store: StageStore; width: number; enter: boolean }) {
+export function BossView({ store, width, enter, kind }: { store: StageStore; width: number; enter: boolean; kind: BossKind }) {
   const view = useBossView(store);
+  useBossPictures(kind);
   const shake = useRef<HTMLDivElement>(null);
   const flash = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -96,8 +99,8 @@ export function BossView({ store, width, enter }: { store: StageStore; width: nu
     >
       <div className="lvh-boss-pulse">
         <div className="lvh-boss-shake" ref={shake}>
-          <Boss size={box.size} phase={view.phase} hurt={view.hurt} />
-          <div className="lvh-boss-flash" ref={flash} />
+          <Boss size={box.size} kind={kind} phase={view.phase} hurt={view.hurt} />
+          <div className="lvh-boss-flash" ref={flash} style={{ '--pic': `url("${bossPoseUrl(kind, 'hurt')}")` } as CSSProperties} />
         </div>
       </div>
     </div>

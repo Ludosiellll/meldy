@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BODIES, COLOURS, EYES, HATS, LOCKED } from '../../../lib/live/rules';
+import { BODIES, COLOURS, HATS, LOCKED } from '../../../lib/live/rules';
+import { clothesHex, COLOUR_OPTIONS, HAT_OPTIONS } from '../../../lib/live/three/look';
+import { bossPoseUrl, heroPoseUrl, iceUrl } from '../../../lib/live/three/poses';
 import type { Look } from '../../../lib/live/types';
 import { Boss } from './Boss';
-import { Character } from './Character';
+import { BUST_MAX, Character } from './Character';
 import LiveArtPreview from './LiveArtPreview';
-import { COLOUR_PARTS, HAT_PARTS } from './parts';
 
 // Vitest turns every CSS import into an empty module (`?raw` too): the stylesheet is read from disk
 // (the pattern of components/resultsPanelLayout.test.ts; the project has no Node types).
@@ -14,24 +15,51 @@ const HERE = decodeURIComponent(import.meta.url.replace(/^file:\/\//, ''));
 const readCss = async (): Promise<string> =>
   ((await import(/* @vite-ignore */ NODE_FS)) as { readFileSync(p: string, e: 'utf8'): string }).readFileSync(`${HERE.slice(0, HERE.lastIndexOf('/'))}/live-art.css`, 'utf8');
 
-function geometry(root: HTMLElement): string {
-  return [...root.querySelectorAll('path, circle, ellipse, rect')]
-    .map((n) => ['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'transform'].map((a) => n.getAttribute(a) ?? '').join(' '))
-    .join('|');
-}
+const pictures = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.lv-hero')].map((e) => e.style.getPropertyValue('--pic'));
+const layers = (root: HTMLElement) => [...root.querySelectorAll<HTMLImageElement>('.lv-boss__layer:not(.lv-boss__flash)')].map((e) => cssUrl(e.getAttribute('src')!));
+const cssUrl = (url: string) => `url("${url}")`;
 
 describe('live art', () => {
-  it('draws every body × eyes × hat × expression with finite numbers', () => {
+  it('shows every body and hat as its own 3D picture, the clothes in the colour of the look, the eyes left out', () => {
     for (const body of BODIES)
-      for (const eyes of EYES)
-        for (const hat of HATS) {
-          const look: Look = { body, colour: 'orange', eyes, hat };
-          const { container, unmount } = render(<Character look={look} size={64} />);
-          const g = geometry(container);
-          expect(g).not.toMatch(/NaN|undefined|Infinity/);
-          expect(container.querySelectorAll('.lv-char__face')).toHaveLength(4);
-          unmount();
-        }
+      for (const hat of HATS) {
+        const { container, unmount } = render(<Character look={{ body, colour: 'orange', eyes: 'glasses', hat }} size={64} />);
+        expect(pictures(container)).toEqual([cssUrl(heroPoseUrl(body, hat, 'idle'))]);
+        expect(container.querySelector<HTMLElement>('.lv-hero')!.style.getPropertyValue('--clothes')).toBe(clothesHex('orange'));
+        unmount();
+      }
+    expect(new Set(BODIES.flatMap((b) => HATS.map((h) => heroPoseUrl(b, h, 'idle')))).size).toBe(BODIES.length * HATS.length);
+  });
+
+  it('has a picture for each expression; the ice is asked for with the first freeze only', () => {
+    const look: Look = { body: 'square', colour: 'blue', eyes: 'dots', hat: 'none' };
+    for (const [face, pose] of [['idle', 'idle'], ['happy', 'happy'], ['hurt', 'hurt'], ['frozen', 'idle']] as const) {
+      const { container, unmount } = render(<Character look={look} size={64} face={face} />);
+      expect(pictures(container)).toEqual([cssUrl(heroPoseUrl('square', 'none', pose))]);
+      expect(container.querySelector<HTMLElement>('.lv-char__ice')!.style.backgroundImage).toBe('');
+      unmount();
+    }
+    const { container, rerender } = render(<Character look={look} size={64} frozen />);
+    const ice = () => container.querySelector<HTMLElement>('.lv-char__ice')!.style.backgroundImage;
+    expect(ice()).toBe(cssUrl(iceUrl()));
+    rerender(<Character look={look} size={64} />);
+    expect(ice()).toBe(cssUrl(iceUrl()));
+  });
+
+  it('a hop and a cheer have the leap over the hero on the ground; small sizes show the head and the shoulders', () => {
+    const look: Look = { body: 'bean', colour: 'teal', eyes: 'dots', hat: 'cap' };
+    const { container, rerender } = render(<Character look={look} size={BUST_MAX} move="cheer" face="happy" />);
+    expect(pictures(container)).toEqual([cssUrl(heroPoseUrl('bean', 'cap', 'happy')), cssUrl(heroPoseUrl('bean', 'cap', 'leap'))]);
+    expect(container.firstElementChild).toHaveAttribute('data-crop', 'bust');
+    rerender(<Character look={look} size={BUST_MAX + 1} />);
+    expect(container.firstElementChild).not.toHaveAttribute('data-crop');
+    expect(pictures(container)).toHaveLength(1);
+  });
+
+  it('a look saved with an unknown part still has a hero', () => {
+    const { container } = render(<Character look={{ body: 'gone', colour: 'gone', eyes: 'gone', hat: 'tophat' } as unknown as Look} size={64} />);
+    expect(pictures(container)).toEqual([cssUrl(heroPoseUrl('square', 'none', 'idle'))]);
+    expect(container.querySelector<HTMLElement>('.lv-hero')!.style.getPropertyValue('--clothes')).toBe(clothesHex('blue'));
   });
 
   it('switches the expression and the ice by attributes, names the character for screen readers', () => {
@@ -53,25 +81,31 @@ describe('live art', () => {
   });
 
   it('marks the locked parts the contract names, and only them', () => {
-    const lockedColours = COLOURS.filter((c) => COLOUR_PARTS[c].lock);
-    const lockedHats = HATS.filter((h) => HAT_PARTS[h].lock);
+    const lockedColours = COLOURS.filter((c) => COLOUR_OPTIONS.find((o) => o.id === c)!.lock);
+    const lockedHats = HATS.filter((h) => HAT_OPTIONS.find((o) => o.id === h)!.lock);
     expect([...lockedColours, ...lockedHats].sort()).toEqual([...LOCKED].sort());
   });
 
-  it('draws the boss in each phase, hurt or not', () => {
-    for (const phase of [0, 1, 2] as const)
-      for (const hurt of [false, true]) {
-        const { container, unmount } = render(<Boss size={300} phase={phase} hurt={hurt} />);
-        expect(geometry(container)).not.toMatch(/NaN|undefined/);
-        expect(container.querySelector('[data-phase]')).toHaveAttribute('data-phase', String(phase));
-        unmount();
-      }
+  it('draws the boss the game has, a pose for each phase, the hit, the roar and the fall', () => {
+    const drawn = (props: Partial<Parameters<typeof Boss>[0]>) => {
+      const { container, unmount } = render(<Boss size={300} phase={0} {...props} />);
+      const out = layers(container);
+      unmount();
+      return out;
+    };
+    expect(drawn({})).toEqual([cssUrl(bossPoseUrl('clock', 'calm'))]);
+    expect(drawn({ kind: 'skeleton', phase: 1 })).toEqual([cssUrl(bossPoseUrl('skeleton', 'angry'))]);
+    expect(drawn({ phase: 2 })).toEqual([cssUrl(bossPoseUrl('clock', 'furious'))]);
+    expect(drawn({ phase: 1, hurt: true })).toEqual([cssUrl(bossPoseUrl('clock', 'hurt'))]);
+    expect(drawn({ move: 'roar' })).toEqual([cssUrl(bossPoseUrl('clock', 'roar'))]);
+    expect(drawn({ phase: 2, move: 'down' })).toEqual([cssUrl(bossPoseUrl('clock', 'down'))]);
+    expect(drawn({ phase: 2, move: 'fall' })).toEqual(['hurt', 'tip', 'down'].map((p) => cssUrl(bossPoseUrl('clock', p as 'hurt'))));
   });
 
   it('the preview page renders every part', () => {
     render(<LiveArtPreview />);
     expect(screen.getByRole('heading', { name: 'Живая игра: персонажи и монстр' })).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: 'Дедлайн' })).toHaveLength(2);
+    expect(screen.getAllByRole('img', { name: 'Дедлайн' })).toHaveLength(4);
   });
 
   it('animates only transform and opacity', async () => {
