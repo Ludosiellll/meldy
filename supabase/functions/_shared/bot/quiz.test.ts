@@ -109,7 +109,7 @@ test('the close: people, the average, the pass mark, the hardest questions; «Р
   assert.equal(words(second.params.text), 'Контрольная «Контрольная <9А>» закрыта\nНикто не сдал.');
 });
 
-test('the share: into the group chat, the questions, the timer and the deadline in the group\'s zone, «Открыть контрольную»', async () => {
+test('the share: into the group chat, the questions, the timer and the deadline in the group\'s zone, «Открыть тест»', async () => {
   const s = setup();
   s.due(share, -100500);
   assert.deepEqual(await s.tick(), { share: 1 });

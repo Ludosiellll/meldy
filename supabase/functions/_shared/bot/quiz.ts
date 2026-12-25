@@ -9,7 +9,7 @@
  *   one    — to the author: «Контрольная «…»» and «Новая работа: Иванов Иван — 17 из 20 (85 %).», «Результаты»;
  *   digest — to the author: the new finishes (up to 30 names), «и ещё N», how many in all, «Результаты»;
  *   close  — to the author: people, the average, who reached the pass mark, the three hardest questions, «Разбор»;
- *   share  — to the group chat bound to the exam: the quiz, its questions, timer and deadline, «Открыть контрольную».
+ *   share  — to the group chat bound to the exam: the quiz, its questions, timer and deadline, «Открыть тест».
  * At most once, as T1's deliveries: `bot_delivery_sending` right before the call → sendMessage → `bot_delivery_done`;
  * a 429 puts the row back (`bot_delivery_retry`) and stops the step; a 400/403 closes it as failed (403 in a private
  * chat: the author blocked the bot, `bot_chat_event(blocked)`); a timeout leaves it in sending (it becomes unknown).
@@ -137,10 +137,10 @@ export const QW = {
     [`${items} ${plural(items, 'вопрос', 'вопроса', 'вопросов')}`, minutes ? `${minutes} ${plural(minutes, 'минута', 'минуты', 'минут')}` : null, until ? `до ${until}` : null]
       .filter(Boolean)
       .join(' · '),
-  guests: 'Пройти можно без входа в Meldy: имя — и вперёд.',
+  guests: 'Пройти можно без входа в Meldy: нужно только имя.',
   results: 'Результаты',
   review: 'Разбор вопросов',
-  open: 'Открыть контрольную',
+  open: 'Открыть тест',
 } as const;
 
 /** «23 октября, 20:59» in the chat's zone (the group's, as bound). */
