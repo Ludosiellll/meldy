@@ -57,7 +57,7 @@ describe('the teacher’s first screen', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Что будем делать?' })).toBeInTheDocument();
     const links = screen.getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/tests/quick', '/games', '/exams/import']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/tests/new?paste=1', '/games', '/exams/import']);
     expect(within(links[0]).getByText('Провести контрольную')).toBeInTheDocument();
     expect(within(links[1]).getByText('Сыграть на паре')).toBeInTheDocument();
     expect(within(links[2]).getByText('Подготовить группу к экзамену')).toBeInTheDocument();

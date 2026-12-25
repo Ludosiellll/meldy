@@ -134,13 +134,13 @@ describe('the page «Игры»', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('with no tests or exams of their own: the quick test, where questions are pasted', () => {
+  it('with no tests or exams of their own: a new test', () => {
     overview.state = { ...overview.state, data: { v: 1, day: '2026-10-31', containers: [CONTAINERS[5]], attached_exam_ids: [] } };
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Начать игру' }));
     const sheet = screen.getByRole('dialog', { name: 'Выберите тест или экзамен' });
     expect(within(sheet).getByText(GAMES.pick.empty)).toBeInTheDocument();
-    expect(within(sheet).getByRole('link', { name: 'Быстрая контрольная' })).toHaveAttribute('href', '/tests/quick');
+    expect(within(sheet).getByRole('link', { name: 'Новый тест' })).toHaveAttribute('href', '/tests/new');
   });
 
   it('while the list loads, and when it could not: a quiet line, and «Попробовать ещё раз»', () => {

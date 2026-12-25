@@ -76,7 +76,7 @@ export const EDITOR = {
   explanationCount: (n: number, max: number) => `${n} из ${max}`,
   /** «Баллы» (20261107090700_item_points): what the question weighs in a quiz of the exam's subjects. */
   points: 'Баллы',
-  pointsHint: `Сколько стоит вопрос в контрольной, от 1 до${NBSP}100. В контрольной «как в студии» баллы берутся из студии.`,
+  pointsHint: `Сколько стоит вопрос, от 1 до${NBSP}100. Если у ссылки ваше оформление, баллы берутся с листа вопросов.`,
   /** A draft kept when the login ran out (lib/draftRescue), back in the editor. */
   rescued: 'Это правки, которые не успели сохраниться, когда закончился вход в аккаунт. Проверьте их и сохраните.',
   pointsLess: 'Меньше баллов',

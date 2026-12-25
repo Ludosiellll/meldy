@@ -65,7 +65,7 @@ export const PORT = {
   adding: 'Добавляем…',
   added: (n: number) => nb(`${questions(n)} в конце теста.`),
   // ── lecture → test
-  lectureMake: 'Сделать контрольную',
+  lectureMake: 'Сделать тест',
   lectureAdd: 'Добавить в тест',
   lectureLead: 'Вопросы самопроверки с пояснением и фразой из лекции.',
   lectureTitle: 'Вопросы из лекции',
@@ -73,11 +73,11 @@ export const PORT = {
   lectureDropped: (n: number) => nb(`${questions(n)} ${one(n) ? 'не вошёл: его' : 'не вошли: их'} ответа нет в тексте лекции.`),
   testsLabel: 'В какой тест',
   testsLoading: 'Загружаем ваши тесты…',
-  noTests: 'Своих тестов пока нет. Нажмите «Сделать контрольную» — тест появится.',
-  makeGo: 'Сделать контрольную',
+  noTests: 'Своих тестов пока нет. Нажмите «Сделать тест», и он появится.',
+  makeGo: 'Сделать тест',
   making: 'Сохраняем тест…',
   addedTo: (n: number, title: string) => nb(`${questions(n)} ${one(n) ? 'добавлен' : 'добавлены'} в тест «${title}».`),
-  openStudio: 'Открыть в студии',
+  openStudio: 'Открыть тест',
   failed: 'Не получилось. Повторите через минуту.',
   close: 'Закрыть',
 } as const;

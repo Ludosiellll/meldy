@@ -5,6 +5,7 @@ import { GAMES, GAMES_PATH, NEW_GAMES_READY, PLAY_PATH, gameModes } from './copy
 import { GAME_FRAMES } from './frames';
 import TodayGames from './TodayGames';
 import { MODE, ROUND_NAME, SETUP } from '../live/host/copy';
+import { TESTS } from '../send/copySend';
 import { STAND } from '../live/stand/copy';
 
 afterEach(cleanup);
@@ -21,8 +22,8 @@ describe('the words of «Игры» (the plain-words rules of 21.10)', () => {
     expect(gameModes(true).map((mode) => mode.name)).toEqual([MODE.name, ...Object.values(ROUND_NAME)]);
     // The setup's «Какая» offers the same names.
     expect(gameModes(true).slice(1).map((mode) => SETUP.kindOption[mode.id as keyof typeof ROUND_NAME])).toEqual(Object.values(ROUND_NAME));
-    // The quick test's door says what its own page says.
-    expect(GAMES.pick.quick).toBe('Быстрая контрольная');
+    // The door to a new test is called as on «Тесты».
+    expect(GAMES.pick.quick).toBe(TESTS.add);
     expect(GAMES_PATH).toBe('/games');
     expect(PLAY_PATH).toBe('/play');
   });
