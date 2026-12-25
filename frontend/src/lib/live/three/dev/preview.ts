@@ -15,6 +15,8 @@
  *   ?scene=motion&act=stop     strips of consecutive frames of a character's movement (motion.ts lists the acts)
  *   ?scene=thumbs              renders the phone's pictures (scripts/game-kit.mjs thumbs drives it)
  *   ?scene=bossthumbs          renders the bosses' pictures for the game's setup (game-kit.mjs bosses)
+ *   ?scene=poses               renders the heroes and the bosses for the flat screens (poses.ts, game-kit.mjs poses)
+ *   ?scene=setups              renders the pictures of the challenge's and the duel's setup (setups.ts, game-kit.mjs setups)
  *   &capture                   no loop: window.__render(t) draws the state at t seconds (screenshots)
  *   &fps                       shows the frame rate (to check on a real projector laptop)
  */
@@ -30,6 +32,8 @@ import type { ColourId } from '../../types';
 import { paintThumb, thumbUrl } from '../thumbs';
 import { STAGE_BOSS_HEIGHT } from '../constants';
 import { drawStrip } from './motion';
+import { poses } from './poses';
+import { setups } from './setups';
 import { propsSheet, snowScene, trackScene, type Script } from './worlds';
 
 const Q = new URLSearchParams(location.search);
@@ -644,6 +648,8 @@ function finish(kit: KitImpl, view: View, onFrame: (dt: number, now: number) => 
     else if (SCENE === 'motion') await motion();
     else if (SCENE === 'thumbs') await thumbs();
     else if (SCENE === 'bossthumbs') await bossThumbs();
+    else if (SCENE === 'poses') await poses((window.__kit = (await KitImpl.load({ boss: 'skeleton' })) as KitImpl), canvas, stage);
+    else if (SCENE === 'setups') await setups((window.__kit = (await KitImpl.load({ boss: 'clock' })) as KitImpl), canvas, stage);
     else if (SCENE === 'hats') await hats();
     else if (SCENE === 'chase') await chase();
     else if (SCENE === 'thumbsheet') await thumbSheet();

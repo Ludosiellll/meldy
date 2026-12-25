@@ -3,7 +3,10 @@
  * nginx caches for a year, and the models are what the kit counts on and as light as agreed.
  */
 import { describe, expect, it } from 'vitest';
+import { HATS } from '../rules';
 import { ANIMS_FILE, BODY_FILES, BODY_FIT, JOINTS, SKELETON_FILE, UPPER } from './crew.gen';
+import { BODY_OPTIONS } from './look';
+import { BOSS_POSES, bossPoseUrl, HERO_HATS, HERO_POSES, heroPoseUrl, iceUrl } from './poses';
 import { PROP_FILES, PROPS, type PropInfo } from './props.gen';
 
 /** Node's own fs in the test runner (the app's types know no Node). */
@@ -38,6 +41,19 @@ describe('the files of the movement games', () => {
         expect(name).toMatch(/^[a-z_-]+-[0-9a-f]{10}\.(gltf|bin|png)$/);
         expect(fs.statSync(DIR + name).size, name).toBeLessThanOrEqual(96 * 1024);
       }
+    }
+  });
+
+  it('have a light picture of every hero and boss in every pose, under names nginx caches', () => {
+    expect(HERO_HATS).toEqual(HATS);
+    const urls = [
+      ...BODY_OPTIONS.flatMap((b) => HERO_HATS.flatMap((h) => HERO_POSES.map((p) => heroPoseUrl(b.id, h, p)))),
+      ...(['clock', 'skeleton'] as const).flatMap((k) => BOSS_POSES.map((p) => bossPoseUrl(k, p))),
+      iceUrl(),
+    ];
+    for (const url of urls) {
+      expect(url).toMatch(/^\/game\/thumbs\/[0-9a-f]{10}\/[a-z_-]+\.webp$/);
+      expect(fs.statSync(DIR + url.slice('/game/'.length)).size, url).toBeLessThanOrEqual(14 * 1024);
     }
   });
 
