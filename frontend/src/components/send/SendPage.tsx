@@ -257,7 +257,7 @@ function AskDialog({ ask, words, onClose, onDone }: { ask: Ask; words: SendWords
   };
   return (
     <Dialog
-      title={act === 'close' ? words.ask.close : words.ask.remove(row.title)} onClose={onClose}
+      title={act === 'close' ? words.ask.close : words.ask.remove(row.title)} bare onClose={onClose}
       foot={
         <>
           <button type="button" className="sh-line" data-autofocus="" disabled={busy} onClick={onClose}>{words.ask.no}</button>
