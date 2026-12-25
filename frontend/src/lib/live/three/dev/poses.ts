@@ -49,7 +49,7 @@ const BOSS: Record<BossKind, Record<BossPose, { phase: BossPhase; at: number; x?
     angry: { phase: 'roar', at: 1.9 },
     furious: { phase: 'stomp', at: 0.74, x: -34 },
     hurt: { phase: 'stunned', at: 0.13 },
-    roar: { phase: 'warn', at: 0.3 },
+    roar: { phase: 'roar', at: 0.5, near: 0.9, up: -20 },
     tip: { phase: 'stunned', at: 0.2, x: 30 },
     down: { phase: 'stunned', at: 0.6, x: 55, near: 1.2 },
   },

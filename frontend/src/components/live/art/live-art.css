@@ -65,8 +65,10 @@
 .lv-boss__grow--p1 { transform: scale(1.05); }
 .lv-boss__grow--p2 { transform: scale(1.1); }
 /* From the second phase on it glows red, as the stage under it does in 3D. */
-.lv-boss__glow { position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 52, 40, 0.5), rgba(255, 52, 40, 0.22) 55%, rgba(255, 52, 40, 0)); opacity: 0.6; }
+.lv-boss__glow { position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 52, 40, 0.42), rgba(255, 52, 40, 0.16) 55%, rgba(255, 52, 40, 0)); opacity: 0.6; }
 .lv-boss[data-phase='2'] .lv-boss__glow { opacity: 1; }
+/* On the dark theme its black arms and legs need something lighter behind them. */
+.dark .lv-boss::before { content: ''; position: absolute; inset: -6%; background: radial-gradient(closest-side, rgba(243, 243, 240, 0.3), rgba(243, 243, 240, 0.2) 65%, rgba(243, 243, 240, 0)); }
 .lv-boss__in { transform-origin: 50% 92%; }
 .lv-boss__pics { transform-origin: 50% 92%; }
 .lv-boss__pics--ring { animation: lv-ring 0.18s linear infinite; }
