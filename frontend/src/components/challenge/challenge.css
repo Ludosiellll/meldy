@@ -32,8 +32,7 @@
 .lc-points { flex: none; min-width: 54px; padding: 8px 10px; border-radius: 12px; background: var(--lp-card); box-shadow: inset 0 0 0 1.5px var(--lp-line); text-align: center; font: 800 17px/1 var(--ph-sans, sans-serif); font-variant-numeric: tabular-nums; }
 .lc-qerror { margin: 0 4px 8px; }
 
-/* The boss once it is down: on its back, faded; the HP line says «повержен». */
-.lc-boss-down { transform: rotate(-80deg) translateX(-8%); opacity: 0.55; filter: grayscale(0.6); }
+/* The boss once it is down lies faded (its own picture); the HP line says «повержен». */
 .lp-boss[data-down] .lp-hp-row > span:last-child { color: var(--lp-ink-2); font-weight: 600; }
 
 /* The sheet: the verdict, the points, the key, the explanation; «Дальше» stays at its bottom. */

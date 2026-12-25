@@ -2,13 +2,15 @@
  * Small pieces of the battle: the star a right answer throws (in the player's colour), the burst where it lands, the ice
  * shard of the counter-attack, the boss's debris on defeat. Static SVG; the screens move them with transform.
  */
+import { clothesHex } from '../../../lib/live/three/look';
 import type { ColourId } from '../../../lib/live/types';
-import { COLOUR_PARTS, OUTLINE } from './parts';
+
+const OUTLINE = '#1B2230';
 
 export function Star({ colour, size = 30 }: { colour: ColourId; size?: number }) {
   return (
     <svg viewBox="0 0 30 30" width={size} height={size} aria-hidden="true">
-      <path d="M15 2L18.6 10.4L27.6 11.2L20.8 17.2L22.8 26L15 21.4L7.2 26L9.2 17.2L2.4 11.2L11.4 10.4Z" fill={COLOUR_PARTS[colour].value} stroke={OUTLINE} strokeWidth={2.6} strokeLinejoin="round" />
+      <path d="M15 2L18.6 10.4L27.6 11.2L20.8 17.2L22.8 26L15 21.4L7.2 26L9.2 17.2L2.4 11.2L11.4 10.4Z" fill={clothesHex(colour)} stroke={OUTLINE} strokeWidth={2.6} strokeLinejoin="round" />
     </svg>
   );
 }

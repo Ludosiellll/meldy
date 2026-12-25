@@ -18,7 +18,7 @@ import { LOCKED, checkName, defaultLook } from '../../lib/live/rules';
 import { LiveError, type BodyId, type ColourId, type EyesId, type HatId, type Look } from '../../lib/live/types';
 import { loginFor } from '../../lib/returnTo';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
-import { Character } from '../../components/live/art/Character';
+import { LinkGameScene } from '../../components/games/GameScene';
 import { Builder } from '../../components/live/player/Builder';
 import { readStore, tokenKey, TOKEN_RE } from '../../components/live/player/platform';
 import type { Part } from '../../components/live/player/controller';
@@ -40,19 +40,6 @@ function readLocal(key: string): string | null {
   } catch {
     return null;
   }
-}
-
-function DuelPicture() {
-  return (
-    <div className="lvs-mode-pic" aria-hidden="true">
-      <div className="lvs-mode-art du-setup-art">
-        <Character look={{ body: 'bean', colour: 'teal', eyes: 'glasses', hat: 'none' }} size={58} style={{ left: 26, top: 58 }} />
-        <span style={{ position: 'absolute', left: 166, top: 58, transform: 'scaleX(-1)', display: 'block' }}>
-          <Character look={{ body: 'round', colour: 'orange', eyes: 'round', hat: 'cap' }} size={58} />
-        </span>
-      </div>
-    </div>
-  );
 }
 
 type Kind = 'container' | 'challenge' | 'game';
@@ -233,7 +220,7 @@ export default function DuelSetupPage() {
     body = (
       <>
         <section className="lvs-game" aria-label={DSETUP.top}>
-          <DuelPicture />
+          <LinkGameScene game="duel" />
           <div className="lvs-game-text">
             <h2>{DSETUP.top}</h2>
             <p>{kind === 'container' ? DSETUP.lead(Math.min(chosen, cap)) : kind === 'challenge' ? DSETUP.leadChallenge : DSETUP.leadGame}</p>

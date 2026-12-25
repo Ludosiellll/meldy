@@ -36,7 +36,7 @@ export const LiveChar = memo(
 export const LiveBoss = memo(
   Boss,
   (a: BossProps, b: BossProps) =>
-    a.size === b.size && a.phase === b.phase && a.hurt === b.hurt && a.move === b.move && a.flashKey === b.flashKey && a.className === b.className && sameStyle(a.style, b.style),
+    a.size === b.size && a.phase === b.phase && a.kind === b.kind && a.hurt === b.hurt && a.move === b.move && a.flashKey === b.flashKey && a.className === b.className && sameStyle(a.style, b.style),
 );
 
 export function reducedMotion(): boolean {

@@ -540,7 +540,7 @@ export function HostScreen({ gameId, api, game, state: s, info, joinUrl, onAgain
         <div className="lvh-battle">
           <HpBar store={store} width={width} enter={enter} />
           <UnderBar store={store} width={width} />
-          <BossView store={store} width={width} enter={enter} />
+          <BossView store={store} width={width} enter={enter} kind={s.settings.boss ?? s.boss.kind ?? 'clock'} />
           <CrowdCount hidden={joined.length - visible.length} width={width} />
           {s.state === 'leaderboard' ? (
             <TopFive rows={s.top ?? []} width={width} />

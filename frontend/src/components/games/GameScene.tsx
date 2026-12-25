@@ -3,6 +3,8 @@ import battleClock from './scenes/battle-clock.webp';
 import battleSkeleton from './scenes/battle-skeleton.webp';
 import chaseClock from './scenes/chase-clock.webp';
 import chaseSkeleton from './scenes/chase-skeleton.webp';
+import challengeClock from './scenes/challenge-clock.webp';
+import duel from './scenes/duel.webp';
 import snowClock from './scenes/snow-clock.webp';
 import snowSkeleton from './scenes/snow-skeleton.webp';
 import standClock from './scenes/stand-clock.webp';
@@ -34,6 +36,15 @@ export default function GameScene({ game, boss }: { game: SceneGame | 'mix'; bos
       {shown.map((g) => (
         <img key={g} src={SCENES[g][boss]} alt="" width={528} height={330} decoding="async" />
       ))}
+    </div>
+  );
+}
+
+/** The same for a run by a link and for a duel, which a pupil plays on a phone: a moment of each, drawn by the kit (game-kit.mjs setups). */
+export function LinkGameScene({ game }: { game: 'challenge' | 'duel' }) {
+  return (
+    <div className="lvs-scene" data-scene={game} aria-hidden="true">
+      <img src={game === 'duel' ? duel : challengeClock} alt="" width={528} height={330} decoding="async" />
     </div>
   );
 }

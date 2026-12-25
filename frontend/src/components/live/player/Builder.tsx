@@ -1,35 +1,33 @@
 /**
- * «Ваш персонаж»: the name and the four parts (CONTRACT §10). Locked parts stand in the grid with a lock and say how
- * they open. The preview pops on a change (WAAPI on transform; nothing is measured).
+ * «Ваш персонаж»: the name and the hero's parts (CONTRACT §10), under the names and in the colours of the 3D kit
+ * (look.ts), as in the hero editor of the movement games. The 3D heroes have eyes of their own: there is no tab for them, the
+ * saved ones stay in the look. Locked parts stand in the grid with a lock and say how they open. The preview pops on a
+ * change (WAAPI on transform; nothing is measured).
  */
 import { memo, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
-import { BODIES, COLOURS, EYES, HATS, LOCKED } from '../../../lib/live/rules';
+import { LOCKED } from '../../../lib/live/rules';
+import { BODY_OPTIONS, clothesHex, COLOUR_OPTIONS, HAT_OPTIONS } from '../../../lib/live/three/look';
 import type { Look, UnlockId } from '../../../lib/live/types';
-import { BODY_PARTS, COLOUR_PARTS, EYE_PARTS, HAT_PARTS } from '../art/parts';
 import { LiveChar, reducedMotion } from './art';
 import type { Part, PlayerController } from './controller';
 
-const TABS: { part: Part; title: string }[] = [
+type HeroPart = Exclude<Part, 'eyes'>;
+
+const TABS: { part: HeroPart; title: string }[] = [
   { part: 'body', title: 'Тело' },
   { part: 'colour', title: 'Цвет' },
-  { part: 'eyes', title: 'Глаза' },
   { part: 'hat', title: 'Шапка' },
 ];
 
-const IDS: Record<Part, readonly string[]> = { body: BODIES, colour: COLOURS, eyes: EYES, hat: HATS };
+const OPTIONS: Record<HeroPart, readonly { id: string; name: string; lock?: string | null }[]> = {
+  body: BODY_OPTIONS,
+  colour: COLOUR_OPTIONS,
+  hat: HAT_OPTIONS.filter((h) => h.wardrobe),
+};
 
-function partName(part: Part, id: string): string {
-  if (part === 'body') return BODY_PARTS[id as Look['body']].name;
-  if (part === 'colour') return COLOUR_PARTS[id as Look['colour']].name;
-  if (part === 'eyes') return EYE_PARTS[id as Look['eyes']].name;
-  return HAT_PARTS[id as Look['hat']].name;
-}
-
-function lockOf(part: Part, id: string): string | null {
-  if (part === 'colour') return COLOUR_PARTS[id as Look['colour']].lock;
-  if (part === 'hat') return HAT_PARTS[id as Look['hat']].lock;
-  return null;
-}
+const optionOf = (part: Part, id: string) => (part === 'eyes' ? undefined : (OPTIONS[part].find((o) => o.id === id) ?? OPTIONS[part][0]));
+const partName = (part: Part, id: string) => optionOf(part, id)?.name ?? '';
+const lockOf = (part: Part, id: string) => optionOf(part, id)?.lock ?? null;
 
 const Lock = () => (
   <svg className="lp-lock" viewBox="0 0 16 16" aria-hidden="true">
@@ -39,7 +37,7 @@ const Lock = () => (
 );
 
 interface TileProps {
-  part: Part;
+  part: HeroPart;
   id: string;
   look: Look;
   selected: boolean;
@@ -61,7 +59,7 @@ const Tile = memo(function Tile({ part, id, look, selected, locked, onPick }: Ti
       onClick={() => onPick(part, id)}
     >
       {part === 'colour' ? (
-        <span className="lp-swatch" style={{ background: COLOUR_PARTS[id as Look['colour']].value }} />
+        <span className="lp-swatch" style={{ background: clothesHex(id as Look['colour']) }} />
       ) : (
         <LiveChar look={tileLook} size={part === 'hat' ? 50 : 54} move="none" />
       )}
@@ -90,10 +88,10 @@ export interface BuilderProps {
 }
 
 export function Builder({ ctl, name, fromTelegram, look, unlocked, lockedTap, from, busy, error, guest, backText = 'Другой PIN' }: BuilderProps) {
-  const [tab, setTab] = useState<Part>('body');
+  const [tab, setTab] = useState<HeroPart>('body');
   const pop = useRef<HTMLDivElement>(null);
   const first = useRef(true);
-  const key = `${look.body}|${look.colour}|${look.eyes}|${look.hat}`;
+  const key = `${look.body}|${look.colour}|${look.hat}`;
 
   useEffect(() => {
     if (first.current) {
@@ -107,7 +105,7 @@ export function Builder({ ctl, name, fromTelegram, look, unlocked, lockedTap, fr
   const onPick = useCallback((p: Part, x: string) => ctl.choose(p, x), [ctl]);
   // The tapped tab lights at once; its grid (up to ten characters) renders after, in slices that let frames through.
   const gridTab = useDeferredValue(tab);
-  const ids = IDS[gridTab];
+  const options = OPTIONS[gridTab];
   const current = look[gridTab];
   const note = lockedTap
     ? `${partName(lockedTap.part, lockedTap.id)} откроется: ${lockOf(lockedTap.part, lockedTap.id) ?? 'в играх'}.`
@@ -146,7 +144,7 @@ export function Builder({ ctl, name, fromTelegram, look, unlocked, lockedTap, fr
           ))}
         </div>
         <div className="lp-opts" id="lp-opts" role="tabpanel" aria-labelledby={`lp-tab-${gridTab}`}>
-          {ids.map((id) => (
+          {options.map(({ id }) => (
             <Tile key={`${gridTab}:${id}`} part={gridTab} id={id} look={look} selected={current === id} locked={!openedHere(id)} onPick={onPick} />
           ))}
         </div>

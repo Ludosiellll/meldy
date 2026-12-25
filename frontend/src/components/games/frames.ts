@@ -9,4 +9,4 @@ import snow from './frames/snow.webp';
 import track from './frames/track.webp';
 import type { GameId } from './copyGames';
 
-export const GAME_FRAMES: Partial<Record<GameId, string>> = { battle, stand: run, chase, track, snow };
+export const GAME_FRAMES: Record<GameId, string> = { battle, stand: run, chase, track, snow };

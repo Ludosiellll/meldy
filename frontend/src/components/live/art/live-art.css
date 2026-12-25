@@ -1,34 +1,49 @@
 /* The live game's art in motion: only transform and opacity animate (the compositor plays them on a mid-range phone).
-   Layers switch by opacity; a crowd sways out of step through --lv-delay. prefers-reduced-motion: everything stands still. */
+   The pictures are lib/live/three/poses.ts; a crowd sways out of step through --lv-delay. prefers-reduced-motion: everything stands still. */
 
 .lv-char { position: relative; flex: none; }
-.lv-char__in { position: absolute; inset: 0; transform-origin: 50% 92%; }
-.lv-char__in > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.lv-char__face { opacity: 0; }
-.lv-char[data-face='idle'] .lv-char__face--idle,
-.lv-char[data-face='happy'] .lv-char__face--happy,
-.lv-char[data-face='hurt'] .lv-char__face--hurt,
-.lv-char[data-face='frozen'] .lv-char__face--frozen { opacity: 1; }
-.lv-char__ice { position: absolute; left: -12%; top: -6%; width: 124%; height: 112%; opacity: 0; transform: scale(1.3); transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); pointer-events: none; }
-.lv-char__ice > svg { width: 100%; height: 100%; display: block; }
+.lv-char__in { position: absolute; inset: 0; transform-origin: 50% 94%; }
+/* The picture's square is a little larger than the box: the feet stand at 94 % of the box, a tall hat may rise over it. */
+.lv-char__pic { position: absolute; left: -8%; top: -12%; width: 116%; height: 116%; }
+.lv-hero, .lv-char__ice { position: absolute; inset: 0; pointer-events: none; }
+.lv-hero { background: var(--pic) 0 0 / 200% 100% no-repeat; isolation: isolate; }
+.lv-hero::after {
+  content: ''; position: absolute; inset: 0; background: var(--clothes); mix-blend-mode: multiply;
+  -webkit-mask: var(--pic) 100% 0 / 200% 100% no-repeat; mask: var(--pic) 100% 0 / 200% 100% no-repeat;
+}
+.lv-hero--leap { opacity: 0; }
+/* Small: the head and the shoulders, cut off round at the bottom. */
+.lv-char[data-crop='bust'] .lv-char__pic { left: -43%; top: -24%; width: 190%; height: 190%; }
+.lv-char[data-crop='bust'] .lv-char__in { clip-path: inset(-40% -25% 0 -25% round 0 0 60% 60%); }
+.lv-char__ice { background: 0 0 / 100% 100% no-repeat; opacity: 0; transform: scale(1.3); transform-origin: 50% 90%; transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .lv-char[data-frozen='true'] .lv-char__ice { opacity: 1; transform: scale(1); }
 /* A long name never runs into the neighbours: one line, cut with «…» (the full name is the title and the label). */
 .lv-char__name { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.15 var(--font-sans, 'Onest', system-ui, sans-serif); color: #0b121c; }
 .lv-char--me .lv-char__name { background: #0b121c; color: #fff; border-radius: 999px; padding: 4px 8px; }
 
-.lv-move-idle { animation: lv-idle 0.8s ease-in-out var(--lv-delay, 0ms) infinite alternate; }
+.lv-move-idle { animation: lv-idle 1.1s ease-in-out var(--lv-delay, 0ms) infinite alternate; }
+.lv-char[data-frozen='true'] .lv-move-idle { animation: none; }
 .lv-move-bounce { animation: lv-bounce 0.42s ease-out 1; }
 .lv-move-hit { animation: lv-hit 0.24s linear 1; }
 .lv-move-cheer { animation: lv-cheer 0.7s ease-out var(--lv-delay, 0ms) infinite; }
+/* In the air the picture of the leap takes the place of the one on the ground. */
+.lv-move-bounce .lv-hero--leap { animation: lv-air 0.42s linear 1; }
+.lv-move-bounce .lv-hero--base { animation: lv-ground 0.42s linear 1; }
+.lv-move-cheer .lv-hero--leap { animation: lv-air 0.7s linear var(--lv-delay, 0ms) infinite; }
+.lv-move-cheer .lv-hero--base { animation: lv-ground 0.7s linear var(--lv-delay, 0ms) infinite; }
 
+/* A breath: the feet stay where they are. */
 @keyframes lv-idle {
-  from { transform: translateY(0) scale(1, 1); }
-  to { transform: translateY(-3%) scale(1.025, 0.975); }
+  from { transform: scale(1, 1); }
+  to { transform: scale(0.994, 1.02); }
 }
+@keyframes lv-air { 0%, 18% { opacity: 0; } 18.1%, 74% { opacity: 1; } 74.1%, 100% { opacity: 0; } }
+@keyframes lv-ground { 0%, 18% { opacity: 1; } 18.1%, 74% { opacity: 0; } 74.1%, 100% { opacity: 1; } }
 @keyframes lv-bounce {
   0% { transform: translateY(0) scale(1, 1); }
-  30% { transform: translateY(4%) scale(1.12, 0.86); }
-  60% { transform: translateY(-18%) scale(0.94, 1.08); }
+  18% { transform: translateY(0) scale(1.06, 0.9); }
+  50% { transform: translateY(-18%) scale(0.98, 1.03); }
+  84% { transform: translateY(0) scale(1.05, 0.92); }
   100% { transform: translateY(0) scale(1, 1); }
 }
 @keyframes lv-hit {
@@ -37,31 +52,37 @@
   75% { transform: translateX(7%); }
 }
 @keyframes lv-cheer {
-  0% { transform: translateY(0) rotate(0); }
-  45% { transform: translateY(-22%) rotate(-5deg); }
-  90%, 100% { transform: translateY(0) rotate(0); }
+  0% { transform: translateY(0) scale(1.03, 0.95); }
+  45% { transform: translateY(-22%) scale(0.99, 1.02); }
+  88% { transform: translateY(0) scale(1.03, 0.95); }
+  100% { transform: translateY(0) scale(1.03, 0.95); }
 }
 
 .lv-boss { position: relative; flex: none; }
-.lv-boss__grow, .lv-boss__in, .lv-boss__layer, .lv-boss__bells { position: absolute; inset: 0; }
-.lv-boss__layer > svg, .lv-boss__bells > svg { width: 100%; height: 100%; display: block; }
-.lv-boss__layer { transition: opacity 0.4s ease; }
+.lv-boss__grow, .lv-boss__in, .lv-boss__layer, .lv-boss__pics { position: absolute; inset: 0; }
+.lv-boss__layer { background: 50% 50% / 100% 100% no-repeat; pointer-events: none; }
 .lv-boss__grow { transform-origin: 50% 95%; transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .lv-boss__grow--p1 { transform: scale(1.05); }
 .lv-boss__grow--p2 { transform: scale(1.1); }
+/* From the second phase on it glows red, as the stage under it does in 3D. */
+.lv-boss__glow { position: absolute; inset: -6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 52, 40, 0.5), rgba(255, 52, 40, 0.22) 55%, rgba(255, 52, 40, 0)); opacity: 0.6; }
+.lv-boss[data-phase='2'] .lv-boss__glow { opacity: 1; }
 .lv-boss__in { transform-origin: 50% 92%; }
-.lv-boss__bells { transform-origin: 50% 25%; animation: lv-bells 0.7s ease-in-out infinite alternate; }
-.lv-boss__bells--ring { animation: lv-ring 0.18s linear infinite; }
-.lv-boss-move-idle { animation: lv-breathe 0.9s ease-in-out infinite alternate; }
+.lv-boss__pics { transform-origin: 50% 92%; }
+.lv-boss__pics--ring { animation: lv-ring 0.18s linear infinite; }
+.lv-boss-move-idle { animation: lv-breathe 1.1s ease-in-out infinite alternate; }
 .lv-boss-move-hit { animation: lv-boss-hit 0.24s ease-out 1; }
 .lv-boss-move-roar { animation: lv-roar 0.42s ease-out 1; }
-.lv-boss-move-fall { animation: lv-fall 0.56s cubic-bezier(0.5, 0, 0.75, 0) 1 forwards; }
-.lv-boss__flash { opacity: 0; transition: none; }
-.lv-boss__flash--on { animation: lv-flash 0.14s linear 1; }
+/* The fall in three pictures: knocked back, over, down; it stays lying. */
+.lv-boss__tip, .lv-boss__down { opacity: 0; }
+.lv-boss-move-fall .lv-boss__base { animation: lv-fall-1 0.56s linear 1 forwards; }
+.lv-boss-move-fall .lv-boss__tip { animation: lv-fall-2 0.56s linear 1 forwards; }
+.lv-boss-move-fall .lv-boss__down { animation: lv-fall-3 0.56s linear 1 forwards; }
+.lv-boss-move-down { opacity: 0.7; }
+.lv-boss__flash { background: #fff; -webkit-mask: var(--pic) 50% 50% / 100% 100% no-repeat; mask: var(--pic) 50% 50% / 100% 100% no-repeat; opacity: 0; animation: lv-flash 0.14s linear 1; }
 
 @keyframes lv-breathe { from { transform: scale(1, 1); } to { transform: scale(1.025, 0.975); } }
-@keyframes lv-bells { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
-@keyframes lv-ring { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes lv-ring { 0%, 100% { transform: rotate(-0.9deg); } 50% { transform: rotate(0.9deg); } }
 @keyframes lv-boss-hit {
   0%, 100% { transform: translate(0, 0) rotate(0); }
   33% { transform: translate(3%, -1%) rotate(1.5deg); }
@@ -72,17 +93,17 @@
   35% { transform: scale(1.08, 0.92); }
   70% { transform: scale(0.97, 1.05); }
 }
-@keyframes lv-fall {
-  0% { transform: scale(1) rotate(0); opacity: 1; }
-  30% { transform: scale(1.15, 0.8) rotate(0); opacity: 1; }
-  100% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
-}
-@keyframes lv-flash { 0%, 100% { opacity: 0; } 50% { opacity: 0.2; } }
+@keyframes lv-fall-1 { 0%, 26% { opacity: 1; transform: rotate(0); } 26.1%, 100% { opacity: 0; transform: rotate(-4deg); } }
+@keyframes lv-fall-2 { 0%, 26% { opacity: 0; } 26.1%, 56% { opacity: 1; } 56.1%, 100% { opacity: 0; } }
+@keyframes lv-fall-3 { 0%, 56% { opacity: 0; transform: scale(1, 1); } 56.1% { opacity: 1; transform: scale(1.06, 0.88); } 76% { opacity: 1; transform: scale(0.99, 1.03); } 100% { opacity: 0.7; transform: scale(1, 1); } }
+@keyframes lv-flash { 0%, 100% { opacity: 0; } 50% { opacity: 0.45; } }
 
 .lv-dmg { display: inline-block; font: 800 26px/1 var(--font-sans, 'Onest', system-ui, sans-serif); color: #fff; background: #0b121c; border-radius: 12px; padding: 6px 10px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lv-dmg--mine { background: #2869dd; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-char__in, .lv-boss__in, .lv-boss__bells, .lv-boss__flash--on { animation: none !important; }
-  .lv-char__ice, .lv-boss__layer, .lv-boss__grow { transition: none !important; }
+  .lv-char__in, .lv-hero, .lv-boss__in, .lv-boss__pics, .lv-boss__layer { animation: none !important; }
+  .lv-char__ice, .lv-boss__grow { transition: none !important; }
+  .lv-boss-move-fall .lv-boss__base { opacity: 0; }
+  .lv-boss-move-fall .lv-boss__down { opacity: 0.7; }
 }

@@ -10,7 +10,7 @@
  * monster's look and the named three go through the stage store, which re-renders only the piece it touches.
  * `cancel()` stops it all at once (the teacher pressed «Дальше»); the screen then shows the server's state.
  */
-import { COLOUR_PARTS } from '../art/parts';
+import { COLOURS } from '../../../lib/live/rules';
 import type { ColourId, Hit, HostResult, HostState } from '../../../lib/live/types';
 import { BANNER, nb } from './copy';
 import { bossBox, crowdPoint, hpBox, type Point, type Slot } from './layout';
@@ -611,4 +611,4 @@ export class Director {
 }
 
 /** The templates the director clones: one star per colour, the burst, the shard, debris, a puff of steam. */
-export const FX_COLOURS = Object.keys(COLOUR_PARTS) as ColourId[];
+export const FX_COLOURS = COLOURS;
