@@ -8,8 +8,8 @@ import './itemPercents.css';
 export const STUDIO_PERCENT = {
   percent: (n: number) => `верно ${n} %`,
   few: (right: number, shown: number) => `верно ${String(right).replace('.', ',')} из ${shown}`,
-  title: (shown: number) => `По контрольным этого теста: ${shown} ${plural(shown, 'ответ', 'ответа', 'ответов')}, ваши попытки не считаем.`,
-  label: (words: string, shown: number) => `${words[0].toUpperCase()}${words.slice(1)}, ${shown} ${plural(shown, 'ответ', 'ответа', 'ответов')} в контрольных.`,
+  title: (shown: number) => `По ссылкам этого теста: ${shown} ${plural(shown, 'ответ', 'ответа', 'ответов')}, ваши попытки не считаем.`,
+  label: (words: string, shown: number) => `${words[0].toUpperCase()}${words.slice(1)}, ${shown} ${plural(shown, 'ответ', 'ответа', 'ответов')} по ссылкам.`,
 } as const;
 
 /**

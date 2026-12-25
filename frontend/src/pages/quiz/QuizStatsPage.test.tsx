@@ -124,8 +124,8 @@ describe('QuizStatsPage: the head (spec 2026-10-16 §2.3)', () => {
     fireEvent.click(screen.getByRole('button', { name: QA_STATS.copy }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(url));
     expect(await screen.findByText(QA_STATS.copiedLine)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: QA_STATS.edit }).getAttribute('href')).toBe(`/exams/c/${EXAM}/quizzes/${QUIZ_ID}/edit`);
-    expect(screen.getByRole('link', { name: QA_LIST.title }).getAttribute('href')).toBe(`/exams/c/${EXAM}/quizzes`);
+    expect(screen.getByRole('link', { name: QA_STATS.edit }).getAttribute('href')).toBe(`/exams/c/${EXAM}/send?edit=${QUIZ_ID}`);
+    expect(screen.getByRole('link', { name: QA_LIST.title }).getAttribute('href')).toBe(`/exams/c/${EXAM}/send?link=${QUIZ_ID}`);
     delete (navigator as { clipboard?: unknown }).clipboard;
   });
 
@@ -151,8 +151,8 @@ describe('QuizStatsPage: the head (spec 2026-10-16 §2.3)', () => {
   it('no attempts: one line that is true of the state, no empty tabs (22.12)', async () => {
     const lines = {
       open: QA_STATS.nobody.open,
-      not_yet: 'Контрольная ещё не открылась. Ссылку можно отправить заранее.',
-      closed: 'Эту контрольную никто не писал. Чтобы открыть снова, поменяйте «Открыта до» в настройках.',
+      not_yet: 'Ссылку можно отправить заранее, она откроется сама.',
+      closed: 'По этой ссылке никто не писал. Чтобы открыть снова, поменяйте в настройках «До какого дня».',
     } as const;
     for (const state of ['open', 'not_yet', 'closed'] as const) {
       api.quizResults.mockImplementation(async () => results({ quiz: quizRow({ state, opens_at: state === 'not_yet' ? '2026-10-18T09:00:00Z' : null }), attempts: [], items: [] }));
@@ -186,10 +186,10 @@ describe('QuizStatsPage: the head (spec 2026-10-16 §2.3)', () => {
     expect(screen.getByText(QA_STATS.created)).toBeInTheDocument();
   });
 
-  it('«Закрыть контрольную» after asking; the state says «Закрыта»', async () => {
+  it('«Закрыть ссылку» after asking; the state says «Закрыта»', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: QA_STATS.close }));
-    expect(screen.getByText(/Закрыть контрольную сейчас\? Ещё пишет 1 человек\./)).toBeInTheDocument();
+    expect(screen.getByText(/Закрыть ссылку сейчас\? Ещё пишет 1 человек\./)).toBeInTheDocument();
     api.quizResults.mockImplementation(async () => results({ quiz: quizRow({ state: 'closed', closed_at: NOW.toISOString() }) }));
     fireEvent.click(screen.getByRole('button', { name: QA_STATS.closeYes }));
     await waitFor(() => expect(api.closeQuiz).toHaveBeenCalledWith(QUIZ_ID));
@@ -209,7 +209,7 @@ describe('QuizStatsPage: the head (spec 2026-10-16 §2.3)', () => {
     fireEvent.click(screen.getByRole('button', { name: QA_STATS.remove }));
     fireEvent.click(screen.getByRole('button', { name: QA_STATS.removeYes }));
     await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(QUIZ_ID));
-    expect(await screen.findByTestId('where')).toHaveTextContent(`/exams/c/${EXAM}/quizzes`);
+    expect(await screen.findByTestId('where')).toHaveTextContent(`/exams/c/${EXAM}/send`);
   });
 
   it('a test’s quiz deleted: back to the test’s own page, where its quizzes are (release 47.3)', async () => {

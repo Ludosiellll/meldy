@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SURFACES } from '../../lib/studio/contrast';
 
 /**
- * The quiz author's pages (release 47.1, the live check of release 47): on a phone the sticky bar («Отмена» and
- * «Создать», «Сохранить», «Новая контрольная») stood under the fixed tab bar; on a laptop of 734 px «Ещё настройки»
- * stood behind the bar; a quiz of one attempt drew an empty «Попытки» column.
+ * The results page and the run (release 47.1, the live check of release 47): a quiz of one attempt drew an empty «Попытки»
+ * column.
  *
  * The styles and the pages are read from disk: Vitest turns every CSS import into an empty module, `?raw` included.
  */
@@ -54,60 +53,8 @@ function declaration(body: string, property: string): string | null {
 }
 
 const find = (list: Rule[], selector: string, media: string | null = null) => list.find((rule) => rule.selector === selector && rule.media === media);
-const PHONES = '@media (max-width: 1023px)';
 
-describe('the quiz pages’ bar and the tab bar (release 47.1)', () => {
-  it('every quiz page with the sticky bar is a qa-page, so the rule below reaches it', async () => {
-    const fs = await nodeFs();
-    const withBar: string[] = [];
-    for (const dir of ['pages/quiz/', 'components/quiz/']) {
-      for (const name of fs.readdirSync(`${SRC}${dir}`)) {
-        if (!name.endsWith('.tsx') || name.includes('.test.')) continue;
-        const source = fs.readFileSync(`${SRC}${dir}${name}`, 'utf8');
-        if (!/className="ex-cta\b/.test(source)) continue;
-        withBar.push(`${dir}${name}`);
-        // The bar is the page root's own child: `.sf-page.qa-page > .ex-cta`.
-        expect(source, name).toMatch(/className="sf-page qa-page"/);
-      }
-    }
-    // «Новая контрольная» on the list, «Создать» / «Сохранить» on the settings.
-    expect(withBar.sort()).toEqual(['pages/quiz/QuizListPage.tsx', 'pages/quiz/QuizSetupPage.tsx']);
-  });
-
-  it('with the tab bar the bar stands on it: its height and the safe area, as the tab bar is drawn', async () => {
-    const quiz = rules(await read('components/quiz/quizAuthor.css'));
-    const lifted = find(quiz, '.sf-shell[data-tabs] .sf-page.qa-page > .ex-cta', PHONES);
-    expect(lifted).toBeDefined();
-    expect(declaration(lifted!.body, 'bottom')).toBe('calc(var(--sf-tabs-h, 62px) + var(--tg-bottom, var(--sf-safe-b)))');
-    // The tab bar holds the safe area; the bar does not add it twice.
-    expect(declaration(lifted!.body, 'padding-bottom')).toBe('12px');
-    // The tab bar: that height, at the bottom of the window, over the page's bars.
-    const layout = rules(await read('components/layout.css'));
-    expect(declaration(find(layout, '.sf-shell', PHONES)!.body, '--sf-tabs-h')).toBe('62px');
-    expect(declaration(find(layout, '.sf-shell .sf-tabbar', PHONES)!.body, 'height')).toBe('calc(var(--sf-tabs-h) + var(--sf-safe-b))');
-    const telegram = rules(await read('styles/telegram.css'));
-    expect(declaration(find(telegram, 'html.tg-mode .sf-shell .sf-tabbar', PHONES)!.body, 'height')).toBe('calc(var(--sf-tabs-h) + var(--tg-bottom))');
-  });
-
-  it('a phone with little on the page: the bar at the bottom of what the tab bar leaves', async () => {
-    const quiz = rules(await read('components/quiz/quizAuthor.css'));
-    const tall = find(quiz, ".sf-shell[data-tabs] .sf-page.qa-page[data-frame='s']:has(> .ex-cta)");
-    expect(declaration(tall!.body, 'min-height')).toBe(
-      'calc(100dvh - var(--sf-bar-h, 52px) - var(--sf-tabs-h, 62px) - var(--tg-bottom, var(--sf-safe-b)))',
-    );
-  });
-});
-
-describe('«Ещё настройки» on a computer and the one-attempt table (release 47.1)', () => {
-  it('from 1024 px two columns from the top: «Основное», and «Ещё настройки» with its cards under the button (22.12)', async () => {
-    const quiz = rules(await read('components/quiz/quizAuthor.css'));
-    const parts = find(quiz, '.sf-page.qa-page .qa-parts[data-side]')!.body;
-    expect(declaration(parts, 'grid-template-columns')).toBe('minmax(0, 1fr) minmax(0, 1fr)');
-    expect(declaration(parts, 'align-items')).toBe('start');
-    // Folded is gone, not only unseen: a display of its own must not win over `hidden`.
-    expect(declaration(find(quiz, '.sf-page.qa-page .qa-more-parts[hidden]')!.body, 'display')).toBe('none');
-  });
-
+describe('the one-attempt table (release 47.1)', () => {
   it('the table without «Попытки» has as many tracks as cells: four and the arrow', async () => {
     const quiz = rules(await read('components/quiz/quizAuthor.css'));
     const tracks = (selector: string) => (declaration(find(quiz, selector)!.body, 'grid-template-columns') ?? '').match(/minmax\([^)]*\)|\d+px/g) ?? [];
