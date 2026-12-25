@@ -1,204 +1,134 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import MiniStudio from './MiniStudio';
-import { BUILDER_SECTION, EXAMPLE } from './copy3';
+import { EXAMPLE } from './copy3';
+import { MOST_QUESTIONS } from './miniModel';
 
-afterEach(() => {
-  cleanup();
-  Reflect.deleteProperty(window, 'matchMedia');
-});
+afterEach(cleanup);
 
-const take = () => screen.getByText('Так увидит участник').parentElement as HTMLElement;
+const pupil = () => within(document.querySelector('.ms-take') as HTMLElement);
+const question = (n: number) => within(screen.getByRole('group', { name: `Вопрос ${n}` }));
+const count = () => screen.queryAllByRole('group', { name: /^Вопрос \d+$/ }).length;
+const press = (name: string | RegExp, where: Pick<typeof screen, 'getByRole'> = screen) => fireEvent.click(where.getByRole('button', { name }));
+const type = (text: string) => fireEvent.change(document.activeElement!, { target: { value: text } });
+const enter = () => fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
 
-interface NodeFs {
-  readFileSync(path: string, encoding: 'utf8'): string;
-}
-// A specifier TypeScript does not resolve: the project has no Node types, and the test only runs in Node.
-const NODE_FS: string = 'node:fs';
-const HERE = decodeURIComponent(import.meta.url.replace(/^file:\/\//, ''));
-
-async function sheet(name: string): Promise<string> {
-  const fs = (await import(/* @vite-ignore */ NODE_FS)) as NodeFs;
-  return fs.readFileSync(HERE.slice(0, HERE.lastIndexOf('/')) + '/' + name, 'utf8');
-}
-
-/** A window as wide as a phone (the studio's phone layout, max-width 699 px) or wider. */
-function windowIs(phone: boolean) {
-  const media = vi.fn((query: string) => ({ matches: phone && query === '(max-width: 699px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList);
-  Object.defineProperty(window, 'matchMedia', { configurable: true, value: media });
-}
-
-/** The page's blocks in order, by their words (the chosen one's tools left out). */
-const pageBlocks = (container: HTMLElement) => [...container.querySelectorAll('.ms-canvas .ms-blk')].map((block) => block.firstElementChild?.textContent);
-
-describe('the small studio on the landing', () => {
-  it('starts with a heading and question 1 on the page and in the participant’s view', () => {
+describe('the small constructor on the landing', () => {
+  it('waits for one press on a letter, and the question appears on the pupil’s phone', () => {
     render(<MiniStudio />);
-    expect(screen.getAllByText('Часть 1. Выручка')).toHaveLength(2);
-    expect(within(take()).getByText(EXAMPLE.testStem)).toBeInTheDocument();
+    expect(screen.getByText('Нажмите на букву верного ответа')).toBeInTheDocument();
+    expect(pupil().queryByText(EXAMPLE.testStem)).toBeNull();
+    expect(pupil().getByText(/^Вопрос\s2 появится здесь/)).toBeInTheDocument();
+    press('Вариант Б верный');
+    expect(pupil().getByText(EXAMPLE.testStem)).toBeInTheDocument();
+    expect(pupil().queryByText(/появится здесь/)).toBeNull();
+    expect(screen.queryByText('Нажмите на букву верного ответа')).toBeNull();
   });
 
-  it('adds a block by a press, after the selected one, and the participant sees it', () => {
+  it('is written with the keyboard: Enter leads from the question to its options, and from an empty last one to the next', () => {
     render(<MiniStudio />);
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Видео»' }));
-    expect(screen.getByText('Добавлен блок «Видео».')).toBeInTheDocument();
-    expect(within(take()).getByText('Разбор на графике, 4 минуты')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Один ответ»' }));
-    expect(within(take()).getByText('Что показывает коэффициент эластичности спроса?')).toBeInTheDocument();
+    press('Вопрос');
+    expect(count()).toBe(3);
+    type('Сколько будет 2 + 2?');
+    for (const text of ['Три', 'Четыре', 'Пять']) { enter(); type(text); }
+    enter();
+    expect(document.activeElement).toBe(question(3).getByLabelText('Вариант Г'));
+    enter();
+    expect(count()).toBe(4);
+    expect(document.activeElement).toBe(question(4).getByLabelText('Вопрос'));
+    // The empty option is gone; a letter marks the answer of a question at rest that has none.
+    expect(question(3).queryByRole('button', { name: 'Вариант Г верный' })).toBeNull();
+    press('Вариант Б верный', question(3));
+    expect(pupil().getByText('Сколько будет 2 + 2?')).toBeInTheDocument();
   });
 
-  it('a pressed block that lands below the page’s visible part is scrolled into it, on the page alone', () => {
-    const { container } = render(<MiniStudio />);
-    const canvas = container.querySelector('.ms-canvas') as HTMLElement;
-    const page = vi.spyOn(window, 'scrollTo');
-    const scrolled = vi.fn();
-    canvas.scrollTo = scrolled as unknown as HTMLElement['scrollTo'];
-    Object.defineProperty(canvas, 'scrollTop', { configurable: true, value: 40 });
-    // the canvas shows 0…400 px; the blocks are 130 px tall, 10 px apart, the first at 100
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
-      if (this === canvas) return DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 400 });
-      const index = [...canvas.querySelectorAll('.ms-blk')].indexOf(this);
-      return DOMRect.fromRect({ x: 0, y: 100 + index * 140, width: 460, height: 130 });
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Видео»' }));
-    // the third block ends at 510: 110 px lower, and 12 px of air under it
-    expect(scrolled).toHaveBeenCalledWith({ top: 40 + 110 + 12, behavior: 'smooth' });
-    expect(page).not.toHaveBeenCalled();
-    // with less motion asked for, it jumps; a block already in view moves nothing
-    const media = vi.fn((query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList);
-    Object.defineProperty(window, 'matchMedia', { configurable: true, value: media });
-    try {
-      fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Текст»' }));
-      expect(scrolled).toHaveBeenLastCalledWith({ top: 40 + 250 + 12, behavior: 'auto' });
-      scrolled.mockClear();
-      fireEvent.click(screen.getAllByText('Часть 1. Выручка')[0]);
-      fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Заголовок»' }));
-      expect(scrolled).not.toHaveBeenCalled();
-    } finally {
-      Reflect.deleteProperty(window, 'matchMedia');
-    }
-  });
-
-  it('moves and removes the selected block', () => {
+  it('a stray press on a question at rest does not change its answer', () => {
     render(<MiniStudio />);
-    fireEvent.click(screen.getByRole('button', { name: 'Поднять блок' }));
-    expect(screen.getByText('Блок теперь 1-й из 2.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить блок' }));
-    expect(within(take()).queryByText(EXAMPLE.testStem)).toBeNull();
+    press('Неверно', question(1));
+    expect(question(1).getByRole('button', { name: 'Верно' })).toHaveAttribute('aria-pressed', 'true');
+    press('Неверно', question(1));
+    expect(question(1).getByRole('button', { name: 'Неверно' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('changes the look: colour, font and background are the page’s and the participant’s', () => {
+  it('removing an option keeps the mark on the right one', () => {
+    render(<MiniStudio />);
+    press('Вариант Б верный');
+    press('Убрать вариант А');
+    expect(question(2).getByLabelText('Вариант А')).toHaveValue('Вырастет');
+    expect(screen.getByRole('button', { name: 'Вариант А верный' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('points, moving and removing', () => {
+    render(<MiniStudio />);
+    press('Добавить балл');
+    expect(screen.getByText(/^2\sбалла$/)).toBeInTheDocument();
+    press('Поднять вопрос');
+    expect(screen.getByText('Теперь это вопрос 1.')).toBeInTheDocument();
+    expect(question(1).getByLabelText('Вопрос')).toHaveValue(EXAMPLE.testStem);
+    press('Удалить вопрос');
+    expect(count()).toBe(1);
+    expect(screen.getByText('Вопрос 1 удалён.')).toBeInTheDocument();
+  });
+
+  it('ready questions come at once, and the page says when it is full', () => {
+    render(<MiniStudio />);
+    press('Вставить готовые вопросы');
+    expect(count()).toBe(5);
+    expect(screen.getByText('Добавлено: 3 вопроса.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Вставить готовые вопросы' })).toBeNull();
+    for (let i = 5; i <= MOST_QUESTIONS; i += 1) press('Верно или неверно');
+    expect(count()).toBe(MOST_QUESTIONS);
+    expect(screen.getByText(/^Здесь помещается 8 вопросов\./)).toBeInTheDocument();
+  });
+
+  it('the pupil answers and gets a result by points', () => {
+    render(<MiniStudio />);
+    press('Вариант Б верный');
+    press('Добавить балл');
+    press('Короткий ответ');
+    type('Столица Франции?');
+    enter();
+    type('Париж');
+    fireEvent.click(pupil().getByLabelText('Верно'));
+    fireEvent.click(pupil().getByLabelText('Снизится'));
+    fireEvent.change(pupil().getByLabelText('Ваш ответ'), { target: { value: ' париж ' } });
+    press('Завершить', pupil());
+    expect(pupil().getByText(/^2 из\s3$/)).toBeInTheDocument();
+    expect(pupil().getByText(/^2 из\s4\sбаллов, это 50\s%$/)).toBeInTheDocument();
+    expect(pupil().getByText('Хороший результат')).toBeInTheDocument();
+    press('Пройти ещё раз', pupil());
+    expect(pupil().getByLabelText('Верно')).not.toBeChecked();
+  });
+
+  it('the name and the look are the pupil’s too', () => {
     const { container } = render(<MiniStudio />);
     const studio = container.querySelector('.ms') as HTMLElement;
-    fireEvent.click(screen.getByRole('radio', { name: 'Зелёный' }));
+    fireEvent.change(screen.getByLabelText('Название теста'), { target: { value: 'Мой тест' } });
+    expect(pupil().getByText('Мой тест')).toBeInTheDocument();
+    press('Зелёный');
     expect(studio.style.getPropertyValue('--ms-acc')).toBe('#1f8a4c');
-    fireEvent.click(screen.getByRole('radio', { name: 'С засечками' }));
+    press('С засечками');
     expect(studio.dataset.font).toBe('serif');
-    fireEvent.click(screen.getByRole('radio', { name: 'Картинка' }));
+    press('Картинка');
     expect(studio.dataset.bg).toBe('image');
   });
 
-  it('lets the participant answer and shows the message by points', () => {
-    render(<MiniStudio />);
-    const view = take();
-    fireEvent.click(within(view).getByLabelText('Вырастет'));
-    fireEvent.click(within(view).getByRole('button', { name: 'Завершить' }));
-    expect(within(view).getByText('1 из 1')).toBeInTheDocument();
-    expect(within(view).getByText('2 из 2 баллов, это 100 %')).toBeInTheDocument();
-    expect(within(view).getByText('Отлично')).toBeInTheDocument();
-    fireEvent.click(within(view).getByRole('button', { name: 'Пройти ещё раз' }));
-    expect(within(view).getByRole('button', { name: 'Завершить' })).toBeInTheDocument();
-  });
-
-  it('removing the chosen block leaves none chosen: the next block goes to the end of the page', () => {
+  it('what was added is brought into view inside the sheet, never by scrolling the landing', () => {
     const { container } = render(<MiniStudio />);
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить блок' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить блок «Текст»' }));
-    expect(pageBlocks(container)).toEqual(['Часть 1. Выручка', 'После каждого ответа будет пояснение.']);
-  });
-
-  it('a block moved by its tools past the page’s visible part is brought into it', () => {
-    const { container } = render(<MiniStudio />);
-    const canvas = container.querySelector('.ms-canvas') as HTMLElement;
+    const sheet = container.querySelector('.ms-sheet') as HTMLElement;
+    const page = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     const scrolled = vi.fn();
-    canvas.scrollTo = scrolled as unknown as HTMLElement['scrollTo'];
-    Object.defineProperty(canvas, 'scrollTop', { configurable: true, value: 0 });
-    // the canvas shows 0…300 px; the blocks are 130 px tall, 10 px apart, the first at 100
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
-      if (this === canvas) return DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 300 });
-      const index = [...canvas.querySelectorAll('.ms-blk')].indexOf(this);
-      return DOMRect.fromRect({ x: 0, y: 100 + index * 140, width: 460, height: 130 });
+    sheet.scrollTo = scrolled as unknown as HTMLElement['scrollTo'];
+    Object.defineProperty(sheet, 'scrollTop', { configurable: true, value: 40 });
+    // the sheet shows 0…400 px; the questions are 130 px tall, 10 px apart, the first at 100
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
+      if (this === sheet) return DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 400 });
+      return DOMRect.fromRect({ x: 0, y: 100 + [...sheet.querySelectorAll('.ms-q')].indexOf(this) * 140, width: 460, height: 130 });
     });
-    fireEvent.click(screen.getAllByText('Часть 1. Выручка')[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Опустить блок' }));
-    expect(pageBlocks(container)[1]).toBe('Часть 1. Выручка');
-    // the heading is second now and ends at 370: 70 px under the canvas, and 12 px of air
-    expect(scrolled).toHaveBeenCalledWith({ top: 70 + 12, behavior: 'smooth' });
-  });
-
-  it('on a wider screen the chosen block’s tools stand over its corner, with no bar under the page', () => {
-    windowIs(false);
-    const { container } = render(<MiniStudio />);
-    const tools = container.querySelector('.ms-tools') as HTMLElement;
-    expect(tools.closest('.ms-blk.is-sel')).not.toBeNull();
-    expect(container.querySelector('.ms-bar')).toBeNull();
-  });
-
-  it('on a phone the chosen block’s tools stand in a bar under the page, so they cover no block', () => {
-    windowIs(true);
-    const { container } = render(<MiniStudio />);
-    expect(container.querySelector('.ms-blk .ms-tools')).toBeNull();
-    const bar = container.querySelector('.ms-bar') as HTMLElement;
-    expect(bar.previousElementSibling).toBe(container.querySelector('.ms-canvas'));
-    // the question 1 is chosen: its kind, its points and its moves
-    expect(bar.querySelector('.ms-bar-l')?.textContent).toBe('Один ответ');
-    fireEvent.click(within(bar).getByRole('button', { name: 'Добавить балл' }));
-    expect(screen.getByText('3 балла')).toBeInTheDocument();
-    fireEvent.click(within(bar).getByRole('button', { name: 'Поднять блок' }));
-    expect(screen.getByText('Блок теперь 1-й из 2.')).toBeInTheDocument();
-    expect(pageBlocks(container)[0]).toMatch(/^Вопрос на/);
-    // a heading has no points
-    fireEvent.click(screen.getAllByText('Часть 1. Выручка')[0]);
-    expect(bar.querySelector('.ms-bar-l')?.textContent).toBe('Заголовок');
-    expect(within(bar).queryByRole('button', { name: 'Добавить балл' })).toBeNull();
-    // with no block chosen the bar stays, its tools inactive
-    fireEvent.click(within(bar).getByRole('button', { name: 'Удалить блок' }));
-    expect(container.querySelector('.ms-bar')).toBe(bar);
-    expect(bar.querySelector('.ms-bar-l')?.textContent).toBe('');
-    for (const name of ['Поднять блок', 'Опустить блок', 'Удалить блок']) expect(within(bar).getByRole('button', { name })).toBeDisabled();
-  });
-
-  it('the look’s row fades on the side where more of it is (a phone scrolls it sideways)', () => {
-    const { container } = render(<MiniStudio />);
-    const look = container.querySelector('.ms-look') as HTMLElement;
-    expect(look.className).toBe('ms-look');
-    Object.defineProperty(look, 'scrollWidth', { configurable: true, value: 600 });
-    Object.defineProperty(look, 'clientWidth', { configurable: true, value: 330 });
-    const at = (left: number) => {
-      Object.defineProperty(look, 'scrollLeft', { configurable: true, value: left });
-      fireEvent.scroll(look);
-      return [look.classList.contains('is-back'), look.classList.contains('is-more')];
-    };
-    expect(at(0)).toEqual([false, true]);
-    expect(at(120)).toEqual([true, true]);
-    expect(at(270)).toEqual([true, false]);
-    // within the row's padding of an end counts as the end
-    expect(at(262)).toEqual([true, false]);
-    expect(at(8)).toEqual([false, true]);
-  });
-
-  it('names its participant’s view with the page’s word for it', () => {
-    render(<MiniStudio />);
-    expect(screen.getByRole('button', { name: BUILDER_SECTION.takeTab })).toBeInTheDocument();
-  });
-
-  it('on a phone gives the participant’s view the page’s place (its rule outweighs the wider screens’ grid area)', async () => {
-    const css = (await sheet('miniStudio.css')).replace(/\/\*[\s\S]*?\*\//g, '');
-    const phone = css.indexOf('.ms > .ms-take {');
-    expect(phone).toBeGreaterThan(0);
-    expect(css.slice(css.lastIndexOf('@media', phone), phone)).toMatch(/^@media \(max-width: 699px\)/);
-    expect(css.slice(phone, css.indexOf('}', phone))).toMatch(/grid-row: 2 \/ 4;\s*grid-column: 1;/);
-    // the wider screens' rule is plainer (one class) and comes later: the phone's needs the weight of two
-    expect(css.indexOf('.ms-take {\n  grid-area: take;')).toBeGreaterThan(phone);
+    press('Вопрос');
+    expect(scrolled).toHaveBeenCalledWith({ top: 40 + 110 + 12, behavior: 'smooth' });
+    expect(page).not.toHaveBeenCalled();
+    box.mockRestore();
+    page.mockRestore();
   });
 });

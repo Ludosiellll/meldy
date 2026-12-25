@@ -102,15 +102,15 @@ describe('a press on the landing moves nothing', () => {
     }
   });
 
-  it('in the studio: the view switch shows one of two parts that are both always there', () => {
+  it('in the constructor: a tab changes no part of it, every part is there from the start', () => {
     const { container } = render(<MiniStudio />);
     const studio = container.querySelector('.ms') as HTMLElement;
     const before = layout(studio);
-    fireEvent.click(screen.getByRole('button', { name: 'Как видит участник' }));
-    expect(studio.dataset.view).toBe('take');
-    expect(layout(studio)).toBe(before);
-    fireEvent.click(screen.getByRole('button', { name: 'Страница' }));
-    expect(studio.dataset.view).toBe('page');
+    for (const [name, tab] of [['Глазами ученика', 'take'], ['Оформление', 'look'], ['Вопросы', 'write']]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(studio.dataset.tab).toBe(tab);
+      expect(layout(studio), name).toBe(before);
+    }
   });
 });
 
@@ -130,7 +130,7 @@ const STILL = new Set([
   'pointer-events',
   'cursor',
 ]);
-const STATE = /\.is-[\w-]+|\[data-(?:reveal|speaker|playing|fading|view)|\[aria-selected|:disabled/;
+const STATE = /\.is-[\w-]+|\[data-(?:reveal|speaker|playing|fading|tab)|\[aria-selected|:disabled/;
 
 function stateRules(css: string): Array<{ selector: string; props: string[] }> {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -154,9 +154,9 @@ describe('the rules that answer a state take no room', () => {
     for (const rule of rules) for (const prop of rule.props) expect(STILL.has(prop), `${rule.selector} { ${prop} }`).toBe(true);
   });
 
-  it('miniStudio.css: the phone view switch', async () => {
-    const rules = stateRules(await sheet('miniStudio.css')).filter((rule) => rule.selector.includes('data-view'));
+  it('miniStudio.css: a tab moves nothing outside: it never changes the size of the whole', async () => {
+    const rules = stateRules(await sheet('miniStudio.css')).filter((rule) => /\.ms\[data-tab='\w+'\]$/.test(rule.selector));
     expect(rules.length).toBeGreaterThan(0);
-    for (const rule of rules) for (const prop of rule.props) expect(STILL.has(prop), `${rule.selector} { ${prop} }`).toBe(true);
+    for (const rule of rules) for (const prop of rule.props) expect(['grid-template-rows', 'grid-template-areas'], `${rule.selector} { ${prop} }`).toContain(prop);
   });
 });

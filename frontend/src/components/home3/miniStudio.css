@@ -1,615 +1,125 @@
-/* The small studio on the landing: a light picture of the studio in both themes, as the app draws it.
+/* The small constructor on the landing: a light picture of the real one (studio/write/write.css) in both themes.
 
-   Its size (owner, 2026-10-21: «конструктор тестов неудобно просматривать на 100 приближении … нужно сделать что-то
-   с размерами»): on a tablet or a computer the whole studio is one window tall, the page under the site's top line
-   (68 px) with a little air: 100svh − 100 px, between 500 and 700 px. A 1366×768 laptop's window (about 657 px inside
-   the browser) gets 557 px, so the palette, the page and the participant's phone are all in view at 100 % zoom. The
-   columns follow from that height, never by scaling: the phone is half as wide as it is tall, the page between takes
-   the rest and scrolls inside itself; text keeps its pixel sizes. On a phone the page and the participant's view take
-   turns in one place of a fixed height (the switch on top), so neither pushes the other down.
-
-   On a phone (owner, 2026-10-22: the studio «looks bad on phones») the test gets the width: the frame's padding is
-   8 px, the blocks and the look lie on the frame itself (no white card around them), the blocks in two rows with
-   nothing hidden, the look in one row whose edge fades where more is to the side, and the selected block's tools in
-   a bar under the page (MiniStudio renders them there) so they cover nothing. A wider screen is as it was. */
+   Its size (owner, 2026-10-21: «конструктор тестов неудобно просматривать на 100 приближении»): on a tablet or a
+   computer the whole of it is one window tall, the page under the site's top line (68 px) with a little air:
+   100svh − 100 px, between 500 and 700 px. The pupil's phone is half as wide as it is tall, the sheet takes the rest
+   and scrolls inside itself; text keeps its pixel sizes. On a phone the sheet, the look and the pupil's view take turns
+   in one place of a fixed height, with the switch on top, so nothing pushes the others down. */
 .ms {
   --ms-acc: #2869dd;
+  --ms-ink: #0b121c;
+  --ms-muted: #4b515b;
+  --ms-line: #e3e3dd;
+  --ms-edge: #c9c9c1;
+  --ms-soft: #f7f7f3;
+  --ms-ok: #257c46;
   --ms-pad: 16px;
   --ms-h: clamp(500px, calc(100vh - 100px), 700px);
   --ms-h: clamp(500px, calc(100svh - 100px), 700px);
   --ms-phone-w: min(300px, calc((var(--ms-h) - 2 * var(--ms-pad) - 30px) / 2));
   display: grid;
-  gap: 12px;
+  gap: 12px 18px;
+  height: var(--ms-h);
   padding: var(--ms-pad);
+  grid-template-columns: minmax(0, 1fr) var(--ms-phone-w);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'tabs take' 'main take';
   border-radius: 32px;
   background: #ecece6;
-  color: #0b121c;
-  font-size: 14px;
-}
-/* a tablet: the palette over the page, the phone beside both */
-@media (min-width: 700px) {
-  .ms {
-    --ms-phone-w: min(260px, calc((var(--ms-h) - 2 * var(--ms-pad) - 30px) / 2));
-    height: var(--ms-h);
-    grid-template-columns: minmax(0, 1fr) var(--ms-phone-w);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      'pal take'
-      'work take';
-  }
-}
-/* a computer: palette, page, phone */
-@media (min-width: 1000px) {
-  .ms {
-    --ms-pad: 18px;
-    --ms-phone-w: min(300px, calc((var(--ms-h) - 2 * var(--ms-pad) - 30px) / 2));
-    gap: 14px;
-    grid-template-columns: 168px minmax(0, 1fr) var(--ms-phone-w);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'pal work take';
-  }
-}
-/* a phone: the switch, then the page (palette, look, page) or the participant's phone in the same place */
-@media (max-width: 699px) {
-  .ms {
-    --ms-pad: 8px;
-    gap: 8px;
-    height: min(680px, calc(100vh - 96px));
-    height: min(680px, calc(100svh - 96px));
-    min-height: 540px;
-    border-radius: 28px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    grid-template-areas:
-      'views'
-      'pal'
-      'work';
-  }
-  /* «.ms >» outweighs the plain .ms-take { grid-area: take } further down: without it the participant's view took an
-     area this grid has not got, a second column of 16 px that narrowed everything and drew the phone as a dot */
-  .ms > .ms-take {
-    grid-row: 2 / 4;
-    grid-column: 1;
-  }
-  .ms-pal,
-  .ms-work,
-  .ms-take {
-    transition: opacity 0.2s ease;
-  }
-  .ms[data-view='page'] .ms-take,
-  .ms[data-view='take'] .ms-pal,
-  .ms[data-view='take'] .ms-work {
-    visibility: hidden;
-    opacity: 0;
-  }
-}
-.ms-views {
-  display: none;
-}
-@media (max-width: 699px) {
-  .ms-views {
-    grid-area: views;
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-    background: #fff;
-  }
-  .ms-views button {
-    flex: 1 1 0;
-    height: 36px;
-    padding: 0 6px;
-    white-space: nowrap;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .ms-views button.is-on {
-    background: #0b121c;
-    color: #fff;
-  }
-}
-.ms button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.ms .st-ico {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: #4b515b;
-}
-
-/* the palette */
-.ms-pal {
-  grid-area: pal;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px;
-  border-radius: 20px;
-  background: #fff;
-}
-.ms-pal-h {
-  width: 100%;
-  margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.ms-pal-i {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: #f7f7f3;
-  font-size: 13.5px;
-  /* one line, read from the left: «Один ответ» wrapped onto two centred lines in the 148 px column */
-  white-space: nowrap;
-  text-align: left;
-}
-.ms-pal-i:hover,
-.ms-pal-i:focus-visible {
-  background: #e8effc;
-}
-.ms-pal-hint {
-  width: 100%;
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: #4b515b;
-}
-@media (min-width: 1000px) {
-  .ms-pal {
-    flex-direction: column;
-    flex-wrap: nowrap;
-  }
-  .ms-pal-i {
-    width: 100%;
-  }
-}
-@media (min-width: 700px) and (max-width: 999px) {
-  .ms-pal-h,
-  .ms-pal-hint {
-    display: none;
-  }
-}
-/* a phone: the blocks lie on the frame in two rows (three on a very narrow screen), every one in view */
-@media (max-width: 699px) {
-  .ms-pal {
-    padding: 0;
-    border-radius: 0;
-    background: none;
-  }
-  .ms-pal-h,
-  .ms-pal-hint {
-    display: none;
-  }
-  .ms-pal-i {
-    flex: 1 1 auto;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 10px;
-    border-radius: 12px;
-    background: #fff;
-  }
-  .ms-pal-i:hover,
-  .ms-pal-i:focus-visible,
-  .ms-pal-i:active {
-    background: #e8effc;
-  }
-}
-
-/* the look and the page */
-.ms-work {
-  grid-area: work;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  min-height: 0;
-}
-.ms-look {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 10px 12px;
-  border-radius: 18px;
-  background: #fff;
-}
-.ms-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.ms-choice-l {
-  margin-right: 4px;
-  font-size: 12px;
-  color: #4b515b;
-}
-.ms-choice button {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: #f3f3f0;
-  font-size: 12.5px;
-}
-.ms-choice button.is-on {
-  background: #0b121c;
-  color: #fff;
-}
-.ms-choice button:has(.ms-sw) {
-  width: 30px;
-  padding: 0;
-  justify-content: center;
-  background: transparent;
-}
-.ms-sw {
-  display: block;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-}
-.ms-choice button.is-on .ms-sw {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0b121c;
-}
-/* a phone: colour, font and background on the frame in one line that scrolls sideways; it reaches the frame's edges,
-   so a button is cut there, and the edge fades on the side where more is (MiniStudio's useEdges: is-more, is-back) */
-@media (max-width: 699px) {
-  .ms-look {
-    flex-wrap: nowrap;
-    gap: 8px 14px;
-    margin: 0 calc(-1 * var(--ms-pad));
-    padding: 0 var(--ms-pad);
-    border-radius: 0;
-    background: none;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .ms-look::-webkit-scrollbar {
-    display: none;
-  }
-  .ms-look.is-more {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  }
-  .ms-look.is-back {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px);
-    mask-image: linear-gradient(90deg, transparent, #000 28px);
-  }
-  .ms-look.is-back.is-more {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  }
-  .ms-choice {
-    flex-wrap: nowrap;
-    flex: none;
-  }
-  .ms-choice button {
-    flex: none;
-    background: #fff;
-  }
-  .ms-choice button.is-on {
-    background: #0b121c;
-  }
-  .ms-choice button:has(.ms-sw) {
-    background: transparent;
-  }
-  .ms-choice button.is-on .ms-sw {
-    box-shadow: 0 0 0 2px #ecece6, 0 0 0 4px #0b121c;
-  }
-}
-/* The page scrolls inside the canvas, as the participant's phone does: a block added below is brought into view here
-   (MiniStudio.showInCanvas), never by scrolling the landing. */
-.ms-canvas {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 16px;
-  border-radius: 22px;
-  background: #f3f3f0;
-}
-.ms[data-bg='soft'] .ms-canvas {
-  background: color-mix(in srgb, var(--ms-acc) 12%, #f7f7f3);
-}
-.ms[data-bg='image'] .ms-canvas {
-  background: #f6efe0 center / cover;
-}
-.ms-page {
-  display: grid;
-  gap: 8px;
-  max-width: 520px;
-  margin: 0 auto;
-}
-/* a short window: a lower cover, so the blocks under it are in view */
-@media (max-height: 820px) {
-  .ms-cover img {
-    aspect-ratio: 3 / 1;
-  }
-}
-.ms-cover,
-.ms-blk {
-  position: relative;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #e3e3dd;
-}
-.ms-cover {
-  overflow: hidden;
-}
-.ms-cover img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 2;
-  object-fit: cover;
-}
-.ms-cover-t {
-  margin: 0;
-  padding: 12px 14px 0;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: color-mix(in srgb, var(--ms-acc) 60%, #0b121c);
-}
-.ms-cover-s {
-  margin: 0;
-  padding: 2px 14px 12px;
-  font-size: 12.5px;
-  color: #4b515b;
-}
-.ms-blk {
-  padding: 12px 14px;
-  cursor: grab;
-  animation: ms-in 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.ms-blk.is-sel {
-  box-shadow: 0 0 0 2px var(--ms-acc);
-}
-.ms-blk.is-drop-before::before,
-.ms-blk.is-drop-after::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: 3px;
-  background: #2869dd;
-}
-.ms-blk.is-drop-before::before {
-  top: -6px;
-}
-.ms-blk.is-drop-after::after {
-  bottom: -6px;
-}
-@keyframes ms-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-}
-.ms[data-font='serif'] .ms-cover-t,
-.ms[data-font='serif'] .ms-b-h,
-.ms[data-font='serif'] .ms-t-h,
-.ms[data-font='serif'] .ms-t-cover p {
-  font-family: Georgia, 'Times New Roman', serif;
-  letter-spacing: 0;
-}
-.ms-b-h {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-.ms-b-p {
-  margin: 0;
-  font-size: 14px;
-  color: #3a404a;
-}
-.ms-b-img {
-  display: block;
-  width: 100%;
-  border-radius: 10px;
-}
-.ms-b-no {
-  margin: 0;
-  font-size: 11.5px;
-  color: #8a8f97;
-}
-.ms-b-no em {
-  font-style: normal;
-  font-weight: 600;
-  color: var(--ms-acc);
-}
-.ms-b-stem {
-  margin: 4px 0 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.ms-b-opt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 5px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px #ececE6;
-  font-size: 13px;
-}
-.ms-b-opt i {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px #b9bcc2;
-}
-.ms-b-opt.is-key {
-  box-shadow: inset 0 0 0 1.5px var(--ms-acc);
-}
-.ms-b-opt em {
-  margin-left: auto;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-  color: var(--ms-acc);
-}
-.ms-tools {
-  position: absolute;
-  right: 8px;
-  top: -20px;
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 999px;
-  background: #0b121c;
-}
-.ms-tools button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #fff;
+  color: var(--ms-ink);
   font-size: 15px;
-}
-.ms-tools button:hover,
-.ms-tools button:focus-visible {
-  background: rgba(255, 255, 255, 0.16);
-}
-.ms-finish {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: var(--ms-acc);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-}
-.ms-video {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  border-radius: 10px;
-  background: #14171c;
-  color: #fff;
-}
-.ms-video i {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.94);
-  color: #0b121c;
-}
-.ms-video svg {
-  width: 20px;
-  height: 20px;
-}
-.ms-video small {
-  position: absolute;
-  left: 10px;
-  top: 8px;
-  font-size: 11px;
-  color: #d0d4da;
-}
-.ms-said {
-  flex: none;
-  min-height: 1.4em;
-  margin: 0;
-  font-size: 13px;
   line-height: 1.4;
-  color: #4b515b;
 }
-.ms-bands {
-  flex: none;
-  margin: -6px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #6b7079;
-}
+.ms :is(button, input, textarea) { font: inherit; color: inherit; }
+.ms button { cursor: pointer; }
+.ms button:disabled { opacity: 0.35; cursor: default; }
+.ms :is(button, input):focus-visible { outline: 2px solid #2869dd; outline-offset: 2px; }
+.ms .st-ui-ico { flex: none; width: 18px; height: 18px; }
 
-/* a phone: less air around the page, so the test keeps its width; a lower cover; the selected block's tools in a bar
-   under the page, always there (inactive with no block chosen), so choosing a block moves nothing */
-@media (max-width: 699px) {
-  .ms-work {
-    gap: 8px;
-  }
-  .ms-canvas {
-    padding: 10px 8px;
-    border-radius: 20px;
-  }
-  .ms-cover img {
-    aspect-ratio: 3 / 1;
-  }
-  .ms-cover-t {
-    padding: 10px 12px 0;
-    font-size: 19px;
-  }
-  .ms-cover-s {
-    padding: 2px 12px 10px;
-  }
-  .ms-blk {
-    padding: 12px;
-  }
-  .ms-said {
-    padding: 0 4px;
-  }
-  .ms-bands {
-    margin-top: -4px;
-    padding: 0 4px;
-  }
-}
-.ms-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding-left: 4px;
-}
-.ms-bar-l {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.ms-bar .ms-tools {
-  position: static;
-  flex: none;
-  padding: 4px;
-}
-.ms-bar .ms-tools button {
-  width: 36px;
-  height: 36px;
-  font-size: 17px;
-}
-.ms-bar .ms-tools button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
+/* the switch: two on a computer, where the pupil's phone is always in view, three on a phone */
+.ms-tabs { grid-area: tabs; justify-self: start; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #fff; }
+.ms-tabs button { height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.ms-tabs button[aria-pressed='true'] { background: var(--ms-ink); color: #fff; }
+
+/* the sheet */
+.ms-sheet, .ms-look { grid-area: main; min-width: 0; min-height: 0; }
+.ms-sheet { overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px 20px 68px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--ms-line); }
+.ms-title { display: block; width: 100%; padding: 0; border: 0; background: none; line-height: 1.2; letter-spacing: -0.03em; }
+.ms .ms-title { font-size: 26px; font-weight: 600; }
+.ms-title:focus-visible { outline: none; box-shadow: 0 2px 0 #2869dd; }
+.ms-sub { margin: 2px 0 10px; color: var(--ms-muted); }
+.ms-q { position: relative; margin: 0 -14px 4px -54px; padding: 10px 14px 10px 54px; border-radius: 18px; cursor: text; }
+.ms-q:not([data-open]):hover { background: var(--ms-soft); }
+.ms-q[data-open] { margin-block: 6px 10px; padding-block: 14px 8px; background: var(--ms-soft); box-shadow: inset 0 0 0 1px var(--ms-line); cursor: default; }
+.ms-no { position: absolute; top: 9px; left: 12px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--ms-edge); background: #fff; font-size: 14px; font-weight: 600; }
+.ms-q[data-open] .ms-no { top: 20px; background: var(--ms-ink); color: #fff; box-shadow: none; }
+.ms-q-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.ms-stem { min-width: 0; padding: 0; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+.ms .ms-stem { font-size: 16px; font-weight: 500; }
+.ms-stem[data-empty] { opacity: 0.6; }
+.ms-pts-l { flex: none; color: var(--ms-muted); font-size: 13px; }
+.ms-opts { display: grid; gap: 2px; margin-top: 6px; }
+.ms-opts[data-edit] { gap: 7px; margin-top: 10px; }
+.ms-o { display: flex; align-items: center; gap: 10px; min-height: 36px; overflow-wrap: anywhere; }
+.ms-o[data-right] { font-weight: 500; }
+.ms-letter { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ms-edge); transition: background-color 0.15s ease, color 0.15s ease; }
+.ms .ms-letter { font-size: 15px; font-weight: 600; }
+.ms-letter::after { content: ''; position: absolute; inset: -5px; }
+.ms-letter:hover { box-shadow: inset 0 0 0 2px var(--ms-ok); }
+.ms .ms-letter[aria-pressed='true'], .ms .ms-tf button[aria-pressed='true'] { background: var(--ms-ok); color: #fff; box-shadow: none; }
+.ms-tf { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ms-tf button { min-width: 108px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--ms-edge); }
+.ms-tf button:hover { box-shadow: inset 0 0 0 2px var(--ms-ok); }
+.ms-word { margin: 6px 0 0; color: var(--ms-muted); }
+.ms-word b { color: var(--ms-ok); font-weight: 600; }
+.ms-word-in { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.ms-word-in .ms-line { flex: 0 1 280px; }
+
+/* a line to write in: the copy behind the field holds its height */
+.ms-line { display: flex; align-items: center; flex: 1 1 auto; gap: 6px; min-width: 0; min-height: 42px; padding: 0 6px 0 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--ms-line); }
+.ms-line:hover { box-shadow: inset 0 0 0 1px var(--ms-edge); }
+.ms-line:focus-within { box-shadow: inset 0 0 0 2px #2869dd; }
+.ms-line[data-f='stem'] { font-size: 16px; font-weight: 500; }
+.ms-line em { flex: none; padding-right: 4px; color: var(--ms-ok); font-size: 13px; font-style: normal; font-weight: 600; }
+.ms-grow { flex: 1 1 auto; display: grid; min-width: 0; }
+.ms-grow::after { content: attr(data-text) ' '; visibility: hidden; }
+.ms-grow::after, .ms-grow textarea { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 9px 0; border: 0; background: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ms-grow textarea { width: 100%; height: 100%; outline: 0; resize: none; overflow: hidden; }
+.ms :is(textarea, input)::placeholder { color: var(--ms-muted); opacity: 0.8; }
+.ms-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; }
+.ms .ms-x { color: var(--ms-muted); }
+.ms-x:hover { background: #ecece6; }
+.ms-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 40px; margin-top: 2px; }
+.ms-ask { display: flex; align-items: center; gap: 8px; margin: 0; color: #7a5a12; font-size: 14px; font-weight: 500; }
+.ms-q-top ~ .ms-ask { margin-top: 6px; }
+.ms-ask::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #f4c45b; }
+.ms-plain { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: none; font-size: 14px; }
+.ms .ms-plain { font-size: 14px; font-weight: 500; }
+.ms-plain:hover { background: #ecece6; }
+.ms-under .ms-plain { margin-left: -6px; }
+.ms-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--ms-line); }
+.ms-pts { display: inline-flex; align-items: center; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--ms-line); font-size: 14px; }
+.ms-pts button { width: 36px; height: 38px; padding: 0; border: 0; background: none; }
+.ms-foot-r { display: flex; }
+.ms-foot-r button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; }
+.ms-foot-r button:not(:disabled):hover { background: #ecece6; }
+.ms-add { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 12px; }
+.ms-ink { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; margin-right: 4px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: var(--ms-ink); }
+.ms .ms-ink { color: #fff; font-weight: 500; }
+.ms-said { min-height: 1.4em; margin: 8px 0 0; color: var(--ms-muted); font-size: 14px; }
+
+/* the look */
+.ms-look { display: none; align-content: start; gap: 20px; overflow-y: auto; padding: 24px 28px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--ms-line); }
+.ms[data-tab='look'] .ms-look { display: grid; }
+.ms[data-tab='look'] .ms-sheet { visibility: hidden; }
+.ms-choice { display: grid; gap: 8px; }
+.ms-choice-l { font-weight: 500; }
+.ms-choice-b { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-choice button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--ms-edge); }
+.ms-choice button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ms-ink); font-weight: 500; }
+.ms-choice button:has(.ms-sw) { padding: 0; }
+.ms-sw { display: block; width: 24px; height: 24px; border-radius: 50%; }
+.ms-look-n { margin: 0; color: var(--ms-muted); font-size: 14px; }
 
 /* the participant's phone: as tall as the studio leaves it, half as wide */
 .ms-take {
@@ -637,9 +147,6 @@
   background: #0b121c;
 }
 @media (max-width: 699px) {
-  .ms-take-h {
-    display: none;
-  }
   .ms-phone {
     width: min(100%, 310px);
   }
@@ -681,145 +188,78 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.ms-t-card {
-  padding: 12px;
-  border-radius: 16px;
-  background: #fff;
+.ms-t-card { min-width: 0; margin: 0; padding: 12px; border: 0; border-radius: 16px; background: #fff; }
+.ms-t-cover { overflow: hidden; padding: 0 0 10px; }
+.ms-t-cover img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; }
+.ms-t-cover p { margin: 0; padding: 10px 12px 0; color: color-mix(in srgb, var(--ms-acc) 60%, #0b121c); font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ms-t-cover small { padding: 0 12px; color: var(--ms-muted); font-size: 13px; }
+.ms[data-font='serif'] :is(.ms-t-cover p, .ms-t-q legend, .ms-t-band) { font-family: Georgia, 'Times New Roman', serif; }
+.ms-t-q { animation: ms-in 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+/* a legend stands on the card's edge unless it floats */
+.ms-t-q legend { float: left; width: 100%; margin-bottom: 4px; padding: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ms-t-q legend + * { clear: both; }
+.ms-t-opt { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; padding: 8px 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--ms-line); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
+.ms-t-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.ms-t-opt i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #b9bcc2; }
+.ms-t-opt[data-on] { box-shadow: inset 0 0 0 2px var(--ms-acc); }
+.ms-t-opt[data-on] i { background: var(--ms-acc); box-shadow: inset 0 0 0 3px #fff, 0 0 0 1.5px var(--ms-acc); }
+.ms-t-opt:has(input:focus-visible) { outline: 2px solid var(--ms-acc); outline-offset: 2px; }
+.ms-t-in { width: 100%; height: 42px; margin-top: 4px; padding: 0 12px; border: 0; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--ms-edge); }
+.ms-t-wait { margin: 0; padding: 12px; border: 1.5px dashed color-mix(in srgb, var(--ms-ink) 35%, transparent); border-radius: 16px; background: color-mix(in srgb, #fff 60%, transparent); font-size: 14px; }
+.ms-t-go { justify-self: start; min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ms-acc); }
+.ms .ms-t-go { color: #fff; font-weight: 500; }
+.ms-t-result { display: grid; gap: 4px; }
+.ms-t-meta { margin: 0; color: var(--ms-muted); font-size: 14px; }
+.ms-t-score { margin: 4px 0 0; font-size: 34px; font-weight: 600; line-height: 1.2; letter-spacing: -0.04em; }
+.ms-t-band { margin: 8px 0 10px; color: var(--ms-acc); font-size: 18px; font-weight: 600; }
+@keyframes ms-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+/* a computer: the third tab is the phone that stands beside the sheet */
+@media (min-width: 700px) {
+  .ms-tabs button[data-tab='take'] { display: none; }
 }
-.ms-t-cover {
-  overflow: hidden;
-  padding: 0;
+@media (min-width: 1000px) {
+  .ms { --ms-pad: 18px; }
 }
-.ms-t-cover img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 2;
-  object-fit: cover;
-}
-.ms-t-cover p {
-  margin: 0;
-  padding: 10px 12px 12px;
-  font-size: 16px;
-  font-weight: 600;
-}
-.ms-t-h {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-.ms-t-p,
-.ms-t-cap {
-  margin: 0;
-  font-size: 13px;
-  color: #3a404a;
-}
-.ms-t-cap {
-  margin-top: 6px;
-  font-size: 12px;
-}
-.ms-t-img {
-  margin: 0;
-}
-.ms-t-img img {
-  display: block;
-  width: 100%;
-  border-radius: 10px;
-}
-.ms-t-img figcaption {
-  margin-top: 6px;
-  font-size: 12px;
-  color: #4b515b;
-}
-.ms-t-q {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ms-t-q legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.ms-t-opt {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 9px 10px;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px #e3e3dd;
-  font-size: 13px;
-  cursor: pointer;
-}
-.ms-t-opt input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.ms-t-opt i {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px #b9bcc2;
-}
-.ms-t-opt.is-on {
-  box-shadow: inset 0 0 0 2px var(--ms-acc);
-}
-.ms-t-opt.is-on i {
-  background: var(--ms-acc);
-  box-shadow: inset 0 0 0 3px #fff, 0 0 0 1.5px var(--ms-acc);
-}
-.ms-t-opt:has(input:focus-visible) {
-  outline: 2px solid var(--ms-acc);
-  outline-offset: 2px;
-}
-/* two classes, so that the white outweighs «.ms button»'s own colour */
-.ms .ms-t-finish,
-.ms .ms-t-again {
-  justify-self: start;
-  height: 40px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ms-acc);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-}
-.ms-t-finish:disabled {
-  opacity: 0.5;
-}
-.ms-t-result {
-  display: grid;
-  gap: 4px;
-}
-.ms-t-meta {
-  margin: 0;
-  font-size: 12.5px;
-  color: #4b515b;
-}
-.ms-t-score {
-  margin: 4px 0 0;
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-}
-.ms-t-band {
-  margin: 8px 0 10px;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--ms-acc);
+/* a phone: the sheet, the look or the pupil's view under the switch; with the look the pupil's view stands below it */
+@media (max-width: 699px) {
+  .ms {
+    --ms-pad: 8px;
+    gap: 8px;
+    height: min(680px, calc(100vh - 96px));
+    height: min(680px, calc(100svh - 96px));
+    min-height: 540px;
+    border-radius: 28px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'tabs' 'main';
+  }
+  .ms-tabs { justify-self: stretch; }
+  .ms-tabs button { flex: 1 1 auto; height: 40px; padding: 0 6px; font-size: 13.5px; }
+  .ms > .ms-take { grid-area: main; }
+  .ms-take-h { display: none; }
+  .ms:not([data-tab='take'], [data-tab='look']) .ms-take, .ms[data-tab='take'] .ms-sheet { visibility: hidden; }
+  .ms[data-tab='look'] { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'tabs' 'look' 'main'; }
+  .ms[data-tab='look'] .ms-look { grid-area: look; gap: 12px; padding: 14px; border-radius: 20px; }
+  .ms[data-tab='look'] .ms-sheet { display: none; }
+  .ms-look-n { display: none; }
+  .ms-choice { gap: 6px; }
+  .ms-choice button { padding: 0 12px; font-size: 14px; }
+  .ms-sheet { padding: 18px 14px 16px; border-radius: 20px; }
+  .ms-q, .ms-q[data-open] { margin-inline: -8px; padding-inline: 46px 8px; }
+  .ms-no { left: 8px; }
+  .ms-q[data-open] { padding-inline: 10px; }
+  .ms-q[data-open] .ms-no { position: static; margin-bottom: 8px; }
+  .ms .ms-grow textarea, .ms .ms-t-in { font-size: 16px; } /* Safari zooms into a smaller field */
+  .ms .ms-title { font-size: 23px; }
+  .ms-grow::after { font-size: 16px; }
+  .ms-letter { width: 38px; height: 38px; }
+  .ms-line em { display: none; }
+  .ms-x { width: 38px; height: 38px; }
+  .ms-pts button, .ms-foot-r button { width: 42px; height: 42px; }
+  .ms-tf button { flex: 1 1 0; min-width: 0; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ms-blk {
-    animation: none;
-  }
-  .ms-pal,
-  .ms-work,
-  .ms-take {
-    transition: none;
-  }
+  .ms-t-q { animation: none; }
+  .ms-letter { transition: none; }
 }

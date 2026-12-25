@@ -190,12 +190,12 @@ export const GAME = {
 } as const;
 
 /** The small studio's switch on a phone (MiniStudio): the participant's view, which a wider screen shows on the right. */
-const TAKE_TAB = 'Как видит участник';
+const TAKE_TAB = 'Глазами ученика';
 
 export const BUILDER_SECTION = {
   title: 'Конструктор тестов',
   /** The last sentence is the exam's group line (containers/GroupLine: the group's numbers, never a name). */
-  text: 'Добавьте блок, смените цвет и фон прямо здесь. Контрольную отправьте ссылкой или QR-кодом. Ученикам не нужен аккаунт, а их ответы вы видите сразу. Экзамен можно открыть всей группе и видеть, как она готовится.',
+  text: 'Напишите вопрос прямо здесь и нажмите на букву верного ответа. Готовый тест отправляют ссылкой или QR-кодом. Ученикам не нужен аккаунт, а их ответы вы видите сразу. Экзамен можно открыть всей группе и видеть, как она готовится.',
   takeTab: TAKE_TAB,
 } as const;
 
