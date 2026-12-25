@@ -143,7 +143,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
 
   // ── the 3D scene ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, rowsRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
+  const { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, belowRef, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: false, margins: MARGINS });
   const placesRef = useRef(3);
   placesRef.current = Math.min(3, (rs?.top ?? dbTop(s))?.length ?? 3);
 
@@ -347,7 +347,7 @@ export function StandScreen({ gameId, api, game, state: s, info, joinUrl, onAgai
         </section>
 
         {inQuestion && q ? (
-          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} rowsRef={rowsRef} />
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={keys && res ? res.counts : null} pics={pics.options} countRefs={countRefs} belowRef={belowRef} />
         ) : null}
         </div>
 

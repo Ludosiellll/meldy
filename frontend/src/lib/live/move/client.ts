@@ -13,6 +13,7 @@
  *   `stand` and calls `onStand`; at the question's zero it lets the stick go by itself until the next state.
  * - The place the round is played in is `world`; its map comes with the room's «map» event just before the state.
  */
+import { withGameText } from '../../gameText';
 import { SnapshotBuffer, ServerClock, type Pose } from './interp';
 import { CommandClock, Predictor } from './predict';
 import {
@@ -321,7 +322,7 @@ export class MoveClient {
         if (typeof msg.c === 'number') this.rttMs = this.now() - msg.c;
         break;
       case 'stand': {
-        const m = parseStand(msg);
+        const m = withGameText(parseStand(msg));
         if (!m) return;
         if (m.k === 'hello') this.stand = { ...this.stand, hello: m };
         else if (m.k === 'state') this.stand = { ...this.stand, state: m };

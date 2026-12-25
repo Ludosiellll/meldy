@@ -4,12 +4,13 @@
  * without a render (the timer, the counts, the pills), and its moments as sounds.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
-import type { StandState } from '../../../lib/live/move';
+import type { Pose, StandState } from '../../../lib/live/move';
 import type { BossKind, RosterRow } from '../../../lib/live/types';
 import { nb } from '../host/copy';
+import { STAGE_H } from '../host/layout';
 import type { HostSound } from '../host/sound';
 import { CuePlayer } from './cues';
-import type { TimerFace } from './plan';
+import { tally, timerFace, type TimerFace } from './plan';
 import type { StandRoom } from './room';
 import { StandScene, type SceneOptions, type StandHud } from './scene';
 import { useBlow } from './useBlow';
@@ -42,7 +43,7 @@ export interface StageScene {
   frozenRef: RefObject<HTMLElement>;
   frozenPillRef: RefObject<HTMLElement>;
   /** How many rows the answers under the board take (RoundBoard writes it): the round leaves room for the second. */
-  rowsRef: MutableRefObject<number>;
+  belowRef: MutableRefObject<number>;
   /** The kit is loaded and draws. */
   ready: boolean;
   /** The 3D did not start (no WebGL). */
@@ -66,8 +67,9 @@ function viewKnobs(): SceneOptions['view'] {
   };
 }
 
-/** A second row of answers, a share of the stage's height: a chip and the gap over it (stand.css). */
-const SECOND_ROW = 64 / 900;
+/** The clear strip between the answers and the picture, a share of the stage's height, and the most the picture gives way. */
+const CLEAR = 0.012;
+const MOST = 0.16;
 
 /** ?bench: the scene for the scripts (scripts/stand-local.mjs, mixed-local.mjs). */
 function expose(scene: StandScene): void {
@@ -110,7 +112,7 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
   const ghostPillRef = useRef<HTMLElement>(null);
   const frozenRef = useRef<HTMLElement>(null);
   const frozenPillRef = useRef<HTMLElement>(null);
-  const rowsRef = useRef(1);
+  const belowRef = useRef(0);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [plain, setPlain] = useState(false);
@@ -155,7 +157,7 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!room || !canvas) return undefined;
-    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view, mixed: battle, world, second: () => (rowsRef.current > 1 ? SECOND_ROW : 0) });
+    const scene = new StandScene(canvas, room, hud, bossKind, { margins, view, mixed: battle, world, second: () => Math.min(MOST, Math.max(0, belowRef.current / STAGE_H + CLEAR - margins.top)) });
     sceneRef.current = scene;
     latest.current.prepare?.(scene);
     scene.start().then(
@@ -172,11 +174,29 @@ export function useStageScene({ room, bossKind, sound, rs, roster, battle, margi
     };
   }, [room, hud, bossKind, battle, margins, view, world]);
 
+  // no 3D on this computer: the board still needs its clock and its counts, which the scene writes otherwise
+  useEffect(() => {
+    if (!failed || !room) return undefined;
+    const poses = new Map<number, Pose>();
+    const sums = { counts: [] as number[], alive: 0, ghosts: 0, iced: 0 };
+    const tell = () => {
+      const { client } = room;
+      const { state, hello } = client.stand;
+      hud.timer(timerFace(state, client.serverNow(), hello?.alarm_ms ?? 3000));
+      client.frameInto(poses);
+      tally(Array.from(poses.values(), (p) => p.flags), state?.q?.options.length ?? 0, sums);
+      hud.tally(sums.counts, sums.alive, sums.ghosts, sums.iced);
+    };
+    tell();
+    const timer = setInterval(tell, 200);
+    return () => clearInterval(timer);
+  }, [failed, room, hud]);
+
   // a hero changed in the lobby reaches the projector through the database's roster (the room keeps the first look)
   const looks = useMemo(() => new Map<string, unknown>(roster.map((r) => [r.player_id, r.look])), [roster]);
   useEffect(() => {
     sceneRef.current?.setLooks(looks);
   }, [looks, room, ready]);
 
-  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, rowsRef, ready, failed, plain, told };
+  return { canvasRef, sceneRef, timerRef, countRefs, aliveRef, ghostsRef, ghostPillRef, frozenRef, frozenPillRef, belowRef, ready, failed, plain, told };
 }

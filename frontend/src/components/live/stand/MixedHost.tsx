@@ -168,14 +168,14 @@ interface BoardProps {
   countRefs: RefObject<Array<HTMLElement | null>>;
   frozenRef: RefObject<HTMLElement>;
   frozenPillRef: RefObject<HTMLElement>;
-  rowsRef?: MutableRefObject<number>;
+  belowRef?: MutableRefObject<number>;
   loading: boolean;
   failed: boolean;
   lost: boolean;
 }
 
 /** The movement round over the arena, in the stage's units (HostScreen's stage, its bar above). */
-export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, rowsRef, loading, failed, lost }: BoardProps) {
+export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countRefs, frozenRef, frozenPillRef, belowRef, loading, failed, lost }: BoardProps) {
   const width = useStageWidth();
   const [big, setBig] = useState(false);
   // the room's picture of this question when it has one, else the database's
@@ -239,7 +239,7 @@ export function MixedBoard({ s, rs, told, pics, reveal, nameOf, timerRef, countR
             ))}
           </ol>
         ) : q ? (
-          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={counts} pics={ownPics?.options} countRefs={countRefs} rowsRef={rowsRef} />
+          <RoundOptions key={`o${qi}`} options={q.options} keys={keys} counts={counts} pics={ownPics?.options} countRefs={countRefs} belowRef={belowRef} />
         ) : null}
       </div>
 
@@ -303,7 +303,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
 
   // ── the 3D arena: loaded in the lobby, drawn only during movement rounds ──
   const sound = useMemo(() => hostSound(), []);
-  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, rowsRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, belowRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, prepare: (scene) => { if (!on) scene.pause(); } });
   useEffect(() => {
     if (on) sceneRef.current?.resume();
     else sceneRef.current?.pause();
@@ -332,7 +332,7 @@ export default function MixedHost({ syncRef, ...props }: MixedHostProps) {
       countRefs={countRefs}
       frozenRef={frozenRef}
       frozenPillRef={frozenPillRef}
-      rowsRef={rowsRef}
+      belowRef={belowRef}
       loading={!ready && !failed}
       failed={failed}
       lost={lost || (!view?.welcome && ready)}

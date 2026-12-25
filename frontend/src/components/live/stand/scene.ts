@@ -57,7 +57,7 @@ export interface SceneOptions {
    * it nothing is drawn before the room speaks.
    */
   world?: StandWorld;
-  /** The share of the screen's height a second row of answers takes under the board now. */
+  /** The share of the screen's height the board and its answers take now below `margins.top`. */
   second?: () => number;
 }
 

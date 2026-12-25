@@ -449,7 +449,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
   }, [sound]);
 
   // ── the 3D arena: the whole game ──
-  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, rowsRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, world: STAND_WORLD, prepare: (scene) => scene.setFormation(!on) });
+  const { canvasRef, sceneRef, timerRef, countRefs, frozenRef, frozenPillRef, belowRef, ready, failed, plain, told } = useStageScene({ room, bossKind, sound, rs, roster: s.roster, battle: true, margins: BATTLE_MARGINS, world: STAND_WORLD, prepare: (scene) => scene.setFormation(!on) });
   useEffect(() => {
     sceneRef.current?.setFormation(!on);
   }, [on, ready, sceneRef]);
@@ -765,7 +765,7 @@ export default function BattleHost({ syncRef, ...props }: BattleHostProps) {
           countRefs={countRefs}
           frozenRef={frozenRef}
           frozenPillRef={frozenPillRef}
-          rowsRef={rowsRef}
+          belowRef={belowRef}
           loading={!ready && !failed}
           failed={failed}
           lost={lost || (!view?.welcome && ready)}

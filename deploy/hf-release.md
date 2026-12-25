@@ -28,6 +28,10 @@ is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api
   - A pupil who comes back after an hour gets the questions as they are now, and reads which one to answer again.
   - The old constructor opens with `?old=1` in the address, for a way back; no screen leads to it. It lists the unfinished
     questions of the new one.
+  - Games, found by playing 61.6 on the live site: a formula of a question is shown as text («H₂SO₄») on the projector, on
+    the phone, in the duel and in the challenge; before, the raw `$H_2SO_4$` stood there. On a computer that cannot draw 3D
+    the clock and the counts run, and the message no longer sends the teacher to another browser. The picture gives way to
+    a board with a picture, a long question or two rows of answers, so the signs on the field are not covered.
 - **Known limits**:
   - The migration `20261223120000_constructor_drafts` has to be on the database first. Without it the new constructor
     does not open a test: it says «Не получилось. Попробуйте ещё раз». «Вопросы и ключи» opens, but its
