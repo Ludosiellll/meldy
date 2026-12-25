@@ -28,4 +28,6 @@
 
 Для телефона то же с `scale=960:-2`, `-level 4.0`, `-crf 33`. На сайт ролик кладёт `frontend/scripts/footage-parts.mjs` (имена `landing-film-wide` и `landing-film-phone`, обложка `out/f0000.png`), определения живут в `frontend/src/lib/footage.ts`. Последний рисунок `out/f0566.png` лежит там же как `landing-film-end-<хеш>-poster.webp`.
 
+Фигура в конце главной (`frontend/src/components/home3/kneel.webp`, тот же герой на колене с мячом в руке) рисуется этим же кодом: `node kneel.cjs лист.png`, потом уменьшить до 576 × 480 и сохранить в WebP с качеством 90.
+
 Только отдельные кадры: `node draw.cjs out 0 1 2:8,17` — сцена 2, кадры 8 и 17. Кисти крупно: `node zoom.cjs лист.png 6:27 7:49`.

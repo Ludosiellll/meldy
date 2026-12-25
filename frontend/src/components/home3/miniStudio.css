@@ -776,8 +776,9 @@
   outline: 2px solid var(--ms-acc);
   outline-offset: 2px;
 }
-.ms-t-finish,
-.ms-t-again {
+/* two classes, so that the white outweighs «.ms button»'s own colour */
+.ms .ms-t-finish,
+.ms .ms-t-again {
   justify-self: start;
   height: 40px;
   padding: 0 20px;

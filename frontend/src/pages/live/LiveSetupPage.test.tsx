@@ -150,6 +150,23 @@ describe('«Провести игру»', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Мини-игра с движением' })).getByRole('radio', { name: 'Нет' })).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('the picture is a frame of the game picked, with the boss picked', async () => {
+    const view = await open('/live/new?c=c1');
+    const shown = () => [...view.container.querySelectorAll('.lvs-scene img')].map((i) => i.getAttribute('src')?.match(/([a-z]+-[a-z]+)\.webp/)?.[1]);
+    expect(shown()).toEqual(['battle-clock']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Скелет' }));
+    expect(shown()).toEqual(['battle-skeleton']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Все вопросы' }));
+    expect(shown()).toEqual(['stand-skeleton']);
+    cleanup();
+    flags.kindPick = true;
+    const picked = await open('/live/new?c=c1&mode=stand&kind=snow');
+    expect(picked.container.querySelector('.lvs-scene img')?.getAttribute('src')).toMatch(/snow-clock/);
+    cleanup();
+    const mix = await open('/live/new?c=c1&mode=stand');
+    expect(mix.container.querySelectorAll('.lvs-scene img')).toHaveLength(4);
+  });
+
   it('«Нет» after «Все вопросы»: the battle\'s own times again, no boss, no mini-game', async () => {
     const create = vi.spyOn(server, 'create');
     await open('/live/new?c=c1');

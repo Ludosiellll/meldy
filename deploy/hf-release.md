@@ -4,6 +4,51 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-25 — Release 61.7: the main page rebuilt, with all five games on it (from the commit of this entry)
+
+- **Why**: the owner, 23.12: «на главном экране тоже это все отразить надо, плюс в целом его переделать можешь покрасивее
+  как-то (я про тот который с роликом)».
+- **Before this goes out**: the migration 20261223090000 must be live and the two new games released. The commit turns on
+  ROUND_KIND_PICK (the teacher chooses the mini-game) and NEW_GAMES_READY (the main page and «Игры» name the two new
+  games); without the migration a teacher's choice is lost without a word.
+- **What**:
+  - **The first screen**: the film lies on the page's own white, without a card. Beside it the headline, one sentence and
+    one blue button; under them two doors, «Я учусь» and «Я преподаю», each with its account link. The menu appears once
+    the first screen has gone. The page is about a quarter shorter.
+  - **The games**: a row with the five names and one large recording of the projector with a pupil's phone in front of it.
+    A press on a name changes both, and the field takes the colours of the game: night, park, snow. «Провести игру» stays
+    in the same view.
+  - **The recordings are new**, all five: «Встань на ответ», «Убеги от Дедлайна», «Битва с монстром», «Полоса
+    препятствий» and «Снежки», 8 to 11 seconds each, with 24 made-up pupils, one of them «Вы». The projector and the phone
+    are drawn from the same game at the same milliseconds. `node scripts/landing-clips.mjs` makes them all again.
+  - **Study, the constructor, the end**: the exam's part opens on results, the small constructor stands on a light field,
+    and the page ends with the student of the film beside the button.
+  - **The picture of the game in the setup** (`/live/new`; the owner, 25.12: the flat drawing shows nothing of the game).
+    Now it is a close frame of the real 3D game: the one picked, with the boss picked, or the four mini-games together for
+    «Все по очереди». Ten pictures, 27 to 36 KB each (`components/games/GameScene`); only the ones shown are fetched.
+  - **«Битва с монстром», in class too**: when everybody had answered early, the monster's health showed the damage for
+    0.7 s, jumped back to full and only then fell with the hits. Now it waits for the first hit.
+  - The site's name in the tab, the link preview, the manifest, both READMEs and the sign-in page's film follow; the
+    READMEs name five games.
+- **Known limits**:
+  - The recordings of the two new games are up to 985 KB on the projector, a little over the 900 KB of the others: the
+    park and the snow move all over. A game's recordings are fetched only when its name is pressed.
+  - «Игры», the guide's films and the sign-in page still play the older recording of «Встань на ответ», with the
+    characters as they were.
+  - The duel and the challenge by link are still drawn flat, on their setup pages and in play; so are the characters on a
+    pupil's phone outside the movement rounds.
+  - The movement rounds were recorded with 10 seconds a question. In the battle's recording the pupils answer sooner than
+    a class would.
+- **Checks**: on the released code the full Vitest run (8086: 8083 passed, 3 skipped), the type check, the build and the
+  size check. Before that, on its own branch: 989 tests in the 56 files that can reach the recordings, the games' data and the battle's screen; the type
+  check, the production build, the size check of the Space's files; the scan for generic design and wording with the
+  Russian rules, 17 hits looked at, none in the page's texts. The health bar has a test that failed before its fix. The
+  built page in Chrome at 1366 × 640, 1440 × 900, 1532 × 734, 1920 × 970, 390 × 844 and 360 × 640, light and dark, each of
+  the five games pressed: no sideways scroll, no layout shift (measured at 1440 and 390), the two recordings at most 0.02 s
+  apart. 267 KB before the load event on a computer and 262 KB on a phone; a scroll to the end adds 4.1 MB and 3.4 MB. Each
+  recording looked at round the blow and at the loop's seam. Not checked: a real phone,
+  Safari and Firefox, a slow connection with the new recordings.
+
 ## 2026-12-23 — Release 61.6: two new mini-games, and the run to the answer is redrawn (from the commit of this entry)
 
 - **Why**: the owner: «я еще хочу чтобы ты улучшил режимы игры (тот где бег к нужному ответу, оптимизировал, сделал лучше

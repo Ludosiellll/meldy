@@ -3,19 +3,20 @@ import indexHtml from '../../index.html?raw';
 import viteConfigSource from '../../vite.config.ts?raw';
 import readme from '../../../README.md?raw';
 import readmeHf from '../../../README_HF.md?raw';
-import ogImage from '../../public/og-image-4.jpg?inline';
+import ogImage from '../../public/og-image-5.jpg?inline';
 import icon192 from '../../public/pwa-192x192.png?inline';
 import icon512 from '../../public/pwa-512x512.png?inline';
 import iconMaskable from '../../public/pwa-maskable-512x512.png?inline';
 import appleTouchIcon from '../../public/apple-touch-icon.png?inline';
 import { HEADLINE, LEAD, SAMPLE_TEST_URL, SITE_TITLE_V3 } from '../pages/Landing';
 import { SITE_TITLE } from '../lib/useDocumentTitle';
+import { landingGames } from '../components/home3/games';
 
 /**
  * One face on every entry: the page title, the link preview, the manifest and the README say what
  * the landing says (notes: 10_Project/CodingFest_11_Improvement_Plan_2026-10-07, «Одно лицо на всех входах»).
  */
-const TITLE = 'Meldy — подготовка к экзамену и конструктор тестов';
+const TITLE = 'Meldy — подготовка к экзамену, тесты и игры для класса';
 const SITE = 'https://ludosiel-studyforge.hf.space/';
 /** Older faces: the 2026-10 «тренажёр» and its promise, and the tagline before it. */
 /** The old faces, and the cheat sheet (it left the product on 2026-10-21: «Осталось выучить» instead). */
@@ -76,7 +77,7 @@ describe('index.html', () => {
     expect(TITLE).toBe(SITE_TITLE_V3);
     expect(SITE_TITLE).toBe(TITLE);
     const description = meta('name', 'description');
-    for (const words of ['конспект', 'вопросы кафедры', 'Свой тест']) expect(description).toContain(words);
+    for (const words of ['конспект', 'вопросы кафедры', 'По своему тесту', 'игру']) expect(description).toContain(words);
     expect(description!.length).toBeLessThanOrEqual(160);
     expect(meta('property', 'og:title')).toBe(TITLE);
     expect(meta('property', 'og:description')).toBe(description);
@@ -88,7 +89,7 @@ describe('index.html', () => {
     expect(meta('property', 'og:site_name')).toBe('Meldy');
     expect(meta('property', 'og:locale')).toBe('ru_RU');
     expect(meta('property', 'og:url')).toBe(SITE);
-    expect(meta('property', 'og:image')).toBe(`${SITE}og-image-4.jpg`);
+    expect(meta('property', 'og:image')).toBe(`${SITE}og-image-5.jpg`);
     expect(meta('property', 'og:image:type')).toBe('image/jpeg');
     expect(meta('property', 'og:image:width')).toBe('1200');
     expect(meta('property', 'og:image:height')).toBe('630');
@@ -151,6 +152,8 @@ describe('README.md and README_HF.md (the Space card)', () => {
   it('describe Meldy as the landing does, without the old faces', () => {
     expect(readme).toContain(`# ${TITLE}`);
     expect(readme).toContain('Отметку ставит преподаватель.');
+    // the games it names are the page's
+    for (const { name } of landingGames()) expect(readme).toContain(`«${name}»`);
     expect(readme).toContain(`${SITE}try`);
     expect(readme).toContain(`${SITE}${SAMPLE_TEST_URL.slice(1)}`);
     expect(readme).not.toMatch(OLD);

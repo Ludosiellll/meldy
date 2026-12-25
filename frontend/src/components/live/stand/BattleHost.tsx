@@ -142,12 +142,12 @@ function useTapReveal(s: HostState, scene: RefObject<StandScene | null>, sound: 
       if (res.defeated) scene.current?.bossPhase('stunned');
       return;
     }
+    const plan = revealPlan(res, TAP_HITS);
+    // the health the hits take away stays on the bar until they land, through «Все ответили» too: the room has it already
+    setView({ qi: result.qi, hp: plan.from, max: res.hp_max ?? null, chips: [], strike: false, banner: null });
     const play = () => {
       onBeat(null);
       sound.reveal();
-      const plan = revealPlan(res, TAP_HITS);
-      const max = res.hp_max ?? null;
-      setView({ qi: result.qi, hp: plan.from, max, chips: [], strike: false, banner: null });
       const leapMs = LEAP_OUT_S * 1000;
       plan.hits.forEach((h, i) => {
         at(Math.max(0, h.at - leapMs), () => scene.current?.strike(pids[h.id]));

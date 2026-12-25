@@ -1,5 +1,5 @@
 /**
- * The landing page: since 2026-10-19 the landing v3 «Один вопрос» (components/home3, its reel components/reel3).
+ * The landing page (components/home3: the drawn film, the games, the student's part, the constructor).
  * This file stays the route's entry (App.tsx lazy-loads it) and names the page's one face for the tests.
  */
 export { default } from '../components/home3/Landing3';

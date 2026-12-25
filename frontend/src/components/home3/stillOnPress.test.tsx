@@ -76,15 +76,29 @@ describe('a press on the landing moves nothing', () => {
         <Landing3 />
       </MemoryRouter>,
     );
-    // The tiles have no button (their videos are pictures, their one link is a link); the constructor has its own.
-    for (const id of ['lecture', 'exam', 'game']) expect(document.getElementById(id)!.querySelectorAll('button'), id).toHaveLength(0);
-    const section = document.getElementById('builder')!;
+    // The student's recordings are pictures with no button; the constructor's own buttons are the studio's (below).
+    for (const id of ['top', 'study', 'builder']) expect(document.getElementById(id)!.querySelectorAll('button:not(.p3-play)'), id).toHaveLength(0);
+    const section = document.getElementById('games')!;
     const before = layout(section);
     const buttons = [...section.querySelectorAll('button')];
     expect(buttons.length).toBeGreaterThan(0);
-    for (const button of buttons) {
+    for (const button of [...buttons, ...buttons]) {
       fireEvent.click(button);
-      expect(layout(section), `builder: «${button.textContent}»`).toBe(before);
+      expect(layout(section), button.getAttribute('aria-label')!).toBe(before);
+    }
+  });
+
+  it('another game’s name: every game’s words are there from the start, so the stage keeps its height', () => {
+    render(
+      <MemoryRouter>
+        <Landing3 />
+      </MemoryRouter>,
+    );
+    const words = document.querySelector('.p3-stage-say')!;
+    const before = layout(words);
+    for (const name of document.querySelectorAll('.h3-names a')) {
+      fireEvent.click(name);
+      expect(layout(words), name.textContent!).toBe(before);
     }
   });
 

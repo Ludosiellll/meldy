@@ -6,10 +6,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { BlockIcon, QuestionIcon } from '../studio/icons';
-import { qrCode } from '../../lib/quizzes/qr';
 import { PAPER_URL, GRAPH_URL } from './art';
 import { Glyph } from './glyphs';
-import { BUILDER_SECTION, EXAMPLE, SAMPLE_TEST_URL, SITE } from './copy3';
+import { BUILDER_SECTION, EXAMPLE } from './copy3';
 import './miniStudio.css';
 
 type Kind = 'heading' | 'text' | 'image' | 'video' | 'question';
@@ -113,17 +112,6 @@ const START: Block[] = [
   { id: 1, kind: 'heading', text: HEADINGS[0] },
   { id: 2, kind: 'question', question: QUESTIONS[0], points: 2 },
 ];
-
-/** The QR code of the public example test's link (made here, on the device). */
-export function TestQr() {
-  const code = useMemo(() => qrCode(`${SITE}${SAMPLE_TEST_URL}`), []);
-  return (
-    <svg className="p3-qr" viewBox={`-2 -2 ${code.size + 4} ${code.size + 4}`} role="img" aria-label="QR-код ссылки на тест">
-      <rect x="-2" y="-2" width={code.size + 4} height={code.size + 4} fill="#fff" />
-      <path d={code.path} fill="#0b121c" />
-    </svg>
-  );
-}
 
 function Icon({ kind }: { kind: Kind }) {
   return kind === 'question' ? <QuestionIcon type="single" /> : <BlockIcon type={kind} />;

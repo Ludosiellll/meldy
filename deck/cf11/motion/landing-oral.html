@@ -20,30 +20,27 @@
    about the point named in part; the result, then one point with the student's words beside the lecture's.
    The steps' names are not in the picture: the page writes them beside the phone and lights the one that plays
    (frontend/src/lib/footage.ts LANDING_ORAL_STEPS — the seconds printed by this page as window.__film.steps).
-   Rendered: node deck/cf11/motion/render.mjs landing-oral --fps 25 --jobs 1 --crf 16 */
+   One screen gives way to the next with a straight cut, the loop included: the screens are the same phone with its lines
+   moved, so a dissolve laid one text over another for half a second (23.12). A piece opens on the changed screen, past
+   the app's own half second of «Распознаём сказанное…» and of the footer on its way.
+   Rendered: node deck/cf11/motion/render.mjs landing-oral --fps 25 --jobs 1 --crf 16
+   (the cut of 23.12 was put together from the undissolved frames of the cut before it: the take is not in the repository) */
 const STAGE = [600, 1298], WIN = [0, 0, 600, 1298];
 const { box, mark } = landingFilmTools(WIN);
-// [the take's seconds from, to, how long it stands (its last frame held), the dissolve it comes in with, the step it opens]
+const T = 16.15;
+// [the second of the clip it is cut in at, the take's seconds from, to (its last frame is held to the next cut), the step it opens]
 const SHOTS = [
-  [mark('listening') - 0.3, mark('listening') + 1.5, 2.5, 0, 0],      // 1: «Говорите — расшифровка появится здесь»
-  [mark('heard-1') - 0.5, mark('heard-1') + 1.3, 2.5, 0.45, 1],       // 2: 1 of 4, the first words
-  [mark('heard-2') - 0.4, mark('heard-2') + 1.2, 2.5, 0.45],          //    2 of 4
-  [mark('asked') - 0.4, mark('asked') + 2.6, 3.7, 0.45, 2],           // 3: the examiner's question
-  [mark('result') + 0.1, mark('result') + 2.3, 3.1, 0.45, 3],         // 4: the result
-  [mark('points') + 0.2, mark('points') + 3.0, 3.8, 0.45],            //    a point: the student's words and the lecture's
+  [0, mark('listening') - 0.3, mark('listening') + 1.5, 0],       // 1: «Говорите — расшифровка появится здесь»
+  [2.27, mark('heard-1') + 0.08, mark('heard-1') + 1.3, 1],       // 2: 1 of 4, the first words
+  [4.33, mark('heard-2') + 0.03, mark('heard-2') + 1.2],          //    2 of 4
+  [6.37, mark('asked') + 0.02, mark('asked') + 2.6, 2],           // 3: the examiner's question
+  [9.63, mark('result') + 0.57, mark('result') + 2.3, 3],         // 4: the result
+  [12.27, mark('points') + 0.66, mark('points') + 3.0],           //    a point: the student's words and the lecture's
 ];
-const pieces = [];
-const steps = [];
-let at = 0;
-for (const [m0, m1, stand, fade, step] of SHOTS) {
-  const f0 = fade ? at - fade : at;
-  pieces.push({ f0, m0, m1, fade });
-  if (step !== undefined) steps.push(+(Math.max(0, f0 + (fade ? fade / 2 : 0))).toFixed(2));
-  at = f0 + stand;
-}
-const T = at + 0.3;
+const pieces = SHOTS.map(([f0, m0, m1]) => ({ f0, m0, m1, fade: 0 }));
+const steps = SHOTS.filter((shot) => shot[3] !== undefined).map(([f0]) => f0);
 landingFilm({
-  footage: '../media/gen/footage/oral-take/', stage: STAGE, win: WIN, T, seam: 0.55, pieces, pointer: false,
+  footage: '../media/gen/footage/oral-take/', stage: STAGE, win: WIN, T, seam: 0, pieces, pointer: false,
   cam0: box(0, 0, 390),
   steps: steps.map((from, n) => ({ from: n ? from : -1, to: n + 1 < steps.length ? steps[n + 1] : T, text: '' })),
 });

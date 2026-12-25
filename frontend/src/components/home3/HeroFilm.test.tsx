@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import HeroFilm from './HeroFilm';
+import HeroFilm, { FIRST_CUT, LAST_SCENE, floorAt } from './HeroFilm';
 import { FILM } from './copy3';
 
 /* The film's one button: it says what a press does now, by what the video itself is doing. */
@@ -46,6 +46,24 @@ const video = () => document.querySelector('video');
 const button = (name: string) => screen.findByRole('button', { name });
 
 describe('HeroFilm', () => {
+  it('names the floor the page goes on with: the desk’s, none in the middle scenes, the last drawing’s', () => {
+    expect([0, FIRST_CUT - 0.01].map(floorAt)).toEqual(['start', 'start']);
+    expect([FIRST_CUT, 10, LAST_SCENE - 0.01].map(floorAt)).toEqual(['none', 'none', 'none']);
+    expect([LAST_SCENE, 23.6].map(floorAt)).toEqual(['end', 'end']);
+  });
+
+  it('says the floor as the film goes', async () => {
+    const onFloor = vi.fn();
+    render(<HeroFilm phone={false} thin={false} onFloor={onFloor} />);
+    await button(FILM.stop);
+    for (const at of [1, 6, 20]) {
+      Object.defineProperty(video()!, 'currentTime', { configurable: true, value: at });
+      fireEvent.timeUpdate(video()!);
+    }
+    await waitFor(() => expect(onFloor).toHaveBeenLastCalledWith('end'));
+    expect(onFloor.mock.calls.map(([floor]) => floor)).toEqual(expect.arrayContaining(['start', 'none', 'end']));
+  });
+
   it('starts by itself; the button stops it, lets it go on and shows it again', async () => {
     render(<HeroFilm phone={false} thin={false} />);
     fireEvent.click(await button(FILM.stop));

@@ -1,665 +1,750 @@
-/* The landing after the first screen, the layout «D — Плитки» (hero3.css has the tokens and the first screen).
-   Tiles in rows that wrap where they no longer fit (flex-wrap with the prototype's bases), one column on a phone. A tile
-   is a flat colour with a thin line or none: no shadows, no blur. The constructor's pictures keep Meldy's own light
-   screens (.p3-win), white in both themes. A press changes only opacity, transform and colours: whatever it can show
-   is in the markup from the start, stacked in one grid cell (.p3-swap), so nothing around it moves
+/* The landing after the first screen (hero3.css has the tokens, the buttons and the first screen): the games on one night
+   field, the student's recordings standing on a floor line, the constructor on a light block, the end on the film's own
+   paper. No cards round the recordings, no shadows, no blur. A press changes only opacity, visibility, transform and
+   colours: whatever it can show is laid out from the start in one grid cell, so nothing around it moves
    (stillOnPress.test.tsx checks the rules below that answer a state). */
 .h3 {
-  --p3-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --p3-pink: #f3a9c4;
-  --p3-pink-ink: #0b121c;
-  --p3-green: #e2f2e5;
-  --p3-green-ink: #0b121c;
-  --p3-green-icon: #2c6b3a;
-  --p3-night: #141a24;
-  --p3-night-line: #141a24;
-  --p3-band: #0b0f16;
-  --p3-band-line: #0b0f16;
+  --p3-block: #ecece6;
 }
 .dark .h3 {
-  --p3-pink: #4a2638;
-  --p3-pink-ink: #fbe4ee;
-  --p3-green: #173322;
-  --p3-green-ink: #e2f2e5;
-  --p3-green-icon: #8fd3a0;
-  --p3-night: #18202d;
-  --p3-night-line: #2a3342;
-  --p3-band: #121823;
-  --p3-band-line: #262e3b;
+  --p3-block: #151b26;
+}
+.p3-h2 {
+  /* a step under the page's own heading at every width (hero3.css .h3-h1) */
+  font-size: clamp(34px, 3.05vw, 58px);
+  font-weight: 700;
+  letter-spacing: -0.042em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.h3 h3 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
 }
 
-/* ——— the film's button: a white round on the film's white sheet, in both themes ——— */
-.p3-film-btn {
+/* said to a screen reader alone */
+.p3-unseen {
   position: absolute;
-  bottom: 12px;
-  left: 12px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* a part a link has led to: the keyboard goes on from it, and it needs no ring of its own */
+.h3 [tabindex='-1']:focus {
+  outline: 0;
+}
+
+/* ——— the header, once the first screen has gone ——— */
+.p3-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: var(--h3-bar);
+  padding: 0 var(--h3-m);
+  background: var(--h3-page);
+  color: var(--h3-ink);
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition: transform 0.22s ease-out, visibility 0s 0.22s;
+}
+.p3-bar.is-past {
+  visibility: visible;
+  transform: none;
+  transition: transform 0.22s ease-out;
+}
+.p3-bar .h3-logo {
+  font-size: 27px;
+}
+.p3-bar nav {
+  display: flex;
+  gap: 24px;
+}
+.p3-bar .p3-bar-try {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+  transition: opacity 0.2s, background-color 0.15s, transform 0.15s;
+}
+/* the end of the page has this very button: one of the two at a time */
+.p3-bar.is-end .p3-bar-try {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.2s, visibility 0s 0.2s;
+}
+
+/* ——— the button of a recording: a plain sign, the finger's place round it ——— */
+.p3-play {
+  position: absolute;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid #d9d9d3;
-  border-radius: 50%;
-  background: #fff;
-  color: #0b121c;
+  border: 0;
+  background: none;
+  color: inherit;
   cursor: pointer;
 }
-.p3-film-btn:hover {
-  border-color: #0b121c;
-}
-.p3-film-btn svg {
+.p3-play svg {
   width: 20px;
   height: 20px;
+  transition: transform 0.15s;
 }
-/* On a phone the picture is small: a smaller round, the finger's place as large as before. */
-@media (max-width: 640px) {
-  .p3-film-btn {
-    bottom: 8px;
-    left: 8px;
-    width: 32px;
-    height: 32px;
-  }
-  .p3-film-btn::after {
-    content: '';
-    position: absolute;
-    inset: -7px;
-  }
-  .p3-film-btn svg {
-    width: 16px;
-    height: 16px;
-  }
+.p3-play:hover svg {
+  transform: scale(1.2);
+}
+/* The film's stands on a round of its own paper: unseen on the drawing, and still there on the black close-up. */
+/* inside the drawn frame, between its floor and its lower line */
+.p3-play--film {
+  bottom: calc(9.2% - 23px);
+  left: 5.2%;
+}
+.p3-play--film::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--h3-paper);
+}
+.p3-play--film svg {
+  position: relative;
 }
 
-/* ——— the tiles ——— */
-.p3-tiles {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding-bottom: 24px;
+/* ——— the games: one recording, the phone of one player in front of it ——— */
+.p3-stage {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(290px, 24vw) minmax(0, 1fr);
+  gap: 0 clamp(24px, 2.8vw, 48px);
+  --top: clamp(20px, 4.4vh, 52px);
+  padding: var(--top) var(--h3-m) 36px;
+  /* above the recording its top colour, below it its bottom one; beside it .p3-wall::before */
+  background: linear-gradient(var(--e0) 50%, var(--e3) 50%);
 }
-.p3-row {
+.p3-stage-head p {
+  max-width: 24em;
+  margin-top: 14px;
+  text-wrap: pretty;
+}
+.p3-stage-game {
+  align-self: end;
+  padding-top: 24px;
+}
+.p3-stage-say {
+  display: grid;
+}
+.p3-stage-say > div {
+  grid-area: 1 / 1;
+  align-self: end;
+  visibility: hidden;
+}
+.p3-stage-say > .is-open {
+  visibility: visible;
+}
+.p3-stage-say p {
+  font-size: clamp(20px, 1.6vw, 26px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.p3-btn-stage {
+  margin-top: 20px;
+  background: #fff;
+  color: var(--h3-pen);
+}
+.p3-btn-stage:hover {
+  background: #dcdcf2;
+}
+.p3-stage .p3-btn-stage:focus-visible {
+  outline-color: currentColor;
+}
+[data-ink='dark'] .p3-btn-stage {
+  background: var(--h3-pen);
+  color: #fff;
+}
+.p3-show {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  /* The phone reaches 9.2 % of the recording's width past its side and 14.5 % of its height past its foot. A low window
+     makes both smaller, so that they and the button fit in it under the header and the row (148px with a little air). */
+  --wall: min(91.5%, (100vh - 148px - var(--top)) * 1.5526);
+  --wall: min(91.5%, (100svh - 148px - var(--top)) * 1.5526);
+}
+.p3-wall {
+  position: relative;
+  width: var(--wall);
+  aspect-ratio: 16 / 9;
+  margin: 0 calc(var(--wall) * 0.092) calc(var(--wall) * 0.0815) auto;
+}
+/* the recording's own edge, carried to both sides of the window */
+.p3-wall::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100vw;
+  z-index: -1;
+  background: linear-gradient(var(--e0), var(--e1) 25%, var(--e2) 50%, var(--e3));
+}
+.p3-wall > [role='img'],
+.p3-wall > [role='img'] > .fo {
+  width: 100%;
+  height: 100%;
+}
+/* its foot, and the lower corner of its left side, go into the dark of the field */
+.p3-wall > [role='img']::after {
+  content: '';
+  position: absolute;
+  inset: 78% 0 0;
+  background:
+    linear-gradient(transparent 45%, var(--e3)),
+    radial-gradient(100% 100% at 0 100%, var(--e3) 45%, transparent) 0 0 / 6% 100% no-repeat;
+}
+.p3-wall > .p3-play {
+  bottom: -11px;
+  left: 2px;
+}
+.p3-hand {
+  position: absolute;
+  top: 31%;
+  left: 87.5%;
+  width: 21.7%;
+  aspect-ratio: 400 / 866;
+  overflow: hidden;
+  border: 6px solid #05060f;
+  border-radius: clamp(20px, 2.1vw, 34px);
+  background: #05060f;
+}
+.p3-hand > .fo {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: clamp(14px, 1.7vw, 28px);
+}
+
+/* ——— the student's part: three recordings on one floor ——— */
+.p3-study {
+  display: grid;
+  grid-template-columns: minmax(0, 848fr) minmax(0, 1376fr) clamp(180px, 17vw, 330px);
+  grid-template-rows: auto auto auto;
+  gap: 0 clamp(24px, 2.8vw, 48px);
+  --air: clamp(72px, 7.6vw, 120px);
+  padding: var(--air) var(--h3-m) clamp(64px, 6.4vw, 104px);
+  /* a link brings the heading itself under the header, so the recordings and their words fit in a laptop's window */
+  scroll-margin-top: calc(var(--h3-bar) + 18px - var(--air));
+}
+.p3-study[data-cut='phone'] {
+  grid-template-columns: minmax(0, 848fr) minmax(0, 867fr) 212px;
+}
+.p3-study-head {
+  grid-row: 1;
+  grid-column: 1 / 3;
+  padding-bottom: clamp(32px, 3.4vw, 56px);
+}
+.p3-study-head p {
+  max-width: 34em;
+  margin-top: 14px;
+  color: var(--h3-muted);
+  text-wrap: pretty;
+}
+.p3-shot {
+  display: contents;
+}
+.p3-shot-pic {
+  position: relative;
+  grid-row: 2;
+  align-self: end;
+}
+/* the floor: one line under all three, from edge to edge */
+.p3-shot-pic::after {
+  content: '';
+  position: absolute;
+  right: -100vw;
+  bottom: 0;
+  left: -100vw;
+  height: 1.5px;
+  background: var(--h3-ink);
+}
+.p3-shot-frame {
+  overflow: hidden;
+  border: 1.5px solid var(--h3-ink);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: #f2f2ef;
+}
+.p3-shot-frame > .fo {
+  width: 100%;
+  height: 100%;
+}
+.p3-shot--oral .p3-shot-pic {
+  grid-row: 1 / 3;
+}
+.p3-shot--oral .p3-shot-frame {
+  border: 7px solid var(--h3-pen);
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+}
+.dark .p3-shot--oral .p3-shot-frame {
+  border-color: #3a4252;
+}
+.p3-shot-say {
+  grid-row: 3;
+  padding-top: 20px;
+}
+.p3-shot-say p {
+  max-width: 27em;
+  margin-top: 8px;
+  color: var(--h3-muted);
+  font-size: 17px;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+/* the four steps of an answer aloud: the one that plays now is in full ink, with the film's dot before it */
+.p3-steps {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.p3-steps li {
+  position: relative;
+  padding-left: 20px;
+  color: var(--h3-muted);
+  transition: color 0.2s;
+}
+.p3-steps li::before {
+  content: '';
+  position: absolute;
+  top: 0.36em;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--h3-dot);
+  transform: scale(0);
+  transition: transform 0.2s;
+}
+.p3-steps li[data-on] {
+  color: var(--h3-ink);
+}
+.p3-steps li[data-on]::before {
+  transform: none;
+}
+
+/* ——— the constructor ——— */
+.p3-builder {
+  padding: clamp(56px, 5.4vw, 88px) var(--h3-m) clamp(40px, 4vw, 64px);
+  background: var(--p3-block);
+  scroll-margin-top: calc(var(--h3-bar) - 20px);
+}
+.p3-builder-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 48px;
 }
-/* «Студентам», «Преподавателям»: the page's two halves, the words of the top line and of the first screen's doors */
-.p3-group {
-  margin: 32px 0 -4px;
-  padding: 0 4px;
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -.035em;
-  line-height: 1.1;
-  scroll-margin-top: 100px;
+.p3-builder-head > div:first-child {
+  flex: 1 1 480px;
 }
-.p3-group:first-child { margin-top: 20px; }
-.p3-tile {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 32px;
-  scroll-margin-top: 100px;
+.p3-builder-head p {
+  max-width: 43em;
+  margin-top: 14px;
+  text-wrap: pretty;
 }
-.p3-tile-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 28px 32px 18px;
-}
-.p3-tile-h {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.p3-tile-p {
-  margin: 0;
-  color: var(--h3-muted);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-/* the lecture and the exam: white, the recorded screen at the foot */
-.p3-clip {
-  border: 1px solid var(--h3-line);
-  background: var(--h3-surface);
-}
-.p3-clip--lecture {
-  flex: 2 1 560px;
-}
-.p3-clip--exam {
-  flex: 1.3 1 380px;
-}
-/* Right under the words: when its neighbour in the row is taller, the frame grows down and the screen stays at its top,
-   its own backdrop (the page's colour at the recording's foot) filling the rest, so no empty band opens above it. */
-.p3-clip-frame {
-  flex: 1 0 auto;
-  border-top: 1px solid var(--h3-line);
-}
-.p3-clip-frame .fo-poster,
-.p3-clip-frame .fo-video {
-  object-position: 50% 0;
-}
-
-/* the game in class: a dark tile, the projector and a student's phone side by side at its foot */
-.p3-play {
-  flex: 2 1 560px;
-  border: 1px solid var(--p3-night-line);
-  background: var(--p3-night);
-  color: #f3f3f0;
-}
-.p3-play .p3-tile-p {
-  color: #a7adb7;
-}
-.p3-play-head {
+.p3-builder-acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 28px 32px 18px;
+  gap: 8px 26px;
 }
-.p3-play-words {
-  display: flex;
-  flex: 1 1 280px;
-  flex-direction: column;
-  gap: 6px;
+.p3-btn-ink {
+  background: var(--h3-ink);
+  color: var(--h3-page);
 }
-.h3-pill--light {
-  min-height: 44px;
-  padding: 0 20px;
-  background: #fff;
-  color: #0b121c;
-  font-size: 16px;
+.p3-btn-ink:hover {
+  background: var(--h3-muted);
 }
-.p3-play-media {
-  display: grid;
-  grid-template-columns: minmax(0, 3.4fr) minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 6px;
+/* the studio has the block's own colour and a padding of its own: its panels, not its edge, keep to the page's margin */
+.p3-studio-slot {
+  margin: 28px -18px 0;
 }
-.p3-proj {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 0 14px 0 0;
-  background: #262250;
-}
-/* the phone: its screen is the real phone page (390 × 844) of the same game, at its own proportions */
-.p3-gphone {
-  padding: 6px 6px 0;
-  border-radius: 22px 22px 0 0;
-  background: #05080d;
-}
-.p3-gphone-in {
-  position: relative;
-  aspect-ratio: 360 / 780;
-  overflow: hidden;
-  border-radius: 16px 16px 0 0;
-  background: #2a2456;
-}
-.p3-gphone-in > .fo {
-  position: absolute;
-  inset: 0;
-}
-
-/* two facts: stacked beside the game, side by side when the row is wide, an icon beside the words on a phone */
-.p3-facts {
-  display: flex;
-  flex: 1 1 300px;
-  flex-wrap: wrap;
-  gap: 24px;
-  min-width: 0;
-}
-.p3-fact {
-  display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  min-width: 0;
-  padding: 32px;
-  border-radius: 32px;
-}
-.p3-fact svg {
-  flex: none;
-  width: 36px;
-  height: 36px;
-}
-.p3-fact-h {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.p3-fact--link {
-  background: var(--p3-pink);
-  color: var(--p3-pink-ink);
-}
-.p3-fact--tg {
-  background: var(--p3-green);
-  color: var(--p3-green-ink);
-}
-.p3-fact--tg svg {
-  color: var(--p3-green-icon);
-}
-
-/* ——— the constructor: a dark tile (on a phone a band from edge to edge, so the studio keeps its width) ——— */
-.p3-band {
-  width: calc(100% - 48px);
-  max-width: 1152px;
-  margin: 0 auto;
-  padding: 32px 0;
-  border: 1px solid var(--p3-band-line);
-  border-radius: 32px;
-  background: var(--p3-band);
-  color: #f3f3f0;
-  scroll-margin-top: 100px;
-  /* out of view, not laid out or painted until it comes near (its last size is kept while away) */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 1700px;
-}
-.p3-band > .h3-wrap {
-  padding: 0 32px;
-}
-.p3-head {
-  max-width: 760px;
-}
-.p3-h2 {
-  margin: 0;
-  font-size: 36px;
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 1.06;
-  text-wrap: balance;
-}
-.p3-text {
-  margin: 14px 0 0;
-  color: #a7adb7;
-  font-size: 17px;
-  line-height: 1.55;
-}
-.p3-h3 {
-  margin: 0;
-  font-size: clamp(22px, 1.8vw, 26px);
-  font-weight: 600;
-  letter-spacing: -0.026em;
-  line-height: 1.15;
-}
-.p3-p {
-  max-width: 56ch;
-  margin: 8px 0 0;
-  color: #a7adb7;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.p3-try {
-  margin-top: 32px;
-}
-.p3-try .p3-p {
-  margin-bottom: 18px;
-}
-/* the lead names the participant's view where it is: on the right, or the studio's tab on a phone (miniStudio.css) */
-.p3-try-phone {
-  display: none;
-}
-@media (max-width: 699px) {
-  .p3-try-wide {
-    display: none;
-  }
-  .p3-try-phone {
-    display: inline;
-  }
-}
-/* the studio's place before its file arrives: the studio's own height (miniStudio.css), so nothing moves then */
 .p3-studio-wait {
   height: clamp(500px, calc(100vh - 100px), 700px);
   height: clamp(500px, calc(100svh - 100px), 700px);
-  border-radius: 32px;
-  background: #ecece6;
+}
+.dark .p3-studio-slot {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+/* ——— the end: the film's paper and its floor again, the student holding the dot out to the button ——— */
+.p3-end {
+  --him: 206px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  height: 250px;
+  padding: 0 var(--h3-m);
+  overflow: hidden;
+  background: var(--h3-paper);
+  color: var(--h3-pen);
+}
+.p3-end::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.5px;
+  background: var(--h3-pen);
+}
+.p3-end .p3-h2 {
+  max-width: 12em;
+  padding-bottom: 32px;
+}
+.p3-end img {
+  width: auto;
+  height: var(--him);
+}
+/* the button's middle is level with the dot, 55.8 % of his height over the floor; the link hangs under it */
+.p3-end-acts {
+  position: relative;
+  margin: 0 0 calc(var(--him) * 0.558 - 27px) 18px;
+}
+.p3-end .h3-btn {
+  min-height: 54px;
+}
+.p3-end .h3-link {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 28px;
+}
+.p3-foot {
+  padding: 24px var(--h3-m) 36px;
+  color: var(--h3-muted);
+  font-size: 16px;
+}
+.p3-foot a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.p3-foot a:hover {
+  color: var(--h3-ink);
+}
+
+/* a laptop: the heading and its sentence in one row, and in a low window more air between the recordings, so they are
+   smaller and stand with their words above the window's edge */
+@media (min-width: 1181px) {
+  .p3-study-head {
+    display: flex;
+    align-items: flex-end;
+    align-items: last baseline;
+    justify-content: space-between;
+    gap: 28px;
+    padding-bottom: 36px;
+  }
+  .p3-study-head h2 {
+    flex: none;
+  }
+  .p3-study-head p {
+    flex: 0 1 24em;
+    margin: 0;
+  }
+}
+@media (min-width: 1181px) and (max-height: 800px) {
+  .p3-study {
+    gap: 0 88px;
+  }
+  .p3-study-head p {
+    font-size: 17px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .p3-stage {
+    grid-template-columns: minmax(250px, 25vw) minmax(0, 1fr);
+  }
+  .p3-stage-head p,
+  .p3-stage-say p {
+    font-size: 17px;
+  }
+}
+
+/* ——— a phone and a tablet upright: one thing under another ——— */
+@media (max-width: 900px) {
+  .p3-bar nav {
+    display: none;
+  }
+  .p3-bar {
+    gap: 18px;
+  }
+  .p3-stage {
+    --hand: min(34vw, 200px);
+    grid-template-rows: auto auto auto;
+    grid-template-columns: minmax(0, 1fr) var(--hand);
+    gap: 0 20px;
+    padding: 20px var(--h3-m) 32px;
+  }
+  .p3-stage-head {
+    grid-column: 1 / 3;
+  }
+  .p3-stage-head p {
+    max-width: 32em;
+    margin-top: 10px;
+    font-size: 17px;
+  }
+  .p3-show {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    margin: 20px calc(-1 * var(--h3-m)) 0;
+  }
+  .p3-wall {
+    width: auto;
+    margin: 0;
+  }
+  .p3-wall > .p3-play {
+    bottom: -20px;
+    left: 4px;
+  }
+  .p3-hand {
+    top: calc(100% - 52px);
+    right: var(--h3-m);
+    left: auto;
+    width: var(--hand);
+    border-width: 4px;
+    border-radius: 22px;
+  }
+  .p3-hand > .fo {
+    border-radius: 18px;
+  }
+  .p3-stage-game {
+    grid-row: 3;
+    grid-column: 1;
+    align-self: start;
+    min-height: calc(var(--hand) * 866 / 400 - 52px);
+    padding-top: 22px;
+  }
+  .p3-stage-say > div {
+    align-self: start;
+  }
+  .p3-stage-say p {
+    font-size: 20px;
+  }
+  .p3-btn-stage {
+    padding: 0 22px;
+  }
+  .p3-study,
+  .p3-study[data-cut] {
+    grid-template-columns: minmax(0, 848fr) minmax(0, 867fr);
+    grid-template-rows: auto;
+    --air: 64px;
+    gap: 0 28px;
+    padding-top: var(--air);
+  }
+  .p3-shot--oral .p3-shot-pic {
+    grid-row: 4;
+    grid-column: 1;
+    width: 240px;
+    margin-top: 56px;
+  }
+  .p3-shot--oral .p3-shot-say {
+    grid-row: 4;
+    grid-column: 2;
+    align-self: center;
+  }
+  .p3-shot--oral h3 {
+    font-size: 30px;
+  }
+  .p3-shot--oral .p3-steps {
+    gap: 12px;
+    margin-top: 18px;
+    font-size: 19px;
+  }
+  .p3-end {
+    --him: min(30vw, 150px);
+    grid-template-rows: 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    height: auto;
+  }
+  .p3-end .p3-h2 {
+    grid-column: 1 / 3;
+    max-width: none;
+    padding: 32px 0 18px;
+  }
+  .p3-end img {
+    margin-left: -4px;
+  }
+  .p3-end-acts {
+    justify-self: start;
+    margin: 0 0 calc(var(--him) * 0.558 - 24px) 8px;
+  }
+  .p3-end .h3-btn {
+    min-height: 48px;
+    padding: 0 clamp(8px, 2.4vw, 24px);
+    font-size: clamp(14.5px, 4.1vw, 17px);
+  }
+  .p3-end .h3-link {
+    top: 100%;
+    left: clamp(8px, 2.4vw, 24px);
+    min-height: 40px;
+  }
+}
+@media (max-width: 640px) {
+  .p3-bar .p3-bar-try {
+    padding: 0 16px;
+  }
+  .p3-bar-try span {
+    display: none;
+  }
+  .p3-play--film {
+    left: 4%;
+  }
+  .p3-play--film::before {
+    inset: 13px;
+  }
+  .p3-play--film svg {
+    width: 15px;
+    height: 15px;
+  }
+  .p3-hand {
+    border-radius: 20px;
+  }
+  .p3-hand > .fo {
+    border-radius: 16px;
+  }
+  .p3-study,
+  .p3-study[data-cut] {
+    --air: 56px;
+    display: block;
+    padding: var(--air) var(--h3-m) 48px;
+  }
+  .p3-study-head {
+    padding-bottom: 24px;
+  }
+  .p3-shot {
+    display: block;
+  }
+  .p3-shot + .p3-shot {
+    margin-top: 44px;
+  }
+  .p3-shot-say {
+    padding-top: 16px;
+  }
+  /* the phone at a size its words can be read at, down to its last line that changes, the four steps under it */
+  .p3-shot--oral .p3-shot-pic {
+    width: auto;
+    margin: 0;
+  }
+  .p3-shot--oral .p3-shot-frame {
+    width: min(71%, 290px);
+    margin: 0 auto;
+    border-width: 6px 6px 0;
+    border-radius: 30px 30px 0 0;
+  }
+  .p3-shot--oral h3 {
+    font-size: 26px;
+  }
+  .p3-shot--oral .p3-steps {
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 18px;
+  }
+  .p3-builder {
+    padding: 48px 8px 12px;
+  }
+  .p3-builder-head {
+    padding: 0 8px;
+  }
+  .p3-builder-acts .h3-btn {
+    width: 100%;
+  }
+  .p3-studio-slot {
+    margin: 20px 0 0;
+  }
+}
+/* a small phone: the recording, the phone, the rule and the button in one view, the sentence about the code after them */
+@media (max-width: 640px) and (max-height: 700px) {
+  .p3-stage {
+    --hand: min(29vw, 120px);
+    padding: 8px var(--h3-m) 20px;
+    /* the change of the two colours stays behind the recording, which is higher here */
+    background: linear-gradient(var(--e0) 130px, var(--e3) 130px);
+  }
+  .p3-stage-head {
+    display: contents;
+  }
+  .p3-stage-head h2 {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    font-size: 30px;
+  }
+  .p3-stage-head p {
+    grid-row: 4;
+    grid-column: 1 / 3;
+    margin-top: 18px;
+  }
+  .p3-show {
+    margin-top: 10px;
+  }
+  .p3-stage-game {
+    padding-top: 18px;
+  }
+  .p3-btn-stage {
+    min-height: 50px;
+    margin-top: 14px;
+  }
+}
+/* the narrowest phones: the end's heading stays in two lines, its button beside the student */
+@media (max-width: 374px) {
+  .p3-end .p3-h2 {
+    font-size: 9.1vw;
+  }
+}
+@media (max-width: 359px) {
+  .p3-end {
+    --him: 84px;
+  }
+  .p3-end-acts {
+    margin: 0 0 calc(var(--him) * 0.558 - 22px) 5px;
+  }
+  .p3-end .h3-btn {
+    min-height: 44px;
+    font-size: 13.8px;
+  }
+  .p3-end .h3-link {
+    min-height: 24px;
+    font-size: 14.5px;
+  }
 }
 @media (max-width: 699px) {
   .p3-studio-wait {
     height: min(680px, calc(100vh - 96px));
     height: min(680px, calc(100svh - 96px));
     min-height: 540px;
-    border-radius: 28px;
-  }
-}
-
-/* the link and the results, two cards under the studio */
-.p3-grid {
-  display: grid;
-  gap: 16px;
-  margin-top: 32px;
-}
-/* side by side where each card keeps room for its pills (the tile's padding takes some of a tablet's width) */
-@media (min-width: 900px) {
-  .p3-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.p3-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 8px;
-  border-radius: 28px;
-  background: #141a24;
-  box-shadow: inset 0 0 0 1px #262e3b;
-}
-.p3-card-text {
-  padding: 18px 18px 20px;
-}
-.p3-stage {
-  display: grid;
-  flex: 1 1 auto;
-  align-content: center;
-  min-width: 0;
-  padding: clamp(16px, 2vw, 26px);
-  border-radius: 22px;
-  background: #1b2230;
-}
-/* a screen of the app on the stage */
-.p3-win {
-  position: relative;
-  min-width: 0;
-  padding: 18px;
-  border-radius: 18px;
-  background: #fff;
-  color: #0b121c;
-  font-size: 14px;
-}
-.p3-win p {
-  margin: 0;
-}
-.p3-meta {
-  font-size: 12.5px;
-  color: #4b515b;
-}
-.p3-action {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #0b121c;
-  color: #fff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.p3-action .p3-swap {
-  justify-items: center;
-}
-.p3-action:hover {
-  background: #1c4db1;
-}
-/* Texts that take turns in one place (Swap): one cell, as large as the largest. */
-.p3-swap {
-  display: inline-grid;
-}
-.p3-swap > span {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transform: translate3d(0, 0.5em, 0);
-  transition:
-    opacity 0.24s ease,
-    transform 0.42s var(--p3-ease);
-}
-.p3-swap > span.is-past {
-  transform: translate3d(0, -0.5em, 0);
-}
-.p3-swap > span.is-on {
-  opacity: 1;
-  transform: none;
-}
-.p3-send {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-.p3-qr {
-  display: block;
-  flex: none;
-  width: 132px;
-  height: 132px;
-  padding: 6px;
-  border-radius: 14px;
-  background: #fff;
-}
-.p3-send-side {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.p3-link {
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  font-weight: 500;
-}
-.p3-ctas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
-}
-.p3-build {
-  padding-right: 24px;
-}
-/* one quiet line under the two pills: the test as a game in class */
-.p3-band .p3-game {
-  margin-top: 14px;
-  font-size: 15px;
-}
-.p3-stats {
-  margin: 4px 0 10px !important;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.p3-person {
-  display: grid;
-  grid-template-columns: 1fr auto 52px;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid #e3e3dd;
-  font-size: 13.5px;
-}
-.p3-person b {
-  font-weight: 500;
-}
-.p3-person small {
-  margin-left: 6px;
-  font-size: 11.5px;
-  color: #8a8f97;
-}
-.p3-person span:last-child {
-  color: #8a8f97;
-  text-align: right;
-}
-.p3-person.is-live span:last-child {
-  color: #1f5bc6;
-}
-.p3-hard {
-  margin-top: 12px !important;
-}
-.p3-qline {
-  display: grid;
-  grid-template-columns: 1fr 70px auto;
-  gap: 10px;
-  align-items: center;
-  margin-top: 4px !important;
-  font-size: 13px;
-}
-.p3-qline i {
-  height: 7px;
-  overflow: hidden;
-  border-radius: 7px;
-  background: #e3e3dd;
-}
-.p3-qline b {
-  display: block;
-  height: 100%;
-  background: #f3a9c4;
-}
-.p3-qline em {
-  font-style: normal;
-  font-weight: 600;
-  text-align: right;
-}
-
-/* ——— the end ——— */
-.p3-final {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  padding-top: 72px;
-  padding-bottom: 72px;
-  text-align: center;
-}
-.p3-final-h {
-  max-width: 920px;
-  margin: 0;
-  font-size: 48px;
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-  text-wrap: balance;
-}
-.p3-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding-top: 32px;
-  padding-bottom: 48px;
-  color: var(--h3-muted);
-  font-size: 14px;
-}
-.p3-foot-note {
-  width: 100%;
-  margin: 0;
-  font-size: 12.5px;
-}
-.p3-foot-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-
-/* ——— a narrower screen ——— */
-@media (max-width: 1100px) {
-  .p3-tile-h {
-    font-size: 26px;
-  }
-}
-@media (max-width: 640px) {
-  .p3-tiles {
-    gap: 16px;
-    padding-bottom: 16px;
-  }
-  .p3-row {
-    gap: 16px;
-  }
-  .p3-tile {
-    border-radius: 28px;
-  }
-  .p3-tile-head,
-  .p3-play-head {
-    padding: 24px 24px 16px;
-  }
-  .p3-tile-h {
-    font-size: 23px;
-  }
-  .p3-tile-p {
-    font-size: 15px;
-  }
-  .p3-play-head .h3-pill--light {
-    min-height: 42px;
-  }
-  .p3-play-media {
-    gap: 8px;
-  }
-  .p3-gphone {
-    padding: 4px 4px 0;
-    border-radius: 14px 14px 0 0;
-  }
-  .p3-gphone-in {
-    border-radius: 10px 10px 0 0;
-  }
-  .p3-facts {
-    gap: 16px;
-  }
-  .p3-fact {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 16px;
-    padding: 22px 24px;
-    border-radius: 28px;
-  }
-  .p3-fact svg {
-    width: 30px;
-    height: 30px;
-  }
-  .p3-fact-h {
-    font-size: 21px;
-  }
-  /* the constructor from edge to edge: the studio's phone layout keeps the width it was made for (release 47.26) */
-  .p3-band {
-    width: 100%;
-    padding: 40px 0;
-    border-width: 1px 0;
-    border-radius: 0;
-  }
-  .p3-band > .h3-wrap {
-    padding: 0 16px;
-  }
-  .p3-h2 {
-    font-size: 30px;
-  }
-  .p3-text {
-    font-size: 16px;
-  }
-  .p3-card {
-    padding: 6px;
-    border-radius: 26px;
-  }
-  .p3-card-text {
-    padding: 16px 14px 18px;
-  }
-  .p3-send {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .p3-person small {
-    display: block;
-    margin: 1px 0 0;
-  }
-  .p3-final {
-    padding-top: 56px;
-    padding-bottom: 48px;
-  }
-  .p3-final-h {
-    font-size: 32px;
-  }
-}
-@media (max-width: 359px) {
-  .p3-ctas .h3-pill--blue {
-    padding-right: 20px;
-  }
-  .p3-ctas .h3-pill--blue i {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .p3-swap > span {
-    transition: none !important;
+  .p3-bar,
+  .p3-bar.is-past,
+  .p3-bar .p3-bar-try,
+  .p3-play svg,
+  .p3-steps li,
+  .p3-steps li::before {
+    transition: none;
   }
 }

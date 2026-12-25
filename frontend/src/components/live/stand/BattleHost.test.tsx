@@ -115,9 +115,14 @@ describe('the battle on the 3D projector', () => {
     await tick(3000);
     expect(view.container.querySelector('.lvbt .lvst-hint')?.textContent).toBe('Отвечайте на телефоне');
     expect(view.container.querySelector('.lvbt-answered')?.textContent).toMatch(/^Ответили \d из \d$/);
-    // the reveal: the key, then the hits one by one
+    // the reveal: the key, then the hits one by one; the health stays whole until the first of them
     for (let i = 0; i < 30 && (await server()).state !== 'reveal'; i++) await tick(500);
-    await tick(1200);
+    const bar = () => view.container.querySelector('.lvh-hp-num')?.textContent?.replace(/\s/g, ' ');
+    const max = nb((await server()).boss.hp_max);
+    for (let i = 0; i < 12; i++) {
+      await tick(100);
+      if (calls('strike').length === 0) expect(bar()).toBe(`${max} из ${max}`.replace(/\s/g, ' '));
+    }
     const s = await server();
     expect(s.state).toBe('reveal');
     expect(view.container.querySelector('.lvbt .lvst-answer')?.textContent).toContain(q.options[s.result!.key]);
