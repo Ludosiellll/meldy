@@ -4,6 +4,28 @@ Each change to this file on `claude/relaxed-hypatia-1tpmq5` runs `.github/workfl
 the live Space `main` is tagged `hf-backup-<UTC>-pre-push`, then the released tree (without `qa-screens/`)
 is pushed on top of it, and the job waits for `RUNNING` and checks `/` and `/api/health`.
 
+## 2026-12-25 — Release 61.10: 3D heroes everywhere, the landing's small constructor (from the commit of this entry)
+
+- **Why**: the owner on 25.12 about the flat picture of a game: it does not show the game and is 2D. And the landing still
+  showed the old constructor in small.
+- **What**:
+  - The duel, the challenge by link, the pupil's phone and the projector without 3D show the heroes and the bosses of the
+    3D kit as pictures rendered from its models: idle, cheering, hurt, in the air, frozen; the clock and the skeleton in
+    their phases, hurt, roaring and falling. The flat characters are deleted.
+  - The setup pages of the duel and the challenge have a picture of the game itself.
+  - The hero editor has a body, a colour and a hat. The eyes are gone, as the 3D heroes have none to choose; saved looks work.
+  - A hero or a boss no longer blinks out for some frames when its pose changes.
+  - The landing's small constructor is the new sheet: a press on a letter marks the right answer, and the question
+    appears on the pupil's phone beside it.
+  - A test is called «тест» on the teacher's and the pupil's screens. One button of the Telegram bot still says
+    «Открыть контрольную».
+- **Weight**: 1.6 MB more in the build; a phone loads about 225 KB of game pictures from the PIN to the first question.
+- **Known limits**:
+  - In a battle without mini-games the phone shows the clock even when the teacher chose the skeleton: the server sends
+    the boss only for games with mini-games.
+  - Not checked on a real phone or in Safari.
+- **Database**: nothing new.
+
 ## 2026-12-25 — Release 61.9: one way to a test and to its links (from the commit of this entry)
 
 - **Why**: the second part of the constructor the owner asked for on 23.12 («по-удобнее и понятнее»).
