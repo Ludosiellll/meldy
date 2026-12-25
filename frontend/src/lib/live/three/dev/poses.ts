@@ -118,7 +118,10 @@ export async function poses(kit: KitImpl, canvas: HTMLCanvasElement, stage: HTML
 
   let boss: (Boss & BossBody) | null = null;
 
-  /** The block of ice alone (the kit's own), to lie over any hero: it is see-through. */
+  /**
+   * The block of ice alone (the kit's own), to lie over any hero: a little clearer than on the arena, with a blue edge,
+   * or a small one is lost on the pale blue sheet of a wrong answer.
+   */
   window.__icePose = (quality) => {
     sized(HERO_PX);
     heroCamera();
@@ -132,7 +135,21 @@ export async function poses(kit: KitImpl, canvas: HTMLCanvasElement, stage: HTML
     render();
     kit.crowd.group.visible = true;
     sheet(HERO_PX, 1);
+    // the shape of the block, solid; grown by the edge's width; the block itself cut out of it
+    const solid = document.createElement('canvas');
+    solid.width = solid.height = HERO_PX;
+    const s = solid.getContext('2d') as CanvasRenderingContext2D;
+    for (let i = 0; i < 6; i++) s.drawImage(canvas, 0, 0, HERO_PX, HERO_PX);
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = '#3e86c6';
+    s.fillRect(0, 0, HERO_PX, HERO_PX);
+    for (let a = 0; a < 16; a++) g.drawImage(solid, 2.4 * Math.cos((a * Math.PI) / 8), 2.4 * Math.sin((a * Math.PI) / 8));
+    g.globalCompositeOperation = 'destination-out';
+    g.drawImage(solid, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 0.82;
     g.drawImage(canvas, 0, 0, HERO_PX, HERO_PX);
+    g.globalAlpha = 1;
     p.dispose();
     return out.toDataURL('image/webp', quality);
   };
