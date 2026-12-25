@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { containerErrorText, deleteContainer } from '../../api/containers';
+import { containerErrorText, deleteContainer, fetchUnfinished } from '../../api/containers';
 import { listQuizzes } from '../../api/quizzes';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { forgetBank } from '../../lib/containers/bankCache';
@@ -32,10 +32,9 @@ export function NewTestButton() {
   return <Link className="sh-blue tv-new" to={NEW_TEST_PATH}><UiIcon name="plus" />{TESTS.add}</Link>;
 }
 
-function TestCard({ test, links, onRetry, onMenu }: { test: OverviewContainer; links: Links | undefined; onRetry: () => void; onMenu: (anchor: HTMLElement) => void }) {
+function TestCard({ test, links, unfinished, onRetry, onMenu }: { test: OverviewContainer; links: Links | undefined; unfinished: number; onRetry: () => void; onMenu: (anchor: HTMLElement) => void }) {
   const page = `/exams/c/${encodeURIComponent(test.id)}`;
   const rows = Array.isArray(links) ? links : null;
-  const unfinished = test.subjects.reduce((sum, subject) => sum + subject.no_key, 0);
   const words = sendWords(false);
   const more = rows ? rows.length - CARD_LINKS : 0;
   return (
@@ -74,6 +73,12 @@ export default function TestsView({ tests, onRemoved }: { tests: OverviewContain
   const [menu, setMenu] = useState<{ test: OverviewContainer; anchor: HTMLElement } | null>(null);
   const [said, setSaid] = useState('');
   const ids = tests.map((test) => test.id).join(',');
+  const keyless = tests.filter((test) => test.subjects.some((subject) => subject.no_key > 0)).map((test) => test.id).join(',');
+  const [unfinished, setUnfinished] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    // Without the answer the cards say nothing of it: the sheet itself does.
+    if (keyless) fetchUnfinished(keyless.split(',')).then(setUnfinished, () => undefined);
+  }, [keyless]);
   const load = useCallback((id: string) => {
     listQuizzes(id).then(
       (rows) => setLinks((current) => ({ ...current, [id]: rows })),
@@ -122,7 +127,7 @@ export default function TestsView({ tests, onRemoved }: { tests: OverviewContain
       ) : (
         <ul className="tv-list" aria-label={TESTS_VIEW.listLabel}>
           {tests.map((test) => (
-            <TestCard key={test.id} test={test} links={links[test.id]} onRetry={() => load(test.id)} onMenu={(anchor) => setMenu({ test, anchor })} />
+            <TestCard key={test.id} test={test} links={links[test.id]} unfinished={unfinished.get(test.id) ?? 0} onRetry={() => load(test.id)} onMenu={(anchor) => setMenu({ test, anchor })} />
           ))}
         </ul>
       )}

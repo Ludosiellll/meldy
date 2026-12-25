@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ listQuizzes: vi.fn(), deleteContainer: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
+const api = vi.hoisted(() => ({ listQuizzes: vi.fn(), deleteContainer: vi.fn(), fetchUnfinished: vi.fn(), confirm: vi.fn(), alert: vi.fn() }));
 vi.mock('../../api/quizzes', () => ({ listQuizzes: api.listQuizzes }));
-vi.mock('../../api/containers', async (original) => ({ ...(await original<object>()), deleteContainer: api.deleteContainer }));
+vi.mock('../../api/containers', async (original) => ({ ...(await original<object>()), deleteContainer: api.deleteContainer, fetchUnfinished: api.fetchUnfinished }));
 vi.mock('../../contexts/ConfirmContext', () => ({ useConfirm: () => ({ confirm: api.confirm, alert: api.alert }) }));
 vi.mock('../../lib/containers/bankCache', () => ({ forgetBank: vi.fn(async () => undefined) }));
 
@@ -53,13 +53,16 @@ const item = (key: string) => document.querySelector<HTMLButtonElement>(`[role=m
 beforeEach(() => {
   for (const one of Object.values(api)) one.mockReset();
   removed.mockReset();
+  api.fetchUnfinished.mockResolvedValue(new Map());
 });
 afterEach(() => cleanup());
 
 describe('a card of a test', () => {
   it('has the two latest links, each with its state, its counts, its results and itself; the rest on the test’s page', async () => {
     api.listQuizzes.mockResolvedValue([quiz('q-1'), quiz('q-2', { state: 'closed', writing: 0, finished: 24 }), quiz('q-3')]);
-    renderView([test('c-1', 'Кислоты и основания', 12, 10)]);
+    // Three have no key, one of them an essay.
+    api.fetchUnfinished.mockResolvedValue(new Map([['c-1', 2]]));
+    renderView([test('c-1', 'Кислоты и основания', 12, 9), test('c-5', 'Все готовы', 4)]);
     const card = await cardOf('Кислоты и основания');
     await within(card).findByRole('list');
     const rows = [...card.querySelectorAll('[data-link]')];
@@ -70,6 +73,7 @@ describe('a card of a test', () => {
     expect(within(card).getByRole('link', { name: /^Ещё 1/ })).toHaveAttribute('href', '/exams/c/c-1');
     expect(plain(card)).toContain('12 вопросов');
     expect(plain(card)).toContain('Дописать: 2');
+    expect(api.fetchUnfinished).toHaveBeenCalledWith(['c-1']);
     expect(within(card).getByRole('link', { name: 'Изменить: Кислоты и основания' })).toHaveAttribute('href', '/exams/c/c-1/studio');
     expect(within(card).getByRole('link', { name: 'Ещё одна ссылка' })).toHaveAttribute('href', '/exams/c/c-1/send?new=1');
   });
